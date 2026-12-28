@@ -1,17 +1,17 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/settings/blacklist.dart' as blacklist;
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart' show Icon, IconData, Icons;
 
 final allCategories = blacklist.categories;
 
-typedef FilterCallback =
-    void Function({
-      required ComicSortType type,
-      required Set<String> categories,
-    });
+typedef FilterCallback = void Function({
+  required ComicSortType type,
+  required Set<String> categories,
+});
 
 class FilterPanel extends StatefulWidget {
   const FilterPanel({
@@ -68,111 +68,105 @@ class _FilterPanelState extends State<FilterPanel> {
 
   void _apply() {
     widget.onFilter(type: _sortType, categories: Set.of(_selectedCategories));
-    context.pop();
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
-    final height = context.height;
-
-    return AlertDialog(
-      insetPadding: const EdgeInsets.all(20),
-      title: const Text('筛选'),
-      contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-      content: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 520, maxHeight: height * 0.66),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _FilterSummary(
-                sortTitle: _sortType.title,
-                selectedCount: _selectedCategories.length,
-              ),
-              const SizedBox(height: 22),
-              const _SectionHeader(icon: Icons.sort_rounded, title: '排序方式'),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final type in ComicSortType.values)
-                    _SortChip(
-                      type: type,
-                      selected: _sortType == type,
-                      onSelected: () => _setSortType(type),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _FilterSummary(
+                  sortTitle: _sortType.title,
+                  selectedCount: _selectedCategories.length,
+                ),
+                const SizedBox(height: 20),
+                const _SectionHeader(icon: Icons.sort_rounded, title: '排序方式'),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final type in ComicSortType.values)
+                      _FilterPill(
+                        label: type.title,
+                        selected: _sortType == type,
+                        onTap: () => _setSortType(type),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                _SectionHeader(
+                  icon: Icons.category_outlined,
+                  title: '限定分类',
+                  trailing: MiuixTextButton(
+                    '清空',
+                    onPressed: _selectedCategories.isEmpty
+                        ? null
+                        : _clearCategories,
+                    minWidth: 48,
+                    minHeight: 34,
+                    insideMargin: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
                     ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              _SectionHeader(
-                icon: Icons.category_outlined,
-                title: '限定分类',
-                trailing: TextButton.icon(
-                  onPressed: _selectedCategories.isEmpty
-                      ? null
-                      : _clearCategories,
-                  icon: const Icon(Icons.clear_all_rounded),
-                  label: const Text('清空'),
+                    textStyle: context.miuixText.body2,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _FilterPill(
+                      label: '不限分类',
+                      selected: _selectedCategories.isEmpty,
+                      icon: Icons.all_inclusive_rounded,
+                      onTap: _clearCategories,
+                    ),
+                    for (final category in allCategories)
+                      if (!_blockedCategories.contains(category))
+                        _FilterPill(
+                          label: category,
+                          selected: _selectedCategories.contains(category),
+                          onTap: () => _toggleCategory(
+                            category,
+                            !_selectedCategories.contains(category),
+                          ),
+                        ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: MiuixTextButton(
+                  '取消',
+                  onPressed: () => Navigator.of(context).pop(),
                 ),
               ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  FilterChip(
-                    label: const Text('不限分类'),
-                    selected: _selectedCategories.isEmpty,
-                    onSelected: (_) => _clearCategories(),
-                    showCheckmark: false,
-                    avatar: Icon(
-                      Icons.all_inclusive_rounded,
-                      size: 18,
-                      color: _selectedCategories.isEmpty
-                          ? colorScheme.onPrimaryContainer
-                          : colorScheme.onSurfaceVariant,
-                    ),
-                    selectedColor: colorScheme.primaryContainer,
-                    backgroundColor: colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.42),
-                    labelStyle: context.textTheme.labelLarge?.copyWith(
-                      color: _selectedCategories.isEmpty
-                          ? colorScheme.onPrimaryContainer
-                          : colorScheme.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      side: BorderSide(
-                        color: _selectedCategories.isEmpty
-                            ? colorScheme.primary
-                            : colorScheme.outlineVariant,
-                      ),
-                    ),
-                  ),
-                  for (final category in allCategories)
-                    if (!_blockedCategories.contains(category))
-                      _CategoryChip(
-                        label: category,
-                        selected: _selectedCategories.contains(category),
-                        onSelected: (selected) =>
-                            _toggleCategory(category, selected),
-                      ),
-                ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: MiuixButton(
+                  onPressed: _hasChanges ? _apply : null,
+                  colors: MiuixButtonDefaults.buttonColorsPrimary(context),
+                  child: const Text('应用'),
+                ),
               ),
             ],
           ),
-        ),
-      ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      actions: [
-        TextButton(onPressed: () => context.pop(), child: const Text('取消')),
-        FilledButton(
-          onPressed: _hasChanges ? _apply : null,
-          child: const Text('应用'),
         ),
       ],
     );
@@ -191,33 +185,31 @@ class _FilterSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
+    final colors = context.miuixColors;
     final categoryText = selectedCount == 0 ? '不限分类' : '$selectedCount 个分类';
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: colorScheme.secondaryContainer.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: colorScheme.secondary.withValues(alpha: 0.22),
-        ),
+    return MiuixCard(
+      cornerRadius: 16,
+      colors: MiuixCardColors(
+        color: colors.tertiaryContainer,
+        contentColor: colors.onTertiaryContainer,
       ),
+      insideMargin: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
           Icon(
             Icons.filter_alt_rounded,
-            color: colorScheme.onSecondaryContainer,
+            size: 20,
+            color: colors.onTertiaryContainer,
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
+            child: MiuixText(
               '$sortTitle · $categoryText',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: context.textTheme.titleSmall?.copyWith(
-                color: colorScheme.onSecondaryContainer,
+              style: context.miuixText.headline2.copyWith(
+                color: colors.onTertiaryContainer,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -241,17 +233,18 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
+    final colors = context.miuixColors;
 
     return Row(
       children: [
-        Icon(icon, size: 20, color: colorScheme.primary),
+        Icon(icon, size: 20, color: colors.primary),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(
+          child: MiuixText(
             title,
-            style: context.textTheme.titleSmall?.copyWith(
+            style: context.miuixText.headline2.copyWith(
               fontWeight: FontWeight.w700,
+              color: colors.onSurface,
             ),
           ),
         ),
@@ -261,80 +254,53 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-class _SortChip extends StatelessWidget {
-  const _SortChip({
-    required this.type,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final ComicSortType type;
-  final bool selected;
-  final VoidCallback onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
-
-    return ChoiceChip(
-      label: Text(type.title),
-      selected: selected,
-      onSelected: (_) => onSelected(),
-      showCheckmark: false,
-      selectedColor: colorScheme.primaryContainer,
-      backgroundColor: colorScheme.surfaceContainerHighest.withValues(
-        alpha: 0.42,
-      ),
-      labelStyle: context.textTheme.labelLarge?.copyWith(
-        color: selected
-            ? colorScheme.onPrimaryContainer
-            : colorScheme.onSurface,
-        fontWeight: FontWeight.w700,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(
-          color: selected ? colorScheme.primary : colorScheme.outlineVariant,
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoryChip extends StatelessWidget {
-  const _CategoryChip({
+class _FilterPill extends StatelessWidget {
+  const _FilterPill({
     required this.label,
     required this.selected,
-    required this.onSelected,
+    required this.onTap,
+    this.icon,
   });
 
   final String label;
   final bool selected;
-  final ValueChanged<bool> onSelected;
+  final VoidCallback onTap;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
+    final colors = context.miuixColors;
+    final foreground = selected ? colors.onTertiaryContainer : colors.onSurface;
 
-    return FilterChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: onSelected,
-      checkmarkColor: colorScheme.primary,
-      selectedColor: colorScheme.primaryContainer.withValues(alpha: 0.72),
-      backgroundColor: colorScheme.surfaceContainerHighest.withValues(
-        alpha: 0.42,
-      ),
-      labelStyle: context.textTheme.labelLarge?.copyWith(
-        color: selected
-            ? colorScheme.onPrimaryContainer
-            : colorScheme.onSurface,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(
-          color: selected ? colorScheme.primary : colorScheme.outlineVariant,
+    return MiuixPressable(
+      onPressed: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected
+              ? colors.tertiaryContainer
+              : colors.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? colors.primary : colors.dividerLine,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 5,
+          children: [
+            if (icon != null) Icon(icon, size: 16, color: foreground),
+            if (selected)
+              Icon(Icons.check_rounded, size: 16, color: foreground),
+            MiuixText(
+              label,
+              style: context.miuixText.body2.copyWith(
+                color: foreground,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ],
         ),
       ),
     );

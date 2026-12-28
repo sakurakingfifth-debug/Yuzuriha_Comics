@@ -234,13 +234,13 @@ packages:
     source: hosted
     version: "1.0.2"
   cupertino_icons:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: cupertino_icons
-      sha256: b7cc2390aac296c083bea762859413eb1cf5b630c70e0c7e4d831018f762a8b2
+      sha256: "41e005c33bd814be4d3096aff55b1908d419fde52ca656c8c47719ec745873cd"
       url: "https://pub.dev"
     source: hosted
-    version: "2.0.0"
+    version: "1.0.9"
   cupertino_ui:
     dependency: transitive
     description:
@@ -290,13 +290,13 @@ packages:
     source: hosted
     version: "2.2.1"
   dynamic_color:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: dynamic_color
-      sha256: "869b3bce0100eb519768ecd71c0111f0b5ea679f5f62e1f59c49d80067e730c5"
+      sha256: "4aeb76de323e8eb660bab5557d826ad7ebbf1434a598f0c6aa8a11a9696a6757"
       url: "https://pub.dev"
     source: hosted
-    version: "2.1.0"
+    version: "1.9.0"
   fake_async:
     dependency: transitive
     description:
@@ -382,14 +382,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_context_menu:
-    dependency: "direct main"
-    description:
-      name: flutter_context_menu
-      sha256: "7040c03fb9cb2a113282d836edadf32b6cdff67cccdf3d158e7411ecc15d7712"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.4.2"
   flutter_displaymode:
     dependency: "direct main"
     description:
@@ -424,6 +416,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  flutter_miuix:
+    dependency: "direct main"
+    description:
+      name: flutter_miuix
+      sha256: "52647c4e4d2a3f03f3dafa48a0409cf5caf64d8107139d0e9fe8a097c17d085d"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.4.0"
   flutter_plugin_android_lifecycle:
     dependency: transitive
     description:

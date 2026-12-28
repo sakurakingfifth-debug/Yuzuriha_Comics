@@ -1,9 +1,12 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/reader/providers/list_state_provider.dart';
 import 'package:haka_comic/views/reader/providers/reader_provider.dart';
+import 'package:haka_comic/views/reader/widgets/reader_tooltip.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
 class MenuLock extends StatelessWidget {
   const MenuLock({super.key});
@@ -143,42 +146,43 @@ class _EdgeCircleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
+    final colors = context.miuixColors;
     final foreground = accent
-        ? (collapsed
-              ? colorScheme.primary.withValues(alpha: 0.72)
-              : colorScheme.primary)
-        : colorScheme.onSurfaceVariant;
+        ? (collapsed ? colors.primary.withValues(alpha: 0.72) : colors.primary)
+        : colors.onSurfaceVariantSummary;
     final surfaceAlpha = collapsed ? 0.42 : 0.66;
     final outlineAlpha = collapsed ? 0.28 : 0.45;
     final shadowAlpha = collapsed ? 0.08 : 0.14;
     final borderRadius = collapsed
         ? const BorderRadius.horizontal(right: Radius.circular(22))
         : BorderRadius.circular(22);
-    final shape = RoundedRectangleBorder(
-      borderRadius: borderRadius,
-      side: BorderSide(
-        color: colorScheme.outlineVariant.withValues(alpha: outlineAlpha),
-      ),
-    );
 
     return Semantics(
       button: true,
       label: tooltip,
       value: semanticsValue,
-      child: Tooltip(
+      child: ReaderTooltip(
         message: tooltip,
-        child: Material(
-          color: colorScheme.surfaceContainerHighest.withValues(
-            alpha: surfaceAlpha,
-          ),
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          elevation: 1,
-          shadowColor: colorScheme.shadow.withValues(alpha: shadowAlpha),
-          child: InkWell(
-            onTap: onTap,
-            customBorder: shape,
+        child: MiuixPressable(
+          onPressed: onTap,
+          borderRadius: borderRadius,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHighest.withValues(
+                alpha: surfaceAlpha,
+              ),
+              borderRadius: borderRadius,
+              border: Border.all(
+                color: colors.dividerLine.withValues(alpha: outlineAlpha),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF000000).withValues(alpha: shadowAlpha),
+                  blurRadius: 2,
+                  offset: const Offset(0, 1),
+                ),
+              ],
+            ),
             child: AnimatedContainer(
               key: ValueKey(
                 collapsed ? 'edge_button_collapsed' : 'edge_button_expanded',

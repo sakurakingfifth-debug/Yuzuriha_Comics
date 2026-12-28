@@ -2,14 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show mergeSort;
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_context_menu/flutter_context_menu.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/database/read_record_helper.dart';
 import 'package:haka_comic/utils/comic_exporter.dart';
-import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/loader.dart';
 import 'package:haka_comic/utils/log.dart';
@@ -19,9 +18,10 @@ import 'package:haka_comic/views/download/download_storage.dart';
 import 'package:haka_comic/views/download/local_comic_importer.dart';
 import 'package:haka_comic/views/reader/state/comic_state.dart';
 import 'package:haka_comic/widgets/empty.dart';
-import 'package:haka_comic/widgets/slide_transition_x.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
 import 'package:haka_comic/widgets/ui_image.dart';
+import 'package:material_ui/material_ui.dart' show Icon, IconData, Icons;
 
 typedef _DownloadTaskAction = ({
   IconData icon,
@@ -181,25 +181,25 @@ class _DownloadsState extends State<Downloads> {
   }
 
   Widget _buildSearchField() {
-    return TextField(
+    return MiuixTextField(
       controller: _searchController,
       focusNode: _searchFocusNode,
+      label: '按标题筛选',
+      useLabelAsPlaceholder: true,
+      singleLine: true,
       textInputAction: TextInputAction.search,
-      textAlignVertical: TextAlignVertical.center,
-      decoration: InputDecoration(
-        hintText: '按标题筛选',
-        border: InputBorder.none,
-        suffixIcon: _searchController.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: '清空',
-                icon: const Icon(Icons.clear),
-                onPressed: () {
-                  setState(_searchController.clear);
-                  _searchFocusNode.requestFocus();
-                },
-              ),
-      ),
+      insideMargin: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      cornerRadius: 16,
+      trailingIcon: _searchController.text.isEmpty
+          ? null
+          : _TooltipIconButton(
+              tooltip: '清空',
+              icon: Icons.clear,
+              onPressed: () {
+                setState(_searchController.clear);
+                _searchFocusNode.requestFocus();
+              },
+            ),
       onChanged: (_) => setState(() {}),
     );
   }
@@ -254,27 +254,16 @@ class _DownloadsState extends State<Downloads> {
   }
 
   void clearTasks() async {
-    final result = await showDialog<bool>(
+    final result = await showMiuixConfirmDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('确认删除'),
-          content: const Text('是否删除选中的下载任务？'),
-          actions: [
-            TextButton(
-              onPressed: () => context.pop(false),
-              child: const Text('取消'),
-            ),
-            TextButton(
-              onPressed: () => context.pop(true),
-              child: const Text('删除'),
-            ),
-          ],
-        );
-      },
+      title: '确认删除',
+      message: '是否删除选中的下载任务？',
+      confirmText: '删除',
+      cancelText: '取消',
+      destructive: true,
     );
 
-    if (result == true) {
+    if (result) {
       BackgroundDownloader.deleteTasks(_selectedTaskIds.toList());
       close();
     }
@@ -356,37 +345,19 @@ class _DownloadsState extends State<Downloads> {
     (task) => task.status == DownloadTaskStatus.completed,
   );
 
-  final entries = <ContextMenuEntry>[
-    MenuItem(
-      label: Text(
-        '复制标题',
-        style: TextStyle(fontFamily: isLinux ? 'HarmonyOS Sans' : null),
-      ),
-      icon: const Icon(Icons.copy),
-      value: 'copy',
-    ),
-    MenuItem(
-      label: Text(
-        '选中该项',
-        style: TextStyle(fontFamily: isLinux ? 'HarmonyOS Sans' : null),
-      ),
-      icon: const Icon(Icons.check),
-      value: 'select',
-    ),
-    MenuItem(
-      label: Text(
-        '查看详情',
-        style: TextStyle(fontFamily: isLinux ? 'HarmonyOS Sans' : null),
-      ),
-      icon: const Icon(Icons.details),
-      value: 'details',
-    ),
-  ];
-
-  late final menu = ContextMenu(
-    entries: entries,
-    padding: const EdgeInsets.all(8.0),
-  );
+  Future<void> _showContextMenu(ComicDownloadTask task, Offset position) async {
+    final value = await showMiuixContextMenu<String>(
+      context: context,
+      globalPosition: position,
+      options: const [
+        MiuixMenuOption(value: 'copy', label: '复制标题', icon: Icons.copy),
+        MiuixMenuOption(value: 'select', label: '选中该项', icon: Icons.check),
+        MiuixMenuOption(value: 'details', label: '查看详情', icon: Icons.details),
+      ],
+    );
+    if (!mounted || value == null) return;
+    await _onContextMenuItemPress(value, task);
+  }
 
   Future<void> _onContextMenuItemPress(
     String value,
@@ -464,9 +435,9 @@ class _DownloadsState extends State<Downloads> {
           context.pop();
         }
       },
-      child: Scaffold(
-        appBar: _isSelecting
-            ? _SelectionAppBar(
+      child: MiuixScaffold(
+        topBar: _isSelecting
+            ? _SelectionTopBar(
                 selectedCount: _selectedTaskIds.length,
                 onClose: close,
                 onDeselectAll: () => setState(() => _selectedTaskIds.clear()),
@@ -482,105 +453,109 @@ class _DownloadsState extends State<Downloads> {
                   });
                 },
               )
-            : _NormalAppBar(
+            : _NormalTopBar(
                 searchField: _isSearching ? _buildSearchField() : null,
                 onToggleSearch: _toggleSearch,
                 onEnterSelection: () => setState(() => _isSelecting = true),
                 onImportLocalComic: _importLocalComic,
-                downloadSpeed: _downloadSpeed,
                 sortOrder: _sortOrder,
                 onSortOrderChanged: _setSortOrder,
               ),
-        body: SafeArea(
-          child: CustomScrollView(
-            slivers: [
-              if (displayTasks.isEmpty)
-                SliverToBoxAdapter(
-                  child: tasks.isEmpty
-                      ? const Empty()
-                      : const SizedBox(
-                          height: 200,
-                          child: Center(child: Text('没有匹配的下载任务')),
-                        ),
-                ),
-              SliverGrid.builder(
-                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: UiMode.m1(context)
-                      ? width
-                      : UiMode.m2(context)
-                      ? width / 2
-                      : width / 3,
-                  mainAxisSpacing: 5,
-                  crossAxisSpacing: 5,
-                  childAspectRatio: 2.5,
-                ),
-                itemBuilder: (context, index) {
-                  final task = displayTasks[index];
-                  final isSelected = _selectedTaskIds.contains(task.comic.id);
-                  return _DownloadTaskItem(
-                    task: task,
-                    isSelecting: _isSelecting,
-                    isSelected: isSelected,
-                    storage: _storage,
-                    contextMenu: menu,
-                    onTap: () {
-                      if (_isSelecting) {
-                        setState(() {
-                          if (isSelected) {
-                            _selectedTaskIds.remove(task.comic.id);
-                          } else {
-                            _selectedTaskIds.add(task.comic.id);
-                          }
-                        });
-                      } else {
-                        _startReader(task);
-                      }
-                    },
-                    onItemSelected: _onContextMenuItemPress,
-                    downloadSpeed: _downloadSpeed,
-                  );
-                },
-                itemCount: displayTasks.length,
-              ),
-            ],
-          ),
-        ),
-        persistentFooterButtons: _isSelecting
-            ? [
-                FilledButton.tonalIcon(
-                  onPressed: exportFile(type: ExportFileType.pdf),
-                  label: const Text('PDF'),
-                  icon: const Icon(Icons.picture_as_pdf),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: exportFile(type: ExportFileType.zip),
-                  label: const Text('ZIP'),
-                  icon: const Icon(Icons.folder_zip),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: _selectedTaskIds.isEmpty ? null : clearTasks,
-                  label: const Text('删除'),
-                  icon: const Icon(Icons.delete_forever),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: context.colorScheme.error,
-                    foregroundColor: context.colorScheme.onError,
-                  ),
-                ),
-              ]
+        bottomBar: _isSelecting
+            ? _SelectionFooter(
+                onExportPdf: exportFile(type: ExportFileType.pdf),
+                onExportZip: exportFile(type: ExportFileType.zip),
+                onDelete: _selectedTaskIds.isEmpty ? null : clearTasks,
+              )
             : null,
+        content: (padding) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                12 + padding.left,
+                padding.top + 8,
+                12 + padding.right,
+                padding.bottom + 24,
+              ),
+              sliver: SliverMainAxisGroup(
+                slivers: [
+                  if (displayTasks.isEmpty)
+                    SliverToBoxAdapter(
+                      child: tasks.isEmpty
+                          ? const Empty()
+                          : SizedBox(
+                              height: 200,
+                              child: Center(
+                                child: MiuixText(
+                                  '没有匹配的下载任务',
+                                  style: context.miuixText.body1.copyWith(
+                                    color: context
+                                        .miuixColors
+                                        .onSurfaceVariantSummary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                    ),
+                  SliverGrid.builder(
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: UiMode.m1(context)
+                          ? width
+                          : UiMode.m2(context)
+                          ? width / 2
+                          : width / 3,
+                      mainAxisSpacing: 5,
+                      crossAxisSpacing: 5,
+                      childAspectRatio: 2.5,
+                    ),
+                    itemBuilder: (context, index) {
+                      final task = displayTasks[index];
+                      final isSelected = _selectedTaskIds.contains(
+                        task.comic.id,
+                      );
+                      return _DownloadTaskItem(
+                        task: task,
+                        isSelecting: _isSelecting,
+                        isSelected: isSelected,
+                        storage: _storage,
+                        onTap: () {
+                          if (_isSelecting) {
+                            setState(() {
+                              if (isSelected) {
+                                _selectedTaskIds.remove(task.comic.id);
+                              } else {
+                                _selectedTaskIds.add(task.comic.id);
+                              }
+                            });
+                          } else {
+                            _startReader(task);
+                          }
+                        },
+                        onSecondaryTapUp: (position) =>
+                            _showContextMenu(task, position),
+                        downloadSpeed: _downloadSpeed,
+                      );
+                    },
+                    itemCount: displayTasks.length,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
+class _SelectionTopBar extends StatelessWidget {
   final int selectedCount;
   final VoidCallback onClose;
   final VoidCallback onDeselectAll;
   final VoidCallback onSelectAll;
   final VoidCallback onInvertSelection;
 
-  const _SelectionAppBar({
+  const _SelectionTopBar({
     required this.selectedCount,
     required this.onClose,
     required this.onDeselectAll,
@@ -590,100 +565,246 @@ class _SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppBar(
-      title: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 150),
-        transitionBuilder: (child, animation) {
-          return SlideTransitionX(
-            position: animation,
-            direction: AxisDirection.down,
-            child: child,
-          );
-        },
-        child: Text('$selectedCount', key: ValueKey(selectedCount)),
+    return MiuixSmallTopAppBar(
+      title: '$selectedCount',
+      navigationIcon: MiuixIconButton(
+        onPressed: onClose,
+        child: const Icon(Icons.close, size: 24),
       ),
-      leading: IconButton(onPressed: onClose, icon: const Icon(Icons.close)),
       actions: [
-        IconButton(onPressed: onDeselectAll, icon: const Icon(Icons.deselect)),
-        IconButton(onPressed: onSelectAll, icon: const Icon(Icons.select_all)),
-        IconButton(
+        MiuixIconButton(
+          onPressed: onDeselectAll,
+          child: const Icon(Icons.deselect, size: 22),
+        ),
+        MiuixIconButton(
+          onPressed: onSelectAll,
+          child: const Icon(Icons.select_all, size: 22),
+        ),
+        MiuixIconButton(
           onPressed: onInvertSelection,
-          icon: const Icon(Icons.repeat),
+          child: const Icon(Icons.repeat, size: 22),
         ),
       ],
     );
   }
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 }
 
-class _NormalAppBar extends StatelessWidget implements PreferredSizeWidget {
+class _NormalTopBar extends StatelessWidget {
   final Widget? searchField;
   final VoidCallback onToggleSearch;
   final VoidCallback onEnterSelection;
   final VoidCallback onImportLocalComic;
-  final int downloadSpeed;
   final DownloadTaskSortOrder sortOrder;
   final ValueChanged<DownloadTaskSortOrder> onSortOrderChanged;
 
-  const _NormalAppBar({
+  const _NormalTopBar({
     required this.searchField,
     required this.onToggleSearch,
     required this.onEnterSelection,
     required this.onImportLocalComic,
-    required this.downloadSpeed,
     required this.sortOrder,
     required this.onSortOrderChanged,
   });
 
+  Future<void> _showSortMenu(BuildContext context) async {
+    final selected = await showMiuixActionSheet<DownloadTaskSortOrder>(
+      context: context,
+      title: '排序',
+      selected: sortOrder,
+      options: [
+        for (final order in DownloadTaskSortOrder.values)
+          MiuixMenuOption(value: order, label: order.label),
+      ],
+    );
+    if (selected == null || !context.mounted) return;
+    onSortOrderChanged(selected);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AppBar(
-      leading: searchField == null
-          ? null
-          : BackButton(onPressed: onToggleSearch),
-      title: searchField ?? const Text('我的下载'),
-      titleSpacing: 8,
+    final isSearching = searchField != null;
+    return MiuixSmallTopAppBar(
+      title: isSearching ? '' : '我的下载',
+      navigationIcon: isSearching
+          ? MiuixIconButton(
+              onPressed: onToggleSearch,
+              child: const Icon(Icons.chevron_left_rounded, size: 26),
+            )
+          : Navigator.of(context).canPop()
+          ? MiuixIconButton(
+              onPressed: () => Navigator.of(context).maybePop(),
+              child: const Icon(Icons.chevron_left_rounded, size: 26),
+            )
+          : null,
       actions: [
-        if (searchField == null) ...[
-          IconButton(
+        if (!isSearching) ...[
+          _TooltipIconButton(
             tooltip: '按标题筛选',
+            icon: Icons.search,
             onPressed: onToggleSearch,
-            icon: const Icon(Icons.search),
           ),
-          IconButton(
+          _TooltipIconButton(
             tooltip: '导入漫画',
+            icon: Icons.file_upload,
             onPressed: onImportLocalComic,
-            icon: const Icon(Icons.file_upload),
           ),
         ],
-        PopupMenuButton<DownloadTaskSortOrder>(
+        _TooltipIconButton(
           tooltip: '排序',
-          icon: const Icon(Icons.sort),
-          initialValue: sortOrder,
-          onSelected: onSortOrderChanged,
-          itemBuilder: (context) {
-            return [
-              for (final order in DownloadTaskSortOrder.values)
-                CheckedPopupMenuItem<DownloadTaskSortOrder>(
-                  value: order,
-                  checked: order == sortOrder,
-                  child: Text(order.label),
-                ),
-            ];
-          },
+          icon: Icons.sort,
+          onPressed: () => _showSortMenu(context),
         ),
-        IconButton(
+        MiuixIconButton(
           onPressed: onEnterSelection,
-          icon: const Icon(Icons.checklist_rtl),
+          child: const Icon(Icons.checklist_rtl, size: 22),
         ),
       ],
+      bottomContent: isSearching
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+              child: searchField,
+            )
+          : null,
+    );
+  }
+}
+
+class _SelectionFooter extends StatelessWidget {
+  final VoidCallback? onExportPdf;
+  final VoidCallback? onExportZip;
+  final VoidCallback? onDelete;
+
+  const _SelectionFooter({
+    required this.onExportPdf,
+    required this.onExportZip,
+    required this.onDelete,
+  });
+
+  Widget _action({
+    required IconData icon,
+    required String label,
+    required VoidCallback? onPressed,
+    required MiuixButtonColors colors,
+  }) {
+    final enabled = onPressed != null;
+    final contentColor = enabled
+        ? colors.contentColor
+        : colors.disabledContentColor;
+    return Expanded(
+      child: MiuixButton(
+        onPressed: onPressed,
+        colors: colors,
+        minHeight: 44,
+        insideMargin: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: contentColor),
+            const SizedBox(width: 6),
+            Text(label),
+          ],
+        ),
+      ),
     );
   }
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Widget build(BuildContext context) {
+    final colors = context.miuixColors;
+    final tonalColors = MiuixButtonColors(
+      color: colors.tertiaryContainer,
+      disabledColor: colors.disabledSecondaryVariant,
+      contentColor: colors.onTertiaryContainer,
+      disabledContentColor: colors.disabledOnSecondaryVariant,
+    );
+    final deleteColors = MiuixButtonColors(
+      color: colors.error,
+      disabledColor: colors.disabledSecondaryVariant,
+      contentColor: colors.onError,
+      disabledContentColor: colors.disabledOnSecondaryVariant,
+    );
+    return MiuixSurface(
+      color: colors.surface,
+      contentColor: colors.onSurface,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const MiuixHorizontalDivider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              child: Row(
+                children: [
+                  _action(
+                    icon: Icons.picture_as_pdf,
+                    label: 'PDF',
+                    onPressed: onExportPdf,
+                    colors: tonalColors,
+                  ),
+                  const SizedBox(width: 8),
+                  _action(
+                    icon: Icons.folder_zip,
+                    label: 'ZIP',
+                    onPressed: onExportZip,
+                    colors: tonalColors,
+                  ),
+                  const SizedBox(width: 8),
+                  _action(
+                    icon: Icons.delete_forever,
+                    label: '删除',
+                    onPressed: onDelete,
+                    colors: deleteColors,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TooltipIconButton extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  const _TooltipIconButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return RawTooltip(
+      semanticsTooltip: tooltip,
+      ignorePointer: true,
+      tooltipBuilder: (context, animation) {
+        final colors = context.miuixColors;
+        return FadeTransition(
+          opacity: animation,
+          child: MiuixSurface(
+            color: colors.surfaceContainerHighest,
+            contentColor: colors.onSurface,
+            cornerRadius: 10,
+            shadowElevation: 6,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: MiuixText(
+                tooltip,
+                style: context.miuixText.footnote1,
+                maxLines: 1,
+              ),
+            ),
+          ),
+        );
+      },
+      child: MiuixIconButton(onPressed: onPressed, child: Icon(icon, size: 22)),
+    );
+  }
 }
 
 String _formatSpeed(int bytesPerSecond) {
@@ -701,8 +822,7 @@ class _DownloadTaskItem extends StatelessWidget {
   final bool isSelected;
   final DownloadStorage? storage;
   final VoidCallback onTap;
-  final Future<void> Function(String, ComicDownloadTask) onItemSelected;
-  final ContextMenu contextMenu;
+  final void Function(Offset globalPosition) onSecondaryTapUp;
   final int downloadSpeed;
 
   const _DownloadTaskItem({
@@ -711,8 +831,7 @@ class _DownloadTaskItem extends StatelessWidget {
     required this.isSelected,
     required this.storage,
     required this.onTap,
-    required this.onItemSelected,
-    required this.contextMenu,
+    required this.onSecondaryTapUp,
     required this.downloadSpeed,
   });
 
@@ -721,104 +840,111 @@ class _DownloadTaskItem extends StatelessWidget {
     final image = task.comic.image;
     final isImported = task.source == DownloadTaskSource.import;
     final cover = task.comic.cover;
-    return ContextMenuRegion(
-      key: ValueKey(task.comic.id),
-      contextMenu: contextMenu,
-      enableDefaultGestures: !isSelecting,
-      onItemSelected: (value) => onItemSelected(value!, task),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-          decoration: isSelected
-              ? BoxDecoration(
-                  color: context.colorScheme.secondaryContainer.withValues(
-                    alpha: 0.65,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                )
-              : null,
-          child: Row(
-            children: [
-              AspectRatio(
-                aspectRatio: 90 / 130,
-                child: isImported
-                    ? _StoredCoverImage(storage: storage, relativePath: cover)
-                    : UiImage(
-                        url: image?.url ?? task.comic.cover,
-                        cacheKey: image?.cacheKey,
-                        cacheWidth: 180,
-                        shape: .rectangle,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      task.comic.title,
-                      style: context.textTheme.titleSmall,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
+    final card = MiuixCard(
+      cornerRadius: 16,
+      insideMargin: EdgeInsets.zero,
+      onPressed: onTap,
+      feedbackType: MiuixPressFeedbackType.sink,
+      colors: isSelected
+          ? MiuixCardColors(
+              color: context.miuixColors.tertiaryContainer,
+              contentColor: context.miuixColors.onTertiaryContainer,
+            )
+          : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+        child: Row(
+          children: [
+            AspectRatio(
+              aspectRatio: 90 / 130,
+              child: isImported
+                  ? _StoredCoverImage(storage: storage, relativePath: cover)
+                  : UiImage(
+                      url: image?.url ?? task.comic.cover,
+                      cacheKey: image?.cacheKey,
+                      cacheWidth: 180,
+                      shape: .rectangle,
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    const Spacer(),
-                    if (task.status.isOperable)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Builder(
-                            builder: (_) {
-                              final action = _resolveDownloadTaskAction(
-                                task.status,
-                              );
-                              return IconButton(
-                                onPressed: () {
-                                  action.action(task.comic.id);
-                                },
-                                icon: Icon(action.icon),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  MiuixText(
+                    task.comic.title,
+                    style: context.miuixText.body2.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const Spacer(),
+                  if (task.status.isOperable)
                     Row(
-                      spacing: 8,
+                      mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        Text(
-                          task.status.displayName,
-                          style: context.textTheme.bodySmall?.copyWith(
-                            color: context.colorScheme.primary,
-                            fontWeight: FontWeight.bold,
-                          ),
+                        Builder(
+                          builder: (_) {
+                            final action = _resolveDownloadTaskAction(
+                              task.status,
+                            );
+                            return MiuixIconButton(
+                              onPressed: () {
+                                action.action(task.comic.id);
+                              },
+                              child: Icon(action.icon, size: 22),
+                            );
+                          },
                         ),
-                        Text(
-                          '${task.completed} / ${task.total}',
-                          style: context.textTheme.bodySmall,
-                        ),
-                        if (task.status == DownloadTaskStatus.downloading)
-                          Text(
-                            _formatSpeed(downloadSpeed),
-                            style: context.textTheme.bodySmall,
-                          ),
                       ],
                     ),
-                    const SizedBox(height: 5),
-                    LinearProgressIndicator(
-                      borderRadius: BorderRadius.circular(99),
-                      value: task.total == 0
-                          ? null
-                          : task.completed / task.total,
-                    ),
-                  ],
-                ),
+                  Row(
+                    spacing: 8,
+                    children: [
+                      MiuixText(
+                        task.status.displayName,
+                        style: context.miuixText.footnote1.copyWith(
+                          color: context.miuixColors.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      MiuixText(
+                        '${task.completed} / ${task.total}',
+                        style: context.miuixText.footnote1.copyWith(
+                          color: context.miuixColors.onSurfaceVariantSummary,
+                        ),
+                      ),
+                      if (task.status == DownloadTaskStatus.downloading)
+                        MiuixText(
+                          _formatSpeed(downloadSpeed),
+                          style: context.miuixText.footnote1.copyWith(
+                            color: context.miuixColors.onSurfaceVariantSummary,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  MiuixLinearProgressIndicator(
+                    progress: task.total == 0
+                        ? null
+                        : task.completed / task.total,
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
+    );
+    return GestureDetector(
+      key: ValueKey(task.comic.id),
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapUp: isSelecting
+          ? null
+          : (details) => onSecondaryTapUp(details.globalPosition),
+      child: card,
     );
   }
 }
@@ -849,7 +975,7 @@ class _LocalCoverImage extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: ColoredBox(
-        color: context.colorScheme.surfaceContainerHigh,
+        color: context.miuixColors.surfaceContainerHigh,
         child: const Center(child: Icon(Icons.broken_image)),
       ),
     );

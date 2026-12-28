@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/mixin/pagination.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
@@ -9,8 +10,10 @@ import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comments/comment_input.dart';
 import 'package:haka_comic/views/comments/comment_list.dart';
 import 'package:haka_comic/widgets/error_page.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
 import 'package:haka_comic/widgets/ui_avatar.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
 class SubCommentsPage extends StatefulWidget {
   const SubCommentsPage({super.key, required this.comment});
@@ -61,42 +64,55 @@ class _SubCommentsPageState extends State<SubCommentsPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      appBar: AppBar(title: const Text('子评论')),
-      body: switch (handler.state) {
-        RequestState(:final data) when data != null => SafeArea(
-          child: CommentList(
-            scrollController: scrollController,
-            data: data.comments.docs
-                .map(
-                  (e) => SourceItem(
-                    createdAt: e.created_at,
-                    content: e.content,
-                    user: e.user,
-                    id: e.uid,
-                    isLiked: e.isLiked,
-                    likesCount: e.likesCount,
-                    commentsCount: e.totalComments,
-                  ),
-                )
-                .toList(),
-            loading: handler.state.loading,
-            onBottomBoxTap: _showCommentInput,
-            topBuilder: (context) => _buildTop(),
+    return MiuixScaffold(
+      topBar: MiuixSmallTopAppBar(
+        title: '子评论',
+        navigationIcon: MiuixIconButton(
+          onPressed: () =>
+              Navigator.of(context, rootNavigator: true).maybePop(),
+          child: const Icon(
+            Icons.chevron_left_rounded,
+            size: 26,
+            semanticLabel: '返回',
           ),
+        ),
+      ),
+      content: (padding) => switch (handler.state) {
+        RequestState(:final data) when data != null => CommentList(
+          padding: padding,
+          scrollController: scrollController,
+          data: data.comments.docs
+              .map(
+                (e) => SourceItem(
+                  createdAt: e.created_at,
+                  content: e.content,
+                  user: e.user,
+                  id: e.uid,
+                  isLiked: e.isLiked,
+                  likesCount: e.likesCount,
+                  commentsCount: e.totalComments,
+                ),
+              )
+              .toList(),
+          loading: handler.state.loading,
+          onBottomBoxTap: _showCommentInput,
+          topBuilder: _buildTop,
         ),
         Error(:final error) => ErrorPage(
           errorMessage: error.toString(),
           onRetry: _refresh,
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const Center(
+          child: MiuixCircularProgressIndicator(size: 28, strokeWidth: 3),
+        ),
       },
     );
   }
 
-  Widget _buildTop() {
+  Widget _buildTop(BuildContext context) {
     final comment = widget.comment;
+    final colors = context.miuixColors;
+    final text = context.miuixText;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 15),
       child: Column(
@@ -109,9 +125,9 @@ class _SubCommentsPageState extends State<SubCommentsPage>
             children: [
               Align(
                 alignment: Alignment.topCenter,
-                child: InkWell(
-                  onTap: () => showCreator(context, comment.user),
-                  borderRadius: .circular(8),
+                child: MiuixPressable(
+                  onPressed: () => showCreator(context, comment.user),
+                  borderRadius: BorderRadius.circular(8),
                   child: UiAvatar(size: 40, source: comment.user.avatar),
                 ),
               ),
@@ -121,37 +137,40 @@ class _SubCommentsPageState extends State<SubCommentsPage>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 5,
                   children: [
-                    Text(
+                    MiuixText(
                       comment.user.name,
-                      style: context.textTheme.titleMedium?.copyWith(
+                      style: text.headline1.copyWith(
                         fontWeight: FontWeight.bold,
+                        color: colors.onSurface,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    Text(
+                    MiuixText(
                       getFormattedTime(comment.created_at),
-                      style: context.textTheme.bodySmall,
+                      style: text.footnote1.copyWith(
+                        color: colors.onSurfaceVariantSummary,
+                      ),
                     ),
-                    Text(comment.content, style: context.textTheme.bodyMedium),
+                    MiuixText(
+                      comment.content,
+                      style: text.body1.copyWith(color: colors.onSurface),
+                    ),
                   ],
                 ),
               ),
             ],
           ),
-          const Divider(),
+          MiuixHorizontalDivider(color: colors.dividerLine),
         ],
       ),
     );
   }
 
   void _showCommentInput() {
-    showModalBottomSheet(
+    showMiuixBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(),
-      constraints: const BoxConstraints(maxWidth: double.infinity),
-      builder: (context) => CommentInput(
+      builder: (sheetContext) => CommentInput(
         id: widget.comment.id,
         handler: sendReply.useRequest(
           manual: true,

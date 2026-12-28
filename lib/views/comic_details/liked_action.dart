@@ -1,8 +1,11 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/network/http.dart';
+import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/widgets/toast.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
 class LikedAction extends StatefulWidget {
   const LikedAction({super.key, required this.id, required this.isLiked});
@@ -68,14 +71,37 @@ class _LikedActionState extends State<LikedAction>
 
   @override
   Widget build(BuildContext context) {
-    return ActionChip(
-      avatar: ScaleTransition(
-        scale: _animation,
-        child: Icon(_isLiked ? Icons.favorite : Icons.favorite_border),
-      ),
-      shape: const StadiumBorder(),
-      label: const Text('点赞'),
+    final colors = _isLiked
+        ? MiuixButtonDefaults.buttonColorsPrimary(context)
+        : MiuixButtonDefaults.buttonColors(context);
+    final foreground = colors.contentColor;
+    return MiuixButton(
       onPressed: _handlePress,
+      colors: colors,
+      minHeight: 36,
+      cornerRadius: 16,
+      insideMargin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ScaleTransition(
+            scale: _animation,
+            child: Icon(
+              _isLiked ? Icons.favorite : Icons.favorite_border,
+              size: 18,
+              color: foreground,
+            ),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            '点赞',
+            style: context.miuixText.body2.copyWith(
+              color: foreground,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

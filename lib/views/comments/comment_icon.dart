@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/utils/extension.dart';
 
 class CommentIcon extends StatelessWidget {
@@ -20,23 +21,33 @@ class CommentIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: .circular(99),
+    final colors = context.miuixColors;
+    return MiuixPressable(
+      onPressed: onTap,
+      borderRadius: BorderRadius.circular(99),
       child: Padding(
-        padding: const .symmetric(horizontal: 6, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         child: Row(
           spacing: 5,
-          mainAxisSize: .min,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            loading
-                ? CircularProgressIndicator(
-                    constraints: .tight(const Size(12, 12)),
-                    strokeWidth: 1,
-                    color: context.textTheme.bodySmall?.color,
-                  )
-                : icon,
-            Text('$count', style: context.textTheme.bodySmall),
+            if (loading)
+              const SizedBox(
+                width: 12,
+                height: 12,
+                child: MiuixCircularProgressIndicator(
+                  size: 12,
+                  strokeWidth: 1.5,
+                ),
+              )
+            else
+              icon,
+            Text(
+              '$count',
+              style: context.miuixText.footnote2.copyWith(
+                color: colors.onSurfaceVariantSummary,
+              ),
+            ),
           ],
         ),
       ),

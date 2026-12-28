@@ -1,9 +1,11 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/database/download_task_helper.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/views/download/background_downloader.dart';
 import 'package:haka_comic/widgets/toast.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
 class Downloader extends StatefulWidget {
   const Downloader({
@@ -71,30 +73,86 @@ class _DownloaderState extends State<Downloader> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('下载'),
-        leading: BackButton(
+    final canDownloadChapters = widget.chapters
+        .where((chapter) => !downloadedChapterIds.contains(chapter.uid))
+        .toList();
+
+    return MiuixScaffold(
+      topBar: MiuixSmallTopAppBar(
+        title: '下载',
+        navigationIcon: MiuixIconButton(
           onPressed: () =>
               Navigator.of(context, rootNavigator: true).maybePop(),
+          child: const Icon(
+            Icons.chevron_left_rounded,
+            size: 26,
+            semanticLabel: '返回',
+          ),
         ),
       ),
-      body: ListView.builder(
+      bottomBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: MiuixButton(
+                  onPressed: canDownloadChapters.isNotEmpty
+                      ? () {
+                          startDownload(canDownloadChapters);
+                        }
+                      : null,
+                  minHeight: 44,
+                  child: const Text('下载全部'),
+                ),
+              ),
+              Expanded(
+                child: MiuixButton(
+                  onPressed: selectedChapters.isNotEmpty
+                      ? () {
+                          startDownload(selectedChapters);
+                        }
+                      : null,
+                  colors: MiuixButtonDefaults.buttonColorsPrimary(context),
+                  minHeight: 44,
+                  child: const Text('下载所选'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      content: (padding) => ListView.separated(
+        padding: EdgeInsets.fromLTRB(
+          12,
+          padding.top + 8,
+          12,
+          padding.bottom + 16,
+        ),
         itemCount: widget.chapters.length,
+        separatorBuilder: (context, index) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
           final chapter = widget.chapters[index];
           final isDownloaded = downloadedChapterIds.contains(chapter.uid);
           final selected = selectedChapters.contains(chapter);
-          return ListTile(
-            enabled: !isDownloaded,
-            title: Text(chapter.title),
-            trailing: Checkbox(
+          return MiuixCard(
+            cornerRadius: 16,
+            child: MiuixCheckboxPreference(
+              title: chapter.title,
               value: selected || isDownloaded,
+              enabled: !isDownloaded,
+              checkboxLocation: MiuixCheckboxLocation.end,
+              insideMargin: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
               onChanged: isDownloaded
                   ? null
-                  : (bool? value) {
+                  : (value) {
                       setState(() {
-                        if (value == true) {
+                        if (value) {
                           selectedChapters.add(chapter);
                         } else {
                           selectedChapters.remove(chapter);
@@ -102,55 +160,9 @@ class _DownloaderState extends State<Downloader> {
                       });
                     },
             ),
-            onTap: () {
-              setState(() {
-                if (selected) {
-                  selectedChapters.remove(chapter);
-                } else {
-                  selectedChapters.add(chapter);
-                }
-              });
-            },
           );
         },
       ),
-      persistentFooterButtons: [
-        Row(
-          spacing: 8,
-          children: [
-            Expanded(
-              child: Builder(
-                builder: (context) {
-                  final canDownloadChapters = widget.chapters
-                      .where(
-                        (chapter) =>
-                            !downloadedChapterIds.contains(chapter.uid),
-                      )
-                      .toList();
-                  return TextButton(
-                    onPressed: canDownloadChapters.isNotEmpty
-                        ? () {
-                            startDownload(canDownloadChapters);
-                          }
-                        : null,
-                    child: const Text('下载全部'),
-                  );
-                },
-              ),
-            ),
-            Expanded(
-              child: FilledButton(
-                onPressed: selectedChapters.isNotEmpty
-                    ? () {
-                        startDownload(selectedChapters);
-                      }
-                    : null,
-                child: const Text('下载所选'),
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }

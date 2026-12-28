@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/database/read_record_helper.dart';
 import 'package:haka_comic/views/comic_details/types.dart';
 
@@ -14,40 +15,50 @@ class ComicReadButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final record = readRecord;
+    if (record == null) {
+      return SizedBox(
+        width: double.infinity,
+        child: MiuixButton(
+          onPressed: () => onStartRead(),
+          colors: MiuixButtonDefaults.buttonColorsPrimary(context),
+          minHeight: 44,
+          insideMargin: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 11,
+          ),
+          child: const Text('开始阅读'),
+        ),
+      );
+    }
+
     return Row(
       spacing: 10,
       children: [
         Expanded(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: 40,
+          child: MiuixButton(
+            onPressed: () => onStartRead(),
+            minHeight: 44,
+            insideMargin: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 11,
             ),
-            child: readRecord != null
-                ? FilledButton.tonalIcon(
-                    onPressed: () => onStartRead(),
-                    label: const Text('从头开始'),
-                  )
-                : FilledButton(
-                    onPressed: () => onStartRead(),
-                    child: const Text('开始阅读'),
-                  ),
+            child: const Text('从头开始'),
           ),
         ),
-        if (readRecord != null)
-          Expanded(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: 40,
-              ),
-              child: FilledButton(
-                onPressed: () => onStartRead(
-                  chapterId: readRecord!.chapterId,
-                  pageNo: readRecord!.pageNo,
-                ),
-                child: const Text('继续阅读'),
-              ),
+        Expanded(
+          child: MiuixButton(
+            onPressed: () =>
+                onStartRead(chapterId: record.chapterId, pageNo: record.pageNo),
+            colors: MiuixButtonDefaults.buttonColorsPrimary(context),
+            minHeight: 44,
+            insideMargin: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 11,
             ),
+            child: const Text('继续阅读'),
           ),
+        ),
       ],
     );
   }

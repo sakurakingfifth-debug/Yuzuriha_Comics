@@ -1,6 +1,12 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/utils/extension.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 
+/// A Miuix arrow-preference row used across the settings pages.
+///
+/// `.withValue` opens a Miuix action sheet instead of a Material popup menu;
+/// `.withAction` behaves like a regular HyperOS navigation row.
 class MenuListTile<T> extends StatelessWidget {
   const MenuListTile.withValue({
     super.key,
@@ -25,76 +31,81 @@ class MenuListTile<T> extends StatelessWidget {
   final String title;
   final String? value;
   final IconData? icon;
-  final List<PopupMenuEntry<T>>? items;
+  final List<MiuixMenuOption<T>>? items;
   final ValueChanged<T>? onSelected;
   final VoidCallback? onTap;
   final Widget? subtitle;
 
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      title: Text(title),
-      subtitle: subtitle,
-      leading: icon == null
-          ? null
-          : Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: context.colorScheme.primary.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 22, weight: 700),
-            ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 5.0,
-        children: [
-          if (value != null)
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.sizeOf(context).width * 0.38,
-              ),
-              child: Tooltip(
-                message: value!,
-                child: Text(
-                  value!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ),
-            ),
-          const Icon(Icons.chevron_right),
-        ],
+  Widget? _leading(BuildContext context) {
+    if (icon == null) return null;
+    final colors = context.miuixColors;
+    return Container(
+      width: 32,
+      height: 32,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: colors.tertiaryContainer,
+        borderRadius: BorderRadius.circular(10),
       ),
-      onTap: onTap ?? () => _showMenu(context),
+      child: Icon(icon, size: 19, color: colors.onTertiaryContainer),
     );
   }
 
-  void _showMenu(BuildContext context) async {
-    final RenderBox button = context.findRenderObject() as RenderBox;
-    final RenderBox overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox;
-    final RelativeRect position = RelativeRect.fromRect(
-      Rect.fromPoints(
-        button.localToGlobal(Offset.zero, ancestor: overlay),
-        button.localToGlobal(
-          button.size.bottomRight(Offset.zero),
-          ancestor: overlay,
-        ),
-      ),
-      Offset.zero & overlay.size,
-    );
+  String? get _summaryText {
+    final s = subtitle;
+    if (s is Text) return s.data;
+    return null;
+  }
 
-    final value = await showMenu(
+  Widget? get _bottomContent {
+    final s = subtitle;
+    if (s == null || s is Text) return null;
+    return Padding(padding: const EdgeInsets.only(top: 4), child: s);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.miuixColors;
+    final valueText = value == null
+        ? null
+        : ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.34,
+            ),
+            child: MiuixText(
+              value!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.miuixText.body2.copyWith(
+                color: colors.onSurfaceVariantSummary,
+              ),
+            ),
+          );
+    return MiuixArrowPreference(
+      title: title,
+      summary: _summaryText,
+      startAction: _leading(context),
+      bottomAction: _bottomContent,
+      endActions: valueText == null ? null : [valueText],
+      insideMargin: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      onClick: onTap ?? () => _showMenu(context),
+    );
+  }
+
+  Future<void> _showMenu(BuildContext context) async {
+    final selected = await showMiuixActionSheet<T>(
       context: context,
-      position: position,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      items: items!,
+      title: title,
+      options: items ?? const [],
+      selected: items
+          ?.firstWhere(
+            (option) => option.label == value,
+            orElse: () => items!.first,
+          )
+          .value,
     );
-
-    if (value != null) {
-      onSelected?.call(value);
+    if (selected != null) {
+      onSelected?.call(selected);
     }
   }
 }

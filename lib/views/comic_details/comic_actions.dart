@@ -1,12 +1,15 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/database/read_record_helper.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/ui.dart';
 import 'package:haka_comic/views/comic_details/collect_action.dart';
 import 'package:haka_comic/views/comic_details/liked_action.dart';
 import 'package:haka_comic/views/comic_details/types.dart';
 import 'package:haka_comic/views/download/background_downloader.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
 class ComicActionBar extends StatelessWidget {
   const ComicActionBar({
@@ -26,45 +29,42 @@ class ComicActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final record = readRecord;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         spacing: 10,
         children: [
           if (UiMode.notM1(context)) ...[
-            ActionChip(
-              avatar: const Icon(Icons.menu_book),
-              shape: const StadiumBorder(),
-              label: const Text('从头开始'),
+            _ActionButton(
+              icon: Icons.menu_book,
+              label: '从头开始',
               onPressed: () => onStartRead(),
             ),
-            if (readRecord != null)
-              ActionChip(
-                avatar: const Icon(Icons.bookmark),
-                shape: const StadiumBorder(),
-                label: const Text('继续阅读'),
+            if (record != null)
+              _ActionButton(
+                icon: Icons.bookmark,
+                label: '继续阅读',
                 onPressed: () => onStartRead(
-                  chapterId: readRecord!.chapterId,
-                  pageNo: readRecord!.pageNo,
+                  chapterId: record.chapterId,
+                  pageNo: record.pageNo,
                 ),
               ),
           ],
           LikedAction(isLiked: data.isLiked, id: comicId),
           CollectAction(isFavorite: data.isFavourite, id: comicId),
-          ActionChip(
-            avatar: const Icon(Icons.comment),
-            shape: const StadiumBorder(),
-            label: Text('${data.commentsCount}'),
+          _ActionButton(
+            icon: Icons.comment,
+            label: '${data.commentsCount}',
             onPressed: data.allowComment
                 ? () {
                     context.push('/comments/$comicId');
                   }
                 : null,
           ),
-          ActionChip(
-            avatar: const Icon(Icons.download),
-            shape: const StadiumBorder(),
-            label: const Text('下载'),
+          _ActionButton(
+            icon: Icons.download,
+            label: '下载',
             onPressed: () {
               context.push(
                 '/downloader',
@@ -79,6 +79,47 @@ class ComicActionBar extends StatelessWidget {
                 },
               );
             },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MiuixButtonDefaults.buttonColors(context);
+    final foreground = onPressed == null
+        ? colors.disabledContentColor
+        : colors.contentColor;
+    return MiuixButton(
+      onPressed: onPressed,
+      colors: colors,
+      minHeight: 36,
+      cornerRadius: 16,
+      insideMargin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: foreground),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: context.miuixText.body2.copyWith(
+              color: foreground,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       ),

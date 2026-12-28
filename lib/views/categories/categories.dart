@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
@@ -52,7 +53,7 @@ class _CategoriesState extends State<Categories> with RequestMixin {
         errorMessage: error.toString(),
         onRetry: handler.refresh,
       ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => const Center(child: MiuixCircularProgressIndicator()),
     };
   }
 
@@ -91,53 +92,65 @@ class _CategoriesState extends State<Categories> with RequestMixin {
     );
   }
 
+  Widget _buildCover(Widget image) {
+    return AspectRatio(
+      aspectRatio: 1,
+      child: MiuixCard(
+        cornerRadius: 16,
+        insideMargin: EdgeInsets.zero,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox.expand(child: image),
+        ),
+      ),
+    );
+  }
+
   Widget _buildMenuItem(Map<String, String> item) {
-    return InkWell(
+    return MiuixPressable(
       key: ValueKey(item['title']),
-      onTap: () => context.push(item['path']!),
-      borderRadius: BorderRadius.circular(6),
+      onPressed: () => context.push(item['path']!),
+      borderRadius: BorderRadius.circular(16),
       child: Column(
         spacing: 5,
         children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: Card(
-              clipBehavior: .hardEdge,
-              elevation: 0,
-              child: Image.asset(item['icon']!),
-            ),
+          _buildCover(Image.asset(item['icon']!, fit: BoxFit.cover)),
+          Text(
+            item['title']!,
+            style: context.miuixText.body2,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          Text(item['title']!, style: context.textTheme.labelLarge),
         ],
       ),
     );
   }
 
   Widget _buildItem(Category item) {
-    return InkWell(
+    return MiuixPressable(
       key: ValueKey(item.title),
-      onTap: () {
+      onPressed: () {
         if (item.isWeb ?? false) return;
         context.push('/comics?c=${item.title}');
       },
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(16),
       child: Column(
         spacing: 5,
         children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: Card(
-              clipBehavior: .hardEdge,
-              elevation: 0,
-              child: UiImage(
-                url: item.thumb.url,
-                cacheKey: item.thumb.cacheKey,
-                filterQuality: .medium,
-                cacheWidth: 150,
-              ),
+          _buildCover(
+            UiImage(
+              url: item.thumb.url,
+              cacheKey: item.thumb.cacheKey,
+              filterQuality: .medium,
+              cacheWidth: 150,
             ),
           ),
-          Text(item.title, style: context.textTheme.labelLarge),
+          Text(
+            item.title,
+            style: context.miuixText.body2,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ],
       ),
     );

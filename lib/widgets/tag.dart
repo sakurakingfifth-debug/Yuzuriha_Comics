@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/utils/extension.dart';
 
 enum TagSize { small, medium, large }
@@ -19,10 +20,11 @@ class Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.miuixColors;
     final textStyle = switch (size) {
-      TagSize.small => context.textTheme.bodySmall,
-      TagSize.medium => context.textTheme.bodyMedium,
-      TagSize.large => context.textTheme.bodyLarge,
+      TagSize.small => context.miuixText.footnote1,
+      TagSize.medium => context.miuixText.body2,
+      TagSize.large => context.miuixText.body1,
     };
 
     final padding = switch (size) {
@@ -31,19 +33,29 @@ class Tag extends StatelessWidget {
       TagSize.large => const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     };
 
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: const BorderRadius.all(Radius.circular(99)),
-      child: Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          borderRadius: const BorderRadius.all(Radius.circular(99)),
-          color:
-              color ??
-              context.colorScheme.inversePrimary.withValues(alpha: 0.55),
-        ),
-        child: Text(tag, style: textStyle),
+    final background = color ?? colors.tertiaryContainer;
+    final foreground = color == null
+        ? colors.onTertiaryContainer
+        : colors.onSurface;
+    final chip = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(Radius.circular(10)),
+        color: background,
       ),
+      child: Text(
+        tag,
+        style: textStyle.copyWith(
+          color: foreground,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+    if (onPressed == null) return chip;
+    return MiuixPressable(
+      onPressed: onPressed,
+      borderRadius: const BorderRadius.all(Radius.circular(10)),
+      child: chip,
     );
   }
 }

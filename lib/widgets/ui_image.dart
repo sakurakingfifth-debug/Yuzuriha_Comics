@@ -1,5 +1,7 @@
 import 'package:cached_network_image_ce/cached_network_image.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 import 'package:haka_comic/router/route_observer.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/widgets/retry_for_image.dart';
@@ -85,9 +87,9 @@ class _UiImage extends StatelessWidget {
           if (status.isExhausted) {
             onFinally?.call();
             return Center(
-              child: IconButton(
+              child: MiuixIconButton(
                 onPressed: status.retry,
-                icon: const Icon(Icons.refresh),
+                child: const Icon(Icons.refresh),
               ),
             );
           }
@@ -104,7 +106,7 @@ class _UiImage extends StatelessWidget {
       height: height,
       clipBehavior: clipBehavior,
       decoration: BoxDecoration(
-        color: context.colorScheme.surfaceContainerHigh,
+        color: context.miuixColors.surfaceContainerHigh,
         shape: boxShape,
         border: border,
         borderRadius: boxShape == BoxShape.circle ? null : borderRadius,
@@ -255,7 +257,7 @@ class _UiImageOuterState extends State<UiImage> with RouteAware {
             width: widget.width,
             height: widget.height,
             decoration: BoxDecoration(
-              color: context.colorScheme.surfaceContainerHigh,
+              color: context.miuixColors.surfaceContainerHigh,
               borderRadius: widget.shape == BoxShape.circle
                   ? null
                   : widget.borderRadius,

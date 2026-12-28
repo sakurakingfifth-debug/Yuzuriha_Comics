@@ -1,4 +1,4 @@
-package com.github.raoxwup.haka_comic
+package com.yuzuriha.inori.comics
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine

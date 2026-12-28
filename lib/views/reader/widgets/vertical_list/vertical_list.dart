@@ -1,6 +1,9 @@
 import 'dart:async';
-import 'package:material_ui/material_ui.dart';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/database/images_helper.dart';
+import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/reader/providers/list_state_provider.dart';
 import 'package:haka_comic/views/reader/utils/utils.dart';
 import 'package:haka_comic/views/reader/widgets/comic_list_mixin.dart';
@@ -97,13 +100,12 @@ class _VerticalListState extends State<VerticalList> with ComicListMixin {
               scrollOffsetController: context.reader.scrollOffsetController,
               itemBuilder: (context, index) {
                 if (index == pageCount) {
-                  return const Padding(
-                    padding: EdgeInsetsGeometry.symmetric(vertical: 16.0),
-                    child: Text(
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16.0),
+                    child: MiuixText(
                       '本章完',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 20.0,
+                      style: context.miuixText.title3.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),

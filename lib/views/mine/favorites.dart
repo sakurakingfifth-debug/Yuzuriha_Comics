@@ -1,16 +1,18 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/mixin/batch_select.dart';
 import 'package:haka_comic/mixin/pagination.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/router/aware_page_wrapper.dart';
-import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comics/common_pagination_footer.dart';
 import 'package:haka_comic/views/comics/common_tmi_list.dart';
 import 'package:haka_comic/views/comics/page_selector.dart';
 import 'package:haka_comic/widgets/error_page.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class Favorites extends StatefulWidget {
   const Favorites({super.key});
@@ -80,8 +82,8 @@ class _FavoritesState extends State<Favorites>
         final data = _handler.state.data;
         final comics = data?.comics.docs ?? [];
 
-        return Scaffold(
-          appBar: isSelecting
+        return MiuixScaffold(
+          topBar: isSelecting
               ? _SelectionAppBar(
                   count: selectedCids.length,
                   onExit: exitSelectionMode,
@@ -93,69 +95,81 @@ class _FavoritesState extends State<Favorites>
                   isDownloading: isDownloading,
                   onSortChange: _onSortChange,
                 ),
-          body: Stack(
-            children: [
-              switch (_handler.state) {
-                RequestState(:final data) when data != null => CommonTMIList(
-                  comics: data.comics.docs,
-                  selectedCids: isSelecting ? selectedCids : null,
-                  onItemLongPress: (comic) {
-                    if (!isSelecting) enterSelectionMode(comic.uid);
-                  },
-                  onItemSelected: isSelecting
-                      ? (_, comic) => toggleItem(comic.uid)
-                      : null,
-                  enableDefaultGestures: !isSelecting,
-                  pageSelectorBuilder: pagination
-                      ? (context) {
-                          return PageSelector(
-                            currentPage: _page,
-                            pages: data.comics.pages,
-                            onPageChange: isDownloading
-                                ? (_) async {}
-                                : _onPageChange,
-                          );
-                        }
-                      : null,
-                  controller: pagination ? null : scrollController,
-                  footerBuilder: pagination
-                      ? null
-                      : (context) {
-                          final loading = _handler.state.loading;
-                          return CommonPaginationFooter(loading: loading);
+          content: (padding) {
+            return Padding(
+              padding: padding,
+              child: Stack(
+                children: [
+                  switch (_handler.state) {
+                    RequestState(:final data) when data != null =>
+                      CommonTMIList(
+                        comics: data.comics.docs,
+                        selectedCids: isSelecting ? selectedCids : null,
+                        onItemLongPress: (comic) {
+                          if (!isSelecting) enterSelectionMode(comic.uid);
                         },
-                ),
-                Error(:final error) => ErrorPage(
-                  errorMessage: error.toString(),
-                  onRetry: _handler.refresh,
-                ),
-                _ => const Center(child: CircularProgressIndicator()),
-              },
-              if (isSelecting && selectedCids.isNotEmpty)
-                Positioned(
-                  bottom: 16,
-                  left: 16,
-                  right: 16,
-                  child: FilledButton(
-                    onPressed: isDownloading ? null : () => batchDownload(comics),
-                    child: isDownloading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text('批量下载(${selectedCids.length})'),
-                  ),
-                ),
-            ],
-          ),
+                        onItemSelected: isSelecting
+                            ? (_, comic) => toggleItem(comic.uid)
+                            : null,
+                        pageSelectorBuilder: pagination
+                            ? (context) {
+                                return PageSelector(
+                                  currentPage: _page,
+                                  pages: data.comics.pages,
+                                  onPageChange: isDownloading
+                                      ? (_) async {}
+                                      : _onPageChange,
+                                );
+                              }
+                            : null,
+                        controller: pagination ? null : scrollController,
+                        footerBuilder: pagination
+                            ? null
+                            : (context) {
+                                final loading = _handler.state.loading;
+                                return CommonPaginationFooter(loading: loading);
+                              },
+                      ),
+                    Error(:final error) => ErrorPage(
+                      errorMessage: error.toString(),
+                      onRetry: _handler.refresh,
+                    ),
+                    _ => const Center(child: MiuixCircularProgressIndicator()),
+                  },
+                  if (isSelecting && selectedCids.isNotEmpty)
+                    Positioned(
+                      bottom: 16,
+                      left: 16,
+                      right: 16,
+                      child: MiuixButton(
+                        onPressed: isDownloading
+                            ? null
+                            : () => batchDownload(comics),
+                        colors: MiuixButtonDefaults.buttonColorsPrimary(
+                          context,
+                        ),
+                        child: isDownloading
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: MiuixCircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text('批量下载(${selectedCids.length})'),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
         );
       },
     );
   }
 }
 
-class _SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
+class _SelectionAppBar extends StatelessWidget {
   const _SelectionAppBar({
     required this.count,
     required this.onExit,
@@ -169,35 +183,40 @@ class _SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onInvert;
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-
-  @override
   Widget build(BuildContext context) {
-    return AppBar(
-      title: Text('已选 $count 项'),
-      leading: IconButton(
-        icon: const Icon(Icons.close),
-        tooltip: '退出选择',
-        onPressed: onExit,
-      ),
-      automaticallyImplyLeading: false,
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.select_all),
-          tooltip: '全选',
-          onPressed: onSelectAll,
+    return MiuixSmallTopAppBar(
+      title: '已选 $count 项',
+      navigationIcon: Semantics(
+        label: '退出选择',
+        button: true,
+        child: MiuixIconButton(
+          onPressed: onExit,
+          child: const Icon(Icons.close, size: 24),
         ),
-        IconButton(
-          icon: const Icon(Icons.repeat),
-          tooltip: '反选',
-          onPressed: onInvert,
+      ),
+      actions: [
+        Semantics(
+          label: '全选',
+          button: true,
+          child: MiuixIconButton(
+            onPressed: onSelectAll,
+            child: const Icon(Icons.select_all, size: 22),
+          ),
+        ),
+        Semantics(
+          label: '反选',
+          button: true,
+          child: MiuixIconButton(
+            onPressed: onInvert,
+            child: const Icon(Icons.repeat, size: 22),
+          ),
         ),
       ],
     );
   }
 }
 
-class _NormalAppBar extends StatelessWidget implements PreferredSizeWidget {
+class _NormalAppBar extends StatelessWidget {
   const _NormalAppBar({
     required this.sortType,
     required this.isDownloading,
@@ -208,33 +227,48 @@ class _NormalAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool isDownloading;
   final void Function(ComicSortType) onSortChange;
 
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Future<void> _showSortSheet(BuildContext context) async {
+    final selected = await showMiuixActionSheet<ComicSortType>(
+      context: context,
+      title: '排序',
+      selected: sortType,
+      options: [
+        MiuixMenuOption(
+          value: ComicSortType.dd,
+          label: '新到旧',
+          enabled: !isDownloading,
+        ),
+        MiuixMenuOption(
+          value: ComicSortType.da,
+          label: '旧到新',
+          enabled: !isDownloading,
+        ),
+      ],
+    );
+    if (selected != null) onSortChange(selected);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return AppBar(
-      title: const Text('收藏漫画'),
+    return MiuixSmallTopAppBar(
+      title: '收藏漫画',
+      navigationIcon: Navigator.of(context).canPop()
+          ? Semantics(
+              label: '返回',
+              button: true,
+              child: MiuixIconButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                child: const Icon(Icons.chevron_left_rounded, size: 26),
+              ),
+            )
+          : null,
       actions: [
-        MenuAnchor(
-          menuChildren: [
-            {'label': '新到旧', 'type': ComicSortType.dd},
-            {'label': '旧到新', 'type': ComicSortType.da},
-          ].map((e) => MenuItemButton(
-            onPressed: isDownloading ? null : () => onSortChange(e['type'] as ComicSortType),
-            child: Row(
-              spacing: 5,
-              children: [
-                Text(e['label'] as String),
-                if (sortType == e['type'])
-                  Icon(Icons.done, size: 16, color: context.colorScheme.primary),
-              ],
-            ),
-          )).toList(),
-          builder: (_, controller, _) => IconButton(
-            icon: const Icon(Icons.sort),
-            tooltip: '排序',
-            onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+        Semantics(
+          label: '排序',
+          button: true,
+          child: MiuixIconButton(
+            onPressed: () => _showSortSheet(context),
+            child: const Icon(Icons.sort, size: 22),
           ),
         ),
       ],

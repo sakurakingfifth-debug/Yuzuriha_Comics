@@ -1,7 +1,10 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/settings/widgets/menu_list_tile.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:dynamic_app_icon_flutter_plus/dynamic_app_icon_flutter_plus.dart';
 
 class AppIcon extends StatefulWidget {
@@ -48,37 +51,24 @@ class _AppIconState extends State<AppIcon> {
       title: '应用图标',
       value: _icon == null ? '经典' : '现代',
       onTap: () {
-        showModalBottomSheet(
+        showMiuixBottomSheet<void>(
           context: context,
-          backgroundColor: Colors.transparent,
-          useSafeArea: true,
-          constraints: const BoxConstraints(maxWidth: 400),
-          isScrollControlled: true,
+          title: '选择应用图标',
           builder: (sheetContext) {
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10.0),
-              padding: const EdgeInsets.fromLTRB(24, 30, 24, 26),
-              decoration: BoxDecoration(
-                color: context.colorScheme.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(20),
-              ),
+            final colors = sheetContext.miuixColors;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    '选择应用图标',
-                    style: context.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
+                  MiuixText(
                     '选择后将应用新的应用图标',
-                    style: context.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                    textAlign: TextAlign.center,
+                    style: sheetContext.miuixText.body2.copyWith(
+                      color: colors.onSurfaceVariantSummary,
                     ),
                   ),
-                  const SizedBox(height: 34),
+                  const SizedBox(height: 24),
                   Row(
                     spacing: 18,
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -86,14 +76,14 @@ class _AppIconState extends State<AppIcon> {
                       _AppIconOption(
                         label: '经典',
                         asset: 'assets/icons/pc/linux_icon.png',
-                        backgroundColor: const Color(0xFFd0ffad),
+                        backgroundColor: const Color(0xFF2B2C30),
                         selected: _icon == null,
                         onTap: () => _selectFromSheet(sheetContext, null),
                       ),
                       _AppIconOption(
                         label: '现代',
                         asset: 'assets/images/foreground.png',
-                        backgroundColor: const Color(0xFFfef9fa),
+                        backgroundColor: const Color(0xFFFFE9F2),
                         selected: _icon == _modernIconName,
                         onTap: () =>
                             _selectFromSheet(sheetContext, _modernIconName),
@@ -127,100 +117,96 @@ class _AppIconOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
+    final colors = context.miuixColors;
 
     return Semantics(
       button: true,
       selected: selected,
       label: label,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOut,
-            width: 112,
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
-            decoration: BoxDecoration(
+      child: MiuixPressable(
+        onPressed: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          width: 112,
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+          decoration: BoxDecoration(
+            color: selected
+                ? colors.primary.withValues(alpha: 0.08)
+                : colors.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
               color: selected
-                  ? colorScheme.primary.withValues(alpha: 0.08)
-                  : colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: selected
-                    ? colorScheme.primary
-                    : colorScheme.outlineVariant.withValues(alpha: 0.7),
-                width: selected ? 2 : 1,
-              ),
+                  ? colors.primary
+                  : colors.outline.withValues(alpha: 0.7),
+              width: selected ? 2 : 1,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: backgroundColor,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF000000)
+                              .withValues(alpha: 0.08),
+                          blurRadius: 12,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.asset(
+                      asset,
                       width: 72,
                       height: 72,
-                      decoration: BoxDecoration(
-                        color: backgroundColor,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 12,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Image.asset(
-                        asset,
-                        width: 72,
-                        height: 72,
-                        fit: BoxFit.cover,
-                      ),
+                      fit: BoxFit.cover,
                     ),
-                    if (selected)
-                      Positioned(
-                        right: -5,
-                        bottom: -5,
-                        child: Container(
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(
-                            color: colorScheme.primary,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: colorScheme.surfaceContainerLowest,
-                              width: 2,
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.check,
-                            color: colorScheme.onPrimary,
-                            size: 14,
+                  ),
+                  if (selected)
+                    Positioned(
+                      right: -5,
+                      bottom: -5,
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: colors.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: colors.surfaceContainer,
+                            width: 2,
                           ),
                         ),
+                        child: Icon(
+                          Icons.check,
+                          color: colors.onPrimary,
+                          size: 14,
+                        ),
                       ),
-                  ],
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              MiuixText(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.miuixText.body2.copyWith(
+                  color: selected ? colors.primary : colors.onSurface,
+                  fontWeight: FontWeight.w700,
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.textTheme.labelLarge?.copyWith(
-                    color: selected
-                        ? colorScheme.primary
-                        : colorScheme.onSurface,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

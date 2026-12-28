@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'package:material_ui/material_ui.dart';
+
+import 'package:flutter/foundation.dart';
 import 'package:haka_comic/database/utils.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:sqlite3/common.dart';

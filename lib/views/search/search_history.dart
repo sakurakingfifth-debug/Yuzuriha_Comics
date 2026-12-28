@@ -1,8 +1,10 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/providers/search_provider.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/search/item.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 import 'package:provider/provider.dart';
 
 class SearchHistory extends StatefulWidget {
@@ -16,26 +18,12 @@ class SearchHistory extends StatefulWidget {
 
 class _SearchHistoryState extends State<SearchHistory> {
   void clear() async {
-    final result = await showDialog<bool>(
+    final result = await showMiuixConfirmDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('清除'),
-          content: const Text('确定要清除所有搜索历史吗？'),
-          actions: [
-            TextButton(
-              onPressed: () => context.pop(false),
-              child: const Text('取消'),
-            ),
-            TextButton(
-              onPressed: () => context.pop(true),
-              child: const Text('确定'),
-            ),
-          ],
-        );
-      },
+      title: '清除',
+      message: '确定要清除所有搜索历史吗？',
     );
-    if (result == true) {
+    if (result) {
       if (mounted) {
         context.read<SearchProvider>().clear();
       }
@@ -44,6 +32,7 @@ class _SearchHistoryState extends State<SearchHistory> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.miuixColors;
     final List<String> history = context.watch<SearchProvider>().history;
     return history.isEmpty
         ? const SizedBox.shrink()
@@ -55,16 +44,17 @@ class _SearchHistoryState extends State<SearchHistory> {
               Row(
                 spacing: 5,
                 children: [
-                  Text(
+                  MiuixText(
                     '搜索历史',
-                    style: context.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                    style: context.miuixText.headline2.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurface,
                     ),
                   ),
                   const Spacer(),
-                  IconButton(
+                  MiuixIconButton(
                     onPressed: clear,
-                    icon: const Icon(Icons.clear_all),
+                    child: const Icon(Icons.clear_all),
                   ),
                 ],
               ),

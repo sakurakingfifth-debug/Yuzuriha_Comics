@@ -1,6 +1,10 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haka_comic/views/settings/block_list_page.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+
+import '../../helpers/miuix_test_host.dart';
 
 void main() {
   testWidgets('block list page renders items as responsive cards', (
@@ -10,7 +14,7 @@ void main() {
     final deleted = <String>[];
 
     await tester.pumpWidget(
-      MaterialApp(
+      miuixTestApp(
         home: BlockListPage(
           items: items,
           addDialogTitle: '添加标签',
@@ -23,8 +27,8 @@ void main() {
     );
 
     expect(find.byType(GridView), findsOneWidget);
-    expect(find.byType(ListTile), findsNothing);
-    expect(find.byType(Card), findsNWidgets(items.length));
+    expect(find.byType(MiuixBasicComponent), findsNothing);
+    expect(find.byType(MiuixCard), findsNWidgets(items.length));
     expect(find.text('标签一'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.delete_outline).first);
@@ -43,7 +47,7 @@ void main() {
     final deleted = <String>[];
 
     await tester.pumpWidget(
-      MaterialApp(
+      miuixTestApp(
         home: BlockListPage(
           items: items,
           addDialogTitle: '添加标签',
@@ -65,7 +69,10 @@ void main() {
 
     expect(tester.getTopLeft(addIcon), addIconPosition);
     await tester.tap(
-      find.descendant(of: lastCard, matching: find.byTooltip('删除')),
+      find.descendant(
+        of: lastCard,
+        matching: find.byIcon(Icons.delete_outline),
+      ),
     );
     await tester.pump();
 
@@ -76,7 +83,7 @@ void main() {
     final inserted = <String>[];
 
     await tester.pumpWidget(
-      MaterialApp(
+      miuixTestApp(
         home: BlockListPage(
           items: const [],
           addDialogTitle: '添加关键词',
@@ -90,8 +97,9 @@ void main() {
 
     await tester.tap(find.text('添加关键词'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '  关键词  ');
-    await tester.tap(find.widgetWithText(TextButton, '添加'));
+    expect(find.byType(MiuixTextField), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), '  关键词  ');
+    await tester.tap(find.widgetWithText(MiuixButton, '添加'));
     await tester.pumpAndSettle();
 
     expect(inserted, ['关键词']);

@@ -15,6 +15,7 @@ class TitleBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.miuixColors;
     return Column(
       spacing: 8,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -22,7 +23,13 @@ class TitleBox extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(title, style: context.textTheme.titleMedium),
+            Text(
+              title,
+              style: context.miuixText.title4.copyWith(
+                color: colors.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             const Spacer(),
             ...actions,
           ],

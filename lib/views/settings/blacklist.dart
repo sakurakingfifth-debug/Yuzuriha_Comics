@@ -1,6 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/utils/extension.dart';
+import 'package:haka_comic/views/settings/settings_page_scaffold.dart';
 
 /// 哔咔所有分类
 const List<String> categories = [
@@ -43,7 +46,10 @@ const List<String> categories = [
 ];
 
 class Blacklist extends StatefulWidget {
-  const Blacklist({super.key});
+  const Blacklist({super.key, this.embedded = false});
+
+  /// Whether the grid is hosted inside the tabbed block settings page.
+  final bool embedded;
 
   @override
   State<Blacklist> createState() => _BlacklistState();
@@ -54,12 +60,24 @@ class _BlacklistState extends State<Blacklist> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) {
+      return _buildGrid(EdgeInsets.zero);
+    }
+    return SettingsPageScaffold(title: '分类', content: _buildGrid);
+  }
+
+  Widget _buildGrid(EdgeInsets padding) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final crossAxisCount = (constraints.maxWidth / 180).floor().clamp(2, 6);
 
         return GridView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            padding.top + 12,
+            16,
+            padding.bottom + 24,
+          ),
           itemCount: categories.length,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
@@ -107,49 +125,43 @@ class _CategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
-    final textStyle = context.textTheme.titleSmall?.copyWith(
-      color: selected ? colorScheme.onPrimaryContainer : colorScheme.onSurface,
-      fontWeight: FontWeight.w600,
-    );
+    final colors = context.miuixColors;
 
-    return Material(
-      color: selected
-          ? colorScheme.primaryContainer
-          : colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(
-          color: selected
-              ? colorScheme.primary
-              : colorScheme.outlineVariant.withValues(alpha: 0.7),
-        ),
+    return MiuixCard(
+      cornerRadius: 14,
+      onPressed: onTap,
+      colors: MiuixCardColors(
+        color: selected
+            ? colors.tertiaryContainer
+            : colors.surfaceContainerHigh,
+        contentColor: selected ? colors.onTertiaryContainer : colors.onSurface,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textStyle,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: MiuixText(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: context.miuixText.body1.copyWith(
+                  color: selected
+                      ? colors.onTertiaryContainer
+                      : colors.onSurface,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(width: 10),
-              Icon(
-                selected
-                    ? Icons.check_circle_rounded
-                    : Icons.radio_button_unchecked_rounded,
-                color: selected ? colorScheme.primary : colorScheme.outline,
-                size: 22,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 10),
+            Icon(
+              selected
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: selected ? colors.primary : colors.outline,
+              size: 22,
+            ),
+          ],
         ),
       ),
     );

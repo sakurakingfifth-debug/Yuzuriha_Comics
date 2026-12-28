@@ -1,10 +1,12 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/widgets/base_page.dart';
 import 'package:haka_comic/widgets/empty.dart';
 import 'package:haka_comic/widgets/tag.dart';
 import 'package:haka_comic/widgets/ui_image.dart';
+import 'package:material_ui/material_ui.dart' show Icon, IconData, Icons;
 
 const double _kPreviewHeight = 135;
 const double _kComicItemWidth = 100;
@@ -37,20 +39,24 @@ class ComicSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => context.push(route),
+    final colors = context.miuixColors;
+    return MiuixPressable(
+      onPressed: () => context.push(route),
+      borderRadius: BorderRadius.circular(20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ListTile(
-            leading: Icon(icon),
-            title: Text(title, style: context.textTheme.titleMedium),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (count != null) Tag(tag: count.toString()),
-                const Icon(Icons.chevron_right),
-              ],
+          MiuixArrowPreference(
+            title: title,
+            startAction: Icon(
+              icon,
+              size: 22,
+              color: colors.onSurfaceVariantSummary,
+            ),
+            endActions: [if (count != null) Tag(tag: count.toString())],
+            insideMargin: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 10,
             ),
           ),
           Padding(
@@ -62,9 +68,13 @@ class ComicSection extends StatelessWidget {
                 onRetry: onRetry,
                 error: error,
                 errorBuilder: (_) => Center(
-                  child: IconButton(
-                    onPressed: onRetry,
-                    icon: const Icon(Icons.refresh),
+                  child: Semantics(
+                    label: '重新加载',
+                    button: true,
+                    child: MiuixIconButton(
+                      onPressed: onRetry,
+                      child: const Icon(Icons.refresh, size: 22),
+                    ),
                   ),
                 ),
                 child: isEmpty
@@ -105,8 +115,8 @@ class ComicItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => context.push('/details/$uid'),
+    return MiuixPressable(
+      onPressed: () => context.push('/details/$uid'),
       borderRadius: BorderRadius.circular(10),
       child: SizedBox(
         width: _kComicItemWidth,

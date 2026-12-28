@@ -1,6 +1,8 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/comic_details/title_box.dart';
+import 'package:material_ui/material_ui.dart' show SelectionArea;
 
 class DescriptionBox extends StatelessWidget {
   const DescriptionBox({super.key, required this.description});
@@ -12,9 +14,18 @@ class DescriptionBox extends StatelessWidget {
     return TitleBox(
       title: '简介',
       builder: (context) {
-        return SelectableText(
-          description ?? '暂无简介',
-          style: context.textTheme.bodyMedium,
+        return MiuixCard(
+          cornerRadius: 16,
+          insideMargin: const EdgeInsets.all(14),
+          child: SelectionArea(
+            child: MiuixText(
+              description ?? '暂无简介',
+              style: context.miuixText.body2.copyWith(
+                color: context.miuixColors.onSurfaceContainer,
+                height: 1.5,
+              ),
+            ),
+          ),
         );
       },
     );

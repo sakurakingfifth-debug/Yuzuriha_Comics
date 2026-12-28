@@ -1,16 +1,17 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_context_menu/flutter_context_menu.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/database/local_favorites_helper.dart';
 import 'package:haka_comic/network/models.dart';
-import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comics/common_tmi_list.dart';
 import 'package:haka_comic/widgets/empty.dart';
 import 'package:haka_comic/widgets/error_page.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class FolderComics extends StatefulWidget {
   const FolderComics({super.key, required this.folder});
@@ -64,29 +65,17 @@ class _FolderComicsState extends State<FolderComics> with RequestMixin {
     },
   );
 
-  final entries = <ContextMenuEntry>[
-    MenuItem(
-      label: Text(
-        '复制标题',
-        style: TextStyle(fontFamily: isLinux ? 'HarmonyOS Sans' : null),
-      ),
-      icon: const Icon(Icons.copy),
-      value: 'copy',
-    ),
-    MenuItem(
-      label: Text(
-        '移除漫画',
-        style: TextStyle(fontFamily: isLinux ? 'HarmonyOS Sans' : null),
-      ),
-      icon: const Icon(Icons.delete),
-      value: 'delete',
-    ),
-  ];
-
-  late final menu = ContextMenu(entries: entries, padding: const .all(8.0));
-
-  void _onItemSelected(dynamic key, ComicBase item) async {
-    switch (key) {
+  Future<void> _showContextMenu(ComicBase item, Offset position) async {
+    final value = await showMiuixContextMenu<String>(
+      context: context,
+      globalPosition: position,
+      options: const [
+        MiuixMenuOption(value: 'copy', label: '复制标题', icon: Icons.copy),
+        MiuixMenuOption(value: 'delete', label: '移除漫画', icon: Icons.delete),
+      ],
+    );
+    if (!mounted || value == null) return;
+    switch (value) {
       case 'copy':
         final title = item.title;
         await Clipboard.setData(ClipboardData(text: title));
@@ -105,13 +94,13 @@ class _FolderComicsState extends State<FolderComics> with RequestMixin {
   ];
 
   @override
-  initState() {
+  void initState() {
     super.initState();
     _getFolderComicsHandler.run(widget.folder?.id);
   }
 
   @override
-  didUpdateWidget(covariant FolderComics oldWidget) {
+  void didUpdateWidget(covariant FolderComics oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.folder?.id != oldWidget.folder?.id) {
       _getFolderComicsHandler.run(widget.folder?.id);
@@ -165,36 +154,43 @@ class _FolderComicsState extends State<FolderComics> with RequestMixin {
   }
 
   Widget _header(BuildContext context) {
+    final colors = context.miuixColors;
     return Padding(
-      padding: const .symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: _isSearching
           ? Row(
               spacing: 5,
               children: [
-                IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  tooltip: '返回',
+                MiuixIconButton(
                   onPressed: _closeSearch,
+                  child: const Icon(Icons.arrow_back),
                 ),
                 Expanded(
-                  child: TextField(
+                  child: MiuixTextField(
                     controller: _searchController,
                     focusNode: _searchFocusNode,
                     autofocus: true,
+                    singleLine: true,
                     textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      prefixIcon: const Icon(Icons.search),
-                      hintText: '搜索标题/作者/标签',
-                      border: const OutlineInputBorder(),
-                      suffixIcon: _keyword.trim().isEmpty
-                          ? null
-                          : IconButton(
-                              icon: const Icon(Icons.clear),
-                              tooltip: '清空',
-                              onPressed: _clearKeyword,
-                            ),
+                    label: '搜索标题/作者/标签',
+                    useLabelAsPlaceholder: true,
+                    insideMargin: const EdgeInsets.symmetric(vertical: 4),
+                    leadingIcon: Padding(
+                      padding: const EdgeInsets.only(left: 12),
+                      child: Icon(
+                        Icons.search,
+                        size: 20,
+                        color: colors.onSurfaceVariantSummary,
+                      ),
                     ),
+                    trailingIcon: _keyword.trim().isEmpty
+                        ? null
+                        : MiuixIconButton(
+                            onPressed: _clearKeyword,
+                            minWidth: 36,
+                            minHeight: 36,
+                            child: const Icon(Icons.clear, size: 20),
+                          ),
                     onChanged: (value) {
                       setState(() => _keyword = value);
                     },
@@ -205,50 +201,56 @@ class _FolderComicsState extends State<FolderComics> with RequestMixin {
           : Row(
               spacing: 5,
               children: [
-                Text(
-                  '收藏夹:${widget.folder?.name ?? '全部'}',
-                  style: context.textTheme.titleMedium,
+                Expanded(
+                  child: MiuixText(
+                    '收藏夹:${widget.folder?.name ?? '全部'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.miuixText.headline2.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colors.onSurface,
+                    ),
+                  ),
                 ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.search),
-                  tooltip: '搜索',
+                MiuixIconButton(
                   onPressed: _openSearch,
+                  child: const Icon(Icons.search),
                 ),
               ],
             ),
     );
   }
 
+  Widget _buildContent(BuildContext context, List<HistoryDoc> data) {
+    if (data.isEmpty) return const Empty();
+
+    final filtered = _filterComics(data);
+    return Column(
+      children: [
+        _header(context),
+        Expanded(
+          child: filtered.isEmpty
+              ? const Empty()
+              : CommonTMIList(
+                  onSecondaryTapUp: widget.folder == null
+                      ? null
+                      : _showContextMenu,
+                  comics: filtered,
+                ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return switch (_getFolderComicsHandler.state) {
-      Success(:final data) => () {
-        if (data.isEmpty) return const Empty();
-
-        final filtered = _filterComics(data);
-        return Column(
-          children: [
-            _header(context),
-            Expanded(
-              child: filtered.isEmpty
-                  ? const Empty()
-                  : CommonTMIList(
-                      onItemSelected: widget.folder == null
-                          ? null
-                          : _onItemSelected,
-                      contextMenu: widget.folder == null ? null : menu,
-                      comics: filtered,
-                    ),
-            ),
-          ],
-        );
-      }(),
+      Success(:final data) => _buildContent(context, data),
       Error(:final error) => ErrorPage(
         errorMessage: error.toString(),
         onRetry: _getFolderComicsHandler.refresh,
       ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => const Center(child: MiuixCircularProgressIndicator()),
     };
   }
 }

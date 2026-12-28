@@ -1,5 +1,7 @@
-import 'package:material_ui/material_ui.dart';
 import 'dart:math';
+
+import 'package:flutter/widgets.dart';
+import 'package:haka_comic/utils/extension.dart';
 
 const double radius = 70;
 
@@ -63,7 +65,7 @@ class _ThemeIconState extends State<ThemeIcon> with TickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final newBrightness = Theme.of(context).brightness;
+    final newBrightness = context.miuix.brightness;
     if (newBrightness != _currentBrightness) {
       _currentBrightness = newBrightness;
       _updateTheme(newBrightness);

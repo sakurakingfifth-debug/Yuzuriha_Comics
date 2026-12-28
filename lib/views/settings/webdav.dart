@@ -1,6 +1,9 @@
 import 'dart:io' show File, Directory;
+
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/database/history_helper.dart';
 import 'package:haka_comic/database/images_helper.dart';
@@ -8,8 +11,9 @@ import 'package:haka_comic/database/local_favorites_helper.dart';
 import 'package:haka_comic/database/read_record_helper.dart';
 import 'package:haka_comic/rust/api/compress.dart';
 import 'package:haka_comic/utils/common.dart';
+import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
-import 'package:haka_comic/widgets/button.dart';
+import 'package:haka_comic/views/settings/settings_page_scaffold.dart';
 import 'package:haka_comic/widgets/toast.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:webdav_client/webdav_client.dart' hide File;
@@ -150,77 +154,145 @@ class _WebDAVState extends State<WebDAV> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('WebDAV')),
-      body: Center(
+    final colors = context.miuixColors;
+    final text = context.miuixText;
+    return SettingsPageScaffold(
+      title: 'WebDAV',
+      content: (padding) => Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
           child: ListView(
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.fromLTRB(
+              12,
+              padding.top + 12,
+              12,
+              padding.bottom + 24,
+            ),
             children: [
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: 'URL',
-                  hintText: '例如：https://example.com/webdav',
-                  border: OutlineInputBorder(),
-                ),
+              MiuixTextField(
                 controller: _urlController,
+                singleLine: true,
+                label: 'URL',
+                useLabelAsPlaceholder: true,
                 onChanged: (_) => save(),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: '用户名',
-                  border: OutlineInputBorder(),
+                insideMargin: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
                 ),
-                controller: _usernameController,
-                onChanged: (_) => save(),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+                child: MiuixText(
+                  '例如：https://example.com/webdav',
+                  style: text.footnote2.copyWith(
+                    color: colors.onSurfaceVariantSummary,
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
-              TextField(
-                decoration: InputDecoration(
-                  labelText: '密码',
-                  border: const OutlineInputBorder(),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                    ),
+              MiuixTextField(
+                controller: _usernameController,
+                singleLine: true,
+                label: '用户名',
+                useLabelAsPlaceholder: true,
+                onChanged: (_) => save(),
+                insideMargin: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+              ),
+              const SizedBox(height: 12),
+              MiuixTextField(
+                controller: _passwordController,
+                singleLine: true,
+                label: '密码',
+                useLabelAsPlaceholder: true,
+                obscureText: _obscurePassword,
+                onChanged: (_) => save(),
+                trailingIcon: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: MiuixIconButton(
                     onPressed: () {
                       setState(() => _obscurePassword = !_obscurePassword);
                     },
+                    child: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
+                      size: 22,
+                      color: colors.onSurfaceVariantSummary,
+                    ),
                   ),
                 ),
-                controller: _passwordController,
-                obscureText: _obscurePassword,
-                onChanged: (_) => save(),
+                insideMargin: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
               ),
-              const SizedBox(height: 12),
-              RadioGroup(
-                groupValue: _actionType,
-                onChanged: (value) {
-                  setState(() {
-                    _actionType = value!;
-                  });
-                },
-                child: const Row(
+              const SizedBox(height: 20),
+              MiuixText(
+                '操作',
+                style: text.subtitle.copyWith(
+                  color: colors.onBackgroundVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              MiuixCard(
+                cornerRadius: 20,
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('操作'),
-                    Radio(value: ActionType.upload),
-                    Text('上传'),
-                    SizedBox(width: 12),
-                    Radio(value: ActionType.download),
-                    Text('下载'),
+                    MiuixRadioButtonPreference(
+                      title: '上传',
+                      selected: _actionType == ActionType.upload,
+                      onClick: () {
+                        setState(() => _actionType = ActionType.upload);
+                      },
+                      insideMargin: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 16),
+                      child: MiuixHorizontalDivider(color: colors.dividerLine),
+                    ),
+                    MiuixRadioButtonPreference(
+                      title: '下载',
+                      selected: _actionType == ActionType.download,
+                      onClick: () {
+                        setState(() => _actionType = ActionType.download);
+                      },
+                      insideMargin: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-              Button.filled(
-                onPressed: connectWebDAV,
-                isLoading: _loading,
-                child: const Text('继续'),
+              const SizedBox(height: 20),
+              MiuixButton(
+                onPressed: _loading ? null : connectWebDAV,
+                colors: MiuixButtonDefaults.buttonColorsPrimary(context),
+                minWidth: double.infinity,
+                insideMargin: const EdgeInsets.symmetric(vertical: 13),
+                child: _loading
+                    ? SizedBox.square(
+                        dimension: 18,
+                        child: MiuixCircularProgressIndicator(
+                          size: 18,
+                          strokeWidth: 2,
+                          colors: MiuixProgressIndicatorColors(
+                            foregroundColor: colors.onPrimary,
+                            disabledForegroundColor: colors.onPrimary,
+                            backgroundColor: colors.onPrimary.withValues(
+                              alpha: 0.2,
+                            ),
+                          ),
+                        ),
+                      )
+                    : const Text('继续'),
               ),
             ],
           ),

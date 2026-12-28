@@ -1,6 +1,7 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 
 class SortTypeSelector extends StatefulWidget {
   const SortTypeSelector({
@@ -32,37 +33,38 @@ class _SortTypeSelectorState extends State<SortTypeSelector> {
       _sortType = type;
     });
     widget.onSortTypeChange(type);
-    context.pop();
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('排序方式'),
-      contentPadding: const EdgeInsets.all(20),
-      content: SingleChildScrollView(
-        child: RadioGroup<ComicSortType>(
-          groupValue: _sortType,
-          onChanged: (ComicSortType? value) {
-            handleChange(value!);
-          },
+    return MiuixDialogCard(
+      title: '排序方式',
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 260),
+        child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: ComicSortType.values
                 .map(
-                  (e) => ListTile(
-                    title: Text(e.title),
-                    leading: Radio<ComicSortType>(value: e),
-                    onTap: () => handleChange(e),
+                  (e) => MiuixRadioButtonPreference(
+                    title: e.title,
+                    selected: _sortType == e,
+                    insideMargin: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    onClick: () => handleChange(e),
                   ),
                 )
                 .toList(),
           ),
         ),
       ),
-      actions: <Widget>[
-        TextButton(onPressed: () => context.pop(), child: const Text('关闭')),
-      ],
+      actions: MiuixButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('关闭'),
+      ),
     );
   }
 }

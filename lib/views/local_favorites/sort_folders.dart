@@ -1,7 +1,9 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/database/local_favorites_helper.dart';
+import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/widgets/toast.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class SortFolders extends StatefulWidget {
   const SortFolders({super.key, required this.folders});
@@ -37,7 +39,7 @@ class _SortFoldersState extends State<SortFolders> {
   Future<void> _save() async {
     if (_saving) return;
     if (!_dirty) {
-      context.pop(false);
+      Navigator.of(context).pop(false);
       return;
     }
 
@@ -46,7 +48,7 @@ class _SortFoldersState extends State<SortFolders> {
       await _helper.updateFolderOrder(_folders.map((e) => e.id).toList());
       if (!mounted) return;
       Toast.show(message: '保存成功');
-      context.pop(true);
+      Navigator.of(context).pop(true);
     } catch (_) {
       if (!mounted) return;
       Toast.show(message: '保存失败');
@@ -56,49 +58,131 @@ class _SortFoldersState extends State<SortFolders> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('排序'),
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: _saving ? null : () => context.pop(false),
-        ),
-        actions: [
-          TextButton(
-            onPressed: (_dirty && !_saving) ? _save : null,
-            child: _saving
-                ? const SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('保存'),
-          ),
-        ],
-      ),
-      body: _folders.isEmpty
-          ? const Center(child: Text('没有可排序的收藏夹'))
-          : ReorderableListView.builder(
-              buildDefaultDragHandles: false,
+    final colors = context.miuixColors;
+    final text = context.miuixText;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_folders.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            child: MiuixText(
+              '没有可排序的收藏夹',
+              style: text.body1.copyWith(color: colors.onSurfaceVariantSummary),
+            ),
+          )
+        else
+          Flexible(
+            child: ReorderableList(
+              shrinkWrap: true,
+              primary: false,
+              physics: const ClampingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               itemCount: _folders.length,
               onReorderItem: _onReorder,
               itemBuilder: (context, index) {
                 final folder = _folders[index];
-                return ListTile(
+                return Padding(
                   key: ValueKey(folder.id),
-                  leading: CircleAvatar(child: Text('${index + 1}')),
-                  title: Text(
-                    folder.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text('漫画：${folder.comicCount}'),
-                  trailing: ReorderableDragStartListener(
-                    index: index,
-                    child: const Icon(Icons.drag_handle),
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: MiuixCard(
+                    cornerRadius: 14,
+                    insideMargin: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: colors.tertiaryContainer,
+                            shape: BoxShape.circle,
+                          ),
+                          child: MiuixText(
+                            '${index + 1}',
+                            style: text.footnote1.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: colors.onTertiaryContainer,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              MiuixText(
+                                folder.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.headline2.copyWith(
+                                  color: colors.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              MiuixText(
+                                '漫画：${folder.comicCount}',
+                                style: text.footnote1.copyWith(
+                                  color: colors.onSurfaceVariantSummary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Icon(
+                              Icons.drag_handle,
+                              color: colors.onSurfaceVariantActions,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },
             ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: MiuixTextButton(
+                  '取消',
+                  onPressed: _saving
+                      ? null
+                      : () => Navigator.of(context).pop(false),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: MiuixButton(
+                  onPressed: (_dirty && !_saving) ? _save : null,
+                  colors: MiuixButtonDefaults.buttonColorsPrimary(context),
+                  child: _saving
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: MiuixCircularProgressIndicator(
+                            size: 18,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text('保存'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

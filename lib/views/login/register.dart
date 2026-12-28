@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:jiffy/jiffy.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
@@ -12,7 +13,9 @@ import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/widgets/button.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class Register extends StatefulWidget {
   const Register({super.key, this.onRegister = register});
@@ -99,43 +102,70 @@ class _RegisterState extends State<Register> with RequestMixin {
     if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
     final usernameLine = '用户名：${payload.email}';
     final passwordLine = '密码：${payload.password}';
-    final goToLogin = await showDialog<bool>(
+    final goToLogin = await showMiuixDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          scrollable: true,
-          title: const Text('注册成功'),
-          content: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('请截图保存用户名和密码，以免忘记。'),
-              const SizedBox(height: 16),
-              Text(usernameLine),
-              const SizedBox(height: 8),
-              Text(passwordLine),
-            ],
+      builder: (dialogContext) {
+        final text = dialogContext.miuixText;
+        final colors = dialogContext.miuixColors;
+        return PopScope(
+          canPop: false,
+          child: MiuixDialogCard(
+            title: '注册成功',
+            content: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '请截图保存用户名和密码，以免忘记。',
+                    style: text.body2.copyWith(
+                      color: colors.onSurfaceVariantSummary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(usernameLine, style: text.body2),
+                  const SizedBox(height: 8),
+                  Text(passwordLine, style: text.body2),
+                ],
+              ),
+            ),
+            actions: Row(
+              children: [
+                Expanded(
+                  child: MiuixButton(
+                    onPressed: () async {
+                      await Clipboard.setData(
+                        ClipboardData(text: '$usernameLine\n$passwordLine'),
+                      );
+                      if (!dialogContext.mounted) return;
+                      Toast.show(message: '已复制用户名和密码');
+                    },
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.copy, size: 18),
+                        SizedBox(width: 6),
+                        Text('复制'),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: MiuixButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(true),
+                    colors: MiuixButtonDefaults.buttonColorsPrimary(
+                      dialogContext,
+                    ),
+                    child: const Text('去登录'),
+                  ),
+                ),
+              ],
+            ),
           ),
-          actions: [
-            TextButton.icon(
-              onPressed: () async {
-                await Clipboard.setData(
-                  ClipboardData(text: '$usernameLine\n$passwordLine'),
-                );
-                Toast.show(message: '已复制用户名和密码');
-              },
-              icon: const Icon(Icons.copy),
-              label: const Text('复制'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('去登录'),
-            ),
-          ],
-        ),
-      ),
+        );
+      },
     );
     if (!mounted || goToLogin != true) return;
     context.pop(LoginPayload(email: payload.email, password: payload.password));
@@ -213,94 +243,128 @@ class _RegisterState extends State<Register> with RequestMixin {
     });
   }
 
+  Widget _buildGenderOption(String value, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        MiuixRadioButton(
+          selected: _genderValue == value,
+          onChanged: (_) => onGenderChange(value),
+        ),
+        const SizedBox(width: 2),
+        Text(label),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('注册')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: '昵称',
-                  border: OutlineInputBorder(),
+    final text = context.miuixText;
+    final colors = context.miuixColors;
+    return MiuixScaffold(
+      topBar: MiuixSmallTopAppBar(
+        title: '注册',
+        navigationIcon: Navigator.of(context).canPop()
+            ? Semantics(
+                label: '返回',
+                button: true,
+                child: MiuixIconButton(
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  child: const Icon(Icons.chevron_left_rounded, size: 26),
                 ),
-                controller: _nicknameController,
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: '用户名',
-                  border: OutlineInputBorder(),
+              )
+            : null,
+      ),
+      content: (padding) {
+        return Padding(
+          padding: padding,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  16,
+                  16,
+                  24 + MediaQuery.viewInsetsOf(context).bottom,
                 ),
-                controller: _usernameController,
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: '密码',
-                  border: OutlineInputBorder(),
-                ),
-                obscureText: true,
-                controller: _passwordController,
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: '确认密码',
-                  border: OutlineInputBorder(),
-                ),
-                obscureText: true,
-                controller: _confirmPasswordController,
-              ),
-              const SizedBox(height: 20),
-              RadioGroup(
-                groupValue: _genderValue,
-                onChanged: onGenderChange,
-                child: Row(
-                  children: [
-                    Text('性别：', style: context.textTheme.titleMedium),
-                    const SizedBox(width: 8),
-                    const Radio(value: 'm'),
-                    const Text('男'),
-                    const SizedBox(width: 8),
-                    const Radio(value: 'f'),
-                    const Text('女'),
-                    const SizedBox(width: 8),
-                    const Radio(value: 'bot'),
-                    const Text('机器人'),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              Button.filled(
-                onPressed: _loading ? null : submit,
-                isLoading: _handler.state.loading,
-                child: const Text('注册'),
-              ),
-              const SizedBox(height: 5),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  if (_retryTimer != null)
-                    Flexible(child: Text('注册失败，$_retrySeconds 秒后自动重试'))
-                  else ...[
-                    const Text('懒得填写或注册总失败？'),
-                    Button.text(
-                      onPressed: _loading ? null : _quickRegister,
-                      isLoading: _quickHandler.state.loading,
-                      child: const Text('一键注册'),
-                    ),
-                  ],
+                  MiuixTextField(
+                    controller: _nicknameController,
+                    label: '昵称',
+                    useLabelAsPlaceholder: true,
+                    singleLine: true,
+                  ),
+                  const SizedBox(height: 20),
+                  MiuixTextField(
+                    controller: _usernameController,
+                    label: '用户名',
+                    useLabelAsPlaceholder: true,
+                    singleLine: true,
+                  ),
+                  const SizedBox(height: 20),
+                  MiuixTextField(
+                    controller: _passwordController,
+                    label: '密码',
+                    useLabelAsPlaceholder: true,
+                    singleLine: true,
+                    obscureText: true,
+                  ),
+                  const SizedBox(height: 20),
+                  MiuixTextField(
+                    controller: _confirmPasswordController,
+                    label: '确认密码',
+                    useLabelAsPlaceholder: true,
+                    singleLine: true,
+                    obscureText: true,
+                  ),
+                  const SizedBox(height: 20),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Text('性别：', style: text.headline2),
+                      _buildGenderOption('m', '男'),
+                      _buildGenderOption('f', '女'),
+                      _buildGenderOption('bot', '机器人'),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Button.filled(
+                    onPressed: _loading ? null : submit,
+                    isLoading: _handler.state.loading,
+                    child: const Text('注册'),
+                  ),
+                  const SizedBox(height: 5),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (_retryTimer != null)
+                        Flexible(
+                          child: Text(
+                            '注册失败，$_retrySeconds 秒后自动重试',
+                            style: text.body2.copyWith(
+                              color: colors.onSurfaceVariantSummary,
+                            ),
+                          ),
+                        )
+                      else ...[
+                        const Text('懒得填写或注册总失败？'),
+                        Button.text(
+                          onPressed: _loading ? null : _quickRegister,
+                          isLoading: _quickHandler.state.loading,
+                          child: const Text('一键注册'),
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

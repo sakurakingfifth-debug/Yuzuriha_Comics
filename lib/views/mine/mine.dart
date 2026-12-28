@@ -1,6 +1,7 @@
-import 'dart:async';
 import 'dart:ui';
-import 'package:material_ui/material_ui.dart';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
@@ -11,6 +12,7 @@ import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/mine/comic_preview_section.dart';
 import 'package:haka_comic/views/mine/profile.dart';
+import 'package:material_ui/material_ui.dart' show Icon, IconData, Icons;
 
 class Mine extends StatefulWidget {
   const Mine({super.key});
@@ -30,7 +32,8 @@ class _MineState extends State<Mine> {
   Widget build(BuildContext context) {
     final state = context.userSelector((p) => p.userHandler.state);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(0, 0, 0, 20),
+      // Home 的导航栏/系统栏内边距通过 MediaQuery 传入，保留底部滚动余量。
+      padding: EdgeInsets.fromLTRB(0, 0, 0, 20 + context.bottom),
       children: [
         _ProfileHeader(state: state),
         const HistoryComics(),
@@ -81,7 +84,7 @@ class _ProfileLoadingHeader extends StatelessWidget {
       height: 200 + context.top,
       child: Padding(
         padding: .only(top: context.top),
-        child: const Center(child: CircularProgressIndicator()),
+        child: const Center(child: MiuixCircularProgressIndicator()),
       ),
     );
   }
@@ -94,6 +97,7 @@ class _ProfileErrorHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.miuixColors;
     return SizedBox(
       height: 200 + context.top,
       child: Stack(
@@ -113,9 +117,9 @@ class _ProfileErrorHeader extends StatelessWidget {
                       begin: Alignment.bottomCenter,
                       end: Alignment.topCenter,
                       colors: [
-                        Colors.transparent,
-                        context.colorScheme.surface,
-                        context.colorScheme.surface.withValues(alpha: 0.3),
+                        const Color(0x00000000),
+                        colors.surface,
+                        colors.surface.withValues(alpha: 0.3),
                       ],
                       stops: const [0.02, 0.5, 0.85],
                     ).createShader(bounds);
@@ -146,12 +150,15 @@ class _ProfileErrorHeader extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('加载失败', style: context.textTheme.titleMedium),
+                    Text('加载失败', style: context.miuixText.headline2),
                     const SizedBox(width: 4),
-                    IconButton(
-                      onPressed: onRetry,
-                      tooltip: '重新加载',
-                      icon: const Icon(Icons.refresh),
+                    Semantics(
+                      label: '重新加载',
+                      button: true,
+                      child: MiuixIconButton(
+                        onPressed: onRetry,
+                        child: const Icon(Icons.refresh, size: 22),
+                      ),
                     ),
                   ],
                 ),
@@ -177,11 +184,15 @@ class _MenuItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      onTap: () => context.push(route),
-      leading: Icon(icon),
-      title: Text(title, style: context.textTheme.titleMedium),
-      trailing: const Icon(Icons.chevron_right),
+    return MiuixArrowPreference(
+      title: title,
+      startAction: Icon(
+        icon,
+        size: 22,
+        color: context.miuixColors.onSurfaceVariantSummary,
+      ),
+      insideMargin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      onClick: () => context.push(route),
     );
   }
 }

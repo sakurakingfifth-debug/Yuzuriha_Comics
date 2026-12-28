@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/widgets/error_page.dart';
 
 class BasePage extends StatelessWidget {
@@ -34,7 +35,7 @@ class BasePage extends StatelessWidget {
       if (builder != null) {
         return builder(context);
       }
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: MiuixCircularProgressIndicator());
     }
 
     return child;

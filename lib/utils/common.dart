@@ -1,22 +1,21 @@
 import 'dart:io';
-import 'package:material_ui/material_ui.dart';
+
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart'
+    show MaterialLocalizations, MaterialPageRoute;
 import 'package:go_router/go_router.dart';
-import 'package:haka_comic/config/setup_config.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/utils/extension.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
+import 'package:haka_comic/widgets/toast.dart';
 import 'package:haka_comic/widgets/ui_image.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:jiffy/jiffy.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
 void showSnackBar(String message) {
-  final currentState = scaffoldMessengerKey.currentState;
-  // 检查State是否有效
-  if (currentState == null) return;
-  // 显示SnackBar
-  currentState.showSnackBar(
-    SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-  );
+  Toast.show(message: message);
 }
 
 String getTextBeforeNewLine(String text) {
@@ -33,60 +32,66 @@ String getFormattedDate(String dateString) {
 }
 
 void showCreator(BuildContext context, Creator? creator) {
-  showDialog(
+  showMiuixDialog<void>(
     context: context,
-    builder: (context) {
-      return SimpleDialog(
-        contentPadding: const EdgeInsets.all(20),
-        children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Column(
-              spacing: 4,
-              children: [
-                Text(creator?.name ?? '', style: context.textTheme.titleMedium),
-                Text('Lv.${creator?.level ?? 0}'),
-                creator?.avatar == null
-                    ? Card(
-                        clipBehavior: Clip.hardEdge,
-                        elevation: 0,
-                        shape: const CircleBorder(),
-                        child: Container(
-                          width: 110,
-                          height: 110,
-                          padding: const EdgeInsets.all(10),
-                          child: Image.asset('assets/images/user.png'),
-                        ),
-                      )
-                    : UiImage(
-                        url: creator?.avatar!.url ?? '',
-                        cacheKey: creator?.avatar!.cacheKey,
-                        width: 110,
-                        height: 110,
-                        shape: .circle,
-                      ),
-                Text(creator?.slogan ?? '暂无简介'),
-                const SizedBox(height: 10),
-                Row(
-                  spacing: 2,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    if (creator?.role == 'knight')
-                      TextButton(
-                        onPressed: () =>
-                            context.push('/comics?ca=${creator?.id}'),
-                        child: const Text("Ta的上传"),
-                      ),
-                    TextButton(
-                      onPressed: () => context.pop(),
-                      child: const Text('关闭'),
-                    ),
-                  ],
-                ),
-              ],
+    builder: (dialogContext) {
+      final colors = dialogContext.miuixColors;
+      final text = dialogContext.miuixText;
+      final avatar = creator?.avatar;
+      return MiuixDialogCard(
+        title: creator?.name ?? '',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            MiuixText(
+              'Lv.${creator?.level ?? 0}',
+              style: text.body2.copyWith(color: colors.onSurfaceVariantSummary),
             ),
-          ),
-        ],
+            const SizedBox(height: 4),
+            ClipOval(
+              child: avatar == null
+                  ? Container(
+                      width: 104,
+                      height: 104,
+                      padding: const EdgeInsets.all(10),
+                      color: colors.surfaceContainerHigh,
+                      child: Image.asset('assets/images/user.png'),
+                    )
+                  : UiImage(
+                      url: avatar.url,
+                      cacheKey: avatar.cacheKey,
+                      width: 104,
+                      height: 104,
+                      shape: .circle,
+                    ),
+            ),
+            MiuixText(
+              creator?.slogan ?? '暂无简介',
+              textAlign: TextAlign.center,
+              style: text.body1.copyWith(color: colors.onSurfaceVariantSummary),
+            ),
+          ],
+        ),
+        actions: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            if (creator?.role == 'knight')
+              MiuixTextButton(
+                'Ta的上传',
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  context.push('/comics?ca=${creator?.id}');
+                },
+              ),
+            const SizedBox(width: 8),
+            MiuixButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              colors: MiuixButtonDefaults.buttonColorsPrimary(dialogContext),
+              child: const Text('关闭'),
+            ),
+          ],
+        ),
       );
     },
   );

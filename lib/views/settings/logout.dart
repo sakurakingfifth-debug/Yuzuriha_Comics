@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:haka_comic/router/app_router.dart';
 import 'package:haka_comic/views/settings/widgets/menu_list_tile.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 
 class Logout extends StatefulWidget {
   const Logout({super.key});
@@ -17,26 +18,12 @@ class _LogoutState extends State<Logout> {
       icon: Icons.logout_outlined,
       title: '退出登录',
       onTap: () async {
-        final bool? result = await showDialog(
+        final confirmed = await showMiuixConfirmDialog(
           context: context,
-          builder: (BuildContext context) {
-            return AlertDialog(
-              title: const Text('退出登录'),
-              content: const Text('确定要退出登录吗？'),
-              actions: <Widget>[
-                TextButton(
-                  child: const Text('取消'),
-                  onPressed: () => context.pop(false),
-                ),
-                TextButton(
-                  child: const Text('确定'),
-                  onPressed: () => context.pop(true),
-                ),
-              ],
-            );
-          },
+          title: '退出登录',
+          message: '确定要退出登录吗？',
         );
-        if (result == true) {
+        if (confirmed) {
           logout();
         }
       },

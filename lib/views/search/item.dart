@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/utils/extension.dart';
 
 class Item extends StatelessWidget {
@@ -10,24 +11,19 @@ class Item extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = context.colorScheme;
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          decoration: BoxDecoration(
-            color:
-                color ??
-                (theme.brightness == Brightness.dark
-                    ? scheme.surfaceContainerHighest.withValues(alpha: .5)
-                    : scheme.surfaceDim.withValues(alpha: .45)),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(title, style: context.textTheme.bodyMedium),
+    final colors = context.miuixColors;
+    return MiuixPressable(
+      onPressed: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: color ?? colors.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: MiuixText(
+          title,
+          style: context.miuixText.body2.copyWith(color: colors.onSurface),
         ),
       ),
     );

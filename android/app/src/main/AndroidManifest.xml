@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <application
-        android:label="HaKa Comic"
+        android:label="@string/app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -36,11 +36,11 @@
             </intent-filter>
         </activity>
         <activity-alias
-            android:name="com.github.raoxwup.haka_comic.MainActivity.IconModern"
+            android:name="com.yuzuriha.inori.comics.MainActivity.IconModern"
             android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
-            android:label="HaKa Comic"
+            android:label="@string/app_name"
             android:icon="@mipmap/ic_launcher_modern"
             android:roundIcon="@mipmap/ic_launcher_modern">
             <intent-filter>

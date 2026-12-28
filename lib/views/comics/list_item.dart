@@ -1,27 +1,31 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_context_menu/flutter_context_menu.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/widgets/tag.dart';
 import 'package:haka_comic/widgets/ui_image.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class ListItem extends StatelessWidget {
   const ListItem({
     super.key,
     required this.doc,
-    this.contextMenu,
     this.onItemSelected,
-    this.enableDefaultGestures = true,
+    this.onSecondaryTapUp,
     this.isSelected = false,
     this.isSelecting = false,
   });
 
+  static const Color _finishedBackground = Color(0xCC4CAF50);
+  static const Color _finishedForeground = Color(0xFFFFFFFF);
+  static const Color _likeColor = Color(0xFFFF5252);
+  static const Color _viewColor = Color(0xFFFFC107);
+
   final ComicBase doc;
-  final ContextMenu? contextMenu;
   final void Function(dynamic, ComicBase)? onItemSelected;
-  final bool enableDefaultGestures;
+  final ValueChanged<Offset>? onSecondaryTapUp;
   final bool isSelected;
   final bool isSelecting;
 
@@ -31,11 +35,11 @@ class ListItem extends StatelessWidget {
 
     Widget child = _buildContent(context, item);
 
-    if (contextMenu != null) {
-      child = ContextMenuRegion(
-        contextMenu: contextMenu!,
-        enableDefaultGestures: enableDefaultGestures,
-        onItemSelected: (value) => onItemSelected?.call(value, item),
+    if (onSecondaryTapUp != null) {
+      child = GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onSecondaryTapUp: (details) =>
+            onSecondaryTapUp!(details.globalPosition),
         child: child,
       );
     }
@@ -50,17 +54,17 @@ class ListItem extends StatelessWidget {
             right: 0,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.green.withValues(alpha: 0.8),
-                borderRadius: const BorderRadius.only(
+              decoration: const BoxDecoration(
+                color: _finishedBackground,
+                borderRadius: BorderRadius.only(
                   topRight: Radius.circular(12),
                   bottomLeft: Radius.circular(12),
                 ),
               ),
-              child: Text(
+              child: MiuixText(
                 '完结',
-                style: context.textTheme.labelSmall?.copyWith(
-                  color: Colors.white,
+                style: context.miuixText.footnote2.copyWith(
+                  color: _finishedForeground,
                 ),
               ),
             ),
@@ -80,18 +84,22 @@ class ListItem extends StatelessWidget {
   }
 
   Widget _buildContent(BuildContext context, ComicBase item) {
-    return InkWell(
-      borderRadius: .circular(12),
-      onTap: isSelecting
-          ? () => onItemSelected?.call(null, item)
-          : () => context.push('/details/${item.uid}'),
+    final colors = context.miuixColors;
+    final text = context.miuixText;
+    final onTap = isSelecting
+        ? () => onItemSelected?.call(null, item)
+        : () => context.push('/details/${item.uid}');
+
+    return MiuixPressable(
+      onPressed: onTap,
+      borderRadius: BorderRadius.circular(12),
+      feedbackType: MiuixPressFeedbackType.sink,
+      sinkAmount: 0.98,
       child: Container(
-        padding: const .symmetric(vertical: 5, horizontal: 10),
+        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
         decoration: isSelected
             ? BoxDecoration(
-                color: context.colorScheme.secondaryContainer.withValues(
-                  alpha: 0.65,
-                ),
+                color: colors.tertiaryContainer.withValues(alpha: 0.65),
                 borderRadius: BorderRadius.circular(12),
               )
             : null,
@@ -115,19 +123,17 @@ class ListItem extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  MiuixText(
                     item is Doc
                         ? '[${item.pagesCount}P]${item.title}'
                         : item.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: context.textTheme.titleSmall,
+                    style: text.subtitle.copyWith(color: colors.onSurface),
                   ),
-                  Text(
+                  MiuixText(
                     item.author,
-                    style: context.textTheme.labelSmall?.copyWith(
-                      color: context.colorScheme.primary,
-                    ),
+                    style: text.footnote1.copyWith(color: colors.primary),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -137,24 +143,28 @@ class ListItem extends StatelessWidget {
                       const Icon(
                         Icons.favorite_rounded,
                         size: 14,
-                        color: Colors.redAccent,
+                        color: _likeColor,
                       ),
                       const SizedBox(width: 4),
-                      Text(
+                      MiuixText(
                         formatNumber(item.totalLikes ?? item.likesCount),
-                        style: context.textTheme.labelSmall,
+                        style: text.footnote2.copyWith(
+                          color: colors.onSurfaceVariantSummary,
+                        ),
                       ),
                       if (item.totalViews != null) ...[
                         const SizedBox(width: 10),
                         const Icon(
                           Icons.visibility,
                           size: 14,
-                          color: Colors.amber,
+                          color: _viewColor,
                         ),
                         const SizedBox(width: 4),
-                        Text(
+                        MiuixText(
                           formatNumber(item.totalViews!),
-                          style: context.textTheme.labelSmall,
+                          style: text.footnote2.copyWith(
+                            color: colors.onSurfaceVariantSummary,
+                          ),
                         ),
                       ],
                     ],

@@ -1,10 +1,12 @@
 import 'dart:io';
 import 'dart:math';
+
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:haka_comic/utils/comic_exporter.dart';
 import 'package:haka_comic/views/settings/widgets/menu_list_tile.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/retry_for_image.dart';
 import 'package:haka_comic/widgets/toast.dart';
 import 'package:path_provider/path_provider.dart';
@@ -129,26 +131,12 @@ class _ClearCacheState extends State<ClearCache> {
           ? '计算中...'
           : formatSize(_cacheSize),
       onTap: () async {
-        final bool? result = await showDialog(
+        final result = await showMiuixConfirmDialog(
           context: context,
-          builder: (BuildContext context) {
-            return AlertDialog(
-              title: const Text('清理缓存'),
-              content: const Text('确定要清理缓存吗？'),
-              actions: <Widget>[
-                TextButton(
-                  child: const Text('取消'),
-                  onPressed: () => context.pop(false),
-                ),
-                TextButton(
-                  child: const Text('确定'),
-                  onPressed: () => context.pop(true),
-                ),
-              ],
-            );
-          },
+          title: '清理缓存',
+          message: '确定要清理缓存吗？',
         );
-        if (result == true) {
+        if (result) {
           _handleClearCache();
         }
       },

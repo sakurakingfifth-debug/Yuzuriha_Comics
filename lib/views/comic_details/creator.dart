@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
@@ -20,34 +21,38 @@ class ComicCreator extends StatelessWidget {
     final String time = updatedAt == null
         ? ''
         : DateTime.parse(updatedAt!).toString().split(' ')[0];
-    return InkWell(
-      onTap: () => showCreator(context, creator),
-      borderRadius: const BorderRadius.all(Radius.circular(8)),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-        decoration: BoxDecoration(
-          color: context.colorScheme.surfaceContainer,
-          borderRadius: const BorderRadius.all(Radius.circular(8)),
-        ),
-        child: Row(
-          spacing: 8,
-          children: [
-            UiAvatar(source: creator?.avatar, size: 40),
-            Column(
+    final colors = context.miuixColors;
+    final text = context.miuixText;
+    return MiuixCard(
+      cornerRadius: 16,
+      feedbackType: MiuixPressFeedbackType.sink,
+      onPressed: () => showCreator(context, creator),
+      insideMargin: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+      child: Row(
+        spacing: 10,
+        children: [
+          UiAvatar(source: creator?.avatar, size: 40),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 5,
+              spacing: 4,
               children: [
-                Text(
+                MiuixText(
                   creator?.name ?? '',
-                  style: context.textTheme.titleMedium,
+                  style: text.headline2.copyWith(fontWeight: FontWeight.w600),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                Text(time, style: context.textTheme.bodySmall),
+                MiuixText(
+                  time,
+                  style: text.footnote1.copyWith(
+                    color: colors.onSurfaceVariantSummary,
+                  ),
+                ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

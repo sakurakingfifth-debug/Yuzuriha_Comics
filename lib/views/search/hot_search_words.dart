@@ -1,10 +1,12 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/providers/search_provider.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/search/item.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 import 'package:provider/provider.dart';
 
 class HotSearchWords extends StatefulWidget {
@@ -36,6 +38,7 @@ class _HotSearchWordsState extends State<HotSearchWords> with RequestMixin {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.miuixColors;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 150),
       child: switch (_handler.state) {
@@ -44,16 +47,12 @@ class _HotSearchWordsState extends State<HotSearchWords> with RequestMixin {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 10,
           children: [
-            Row(
-              spacing: 5,
-              children: [
-                Text(
-                  '热门搜索',
-                  style: context.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
+            MiuixText(
+              '热门搜索',
+              style: context.miuixText.headline2.copyWith(
+                fontWeight: FontWeight.w700,
+                color: colors.onSurface,
+              ),
             ),
             Wrap(
               spacing: 5,
@@ -73,12 +72,12 @@ class _HotSearchWordsState extends State<HotSearchWords> with RequestMixin {
           ],
         ),
         Error(error: final _) => Center(
-          child: IconButton(
+          child: MiuixIconButton(
             onPressed: _handler.refresh,
-            icon: const Icon(Icons.refresh),
+            child: const Icon(Icons.refresh),
           ),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const Center(child: MiuixCircularProgressIndicator()),
       },
     );
   }

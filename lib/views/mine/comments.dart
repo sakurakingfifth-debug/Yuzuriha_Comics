@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/mixin/pagination.dart';
 import 'package:haka_comic/network/http.dart';
@@ -14,6 +15,7 @@ import 'package:haka_comic/views/comments/thumb_up.dart';
 import 'package:haka_comic/widgets/error_page.dart';
 import 'package:haka_comic/widgets/toast.dart';
 import 'package:haka_comic/widgets/ui_avatar.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class Comments extends StatefulWidget {
   const Comments({super.key});
@@ -60,28 +62,41 @@ class _CommentsState extends State<Comments>
   @override
   Widget build(BuildContext context) {
     final user = context.userSelector((p) => p.userHandler.state.data!.user);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('我的评论'),
-        leading: BackButton(
-          onPressed: () =>
-              Navigator.of(context, rootNavigator: true).maybePop(),
+    return MiuixScaffold(
+      topBar: MiuixSmallTopAppBar(
+        title: '我的评论',
+        navigationIcon: Semantics(
+          label: '返回',
+          button: true,
+          child: MiuixIconButton(
+            onPressed: () =>
+                Navigator.of(context, rootNavigator: true).maybePop(),
+            child: const Icon(Icons.chevron_left_rounded, size: 26),
+          ),
         ),
       ),
-      body: switch (_handler.state) {
-        RequestState(:final data) when data != null => SafeArea(
-          child: _buildList(user, data.comments.docs),
-        ),
-        Error(:final error) => ErrorPage(
-          errorMessage: error.toString(),
-          onRetry: _onRetry,
-        ),
-        _ => const Center(child: CircularProgressIndicator()),
+      content: (padding) {
+        return Padding(
+          padding: padding,
+          child: switch (_handler.state) {
+            RequestState(:final data) when data != null => _buildList(
+              user,
+              data.comments.docs,
+            ),
+            Error(:final error) => ErrorPage(
+              errorMessage: error.toString(),
+              onRetry: _onRetry,
+            ),
+            _ => const Center(child: MiuixCircularProgressIndicator()),
+          },
+        );
       },
     );
   }
 
   Widget _buildList(User user, List<PersonalComment> comments) {
+    final colors = context.miuixColors;
+    final text = context.miuixText;
     return ListView.separated(
       controller: scrollController,
       itemBuilder: (_, index) {
@@ -92,14 +107,15 @@ class _CommentsState extends State<Comments>
         final item = comments[index];
         final time = getFormattedTime(item.created_at);
 
-        return InkWell(
-          onTap: () {
+        return MiuixPressable(
+          onPressed: () {
             if (item.comic == null) {
               Toast.show(message: "暂不支持跳转游戏");
               return;
             }
             context.push('/details/${item.comic!.id}');
           },
+          borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const .symmetric(vertical: 8, horizontal: 15),
             child: Row(
@@ -115,24 +131,34 @@ class _CommentsState extends State<Comments>
                     children: [
                       Row(
                         children: [
-                          Text(
-                            user.name,
-                            style: context.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
+                          Expanded(
+                            child: Text(
+                              user.name,
+                              style: text.headline2.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
-                          const Spacer(),
-                          Text(time, style: context.textTheme.bodySmall),
+                          const SizedBox(width: 8),
+                          Text(
+                            time,
+                            style: text.footnote2.copyWith(
+                              color: colors.onSurfaceVariantSummary,
+                            ),
+                          ),
                         ],
                       ),
-                      Text(item.content, style: context.textTheme.bodyMedium),
+                      Text(
+                        item.content,
+                        style: text.body2.copyWith(
+                          color: colors.onSurfaceSecondary,
+                        ),
+                      ),
                       Text(
                         '>> ${item.comic?.title ?? item.game?.title ?? ''}',
-                        style: context.textTheme.labelMedium?.copyWith(
-                          color: context.colorScheme.primary,
-                        ),
+                        style: text.footnote1.copyWith(color: colors.primary),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),

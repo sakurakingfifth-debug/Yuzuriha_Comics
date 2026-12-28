@@ -1,5 +1,4 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_context_menu/flutter_context_menu.dart';
+import 'package:flutter/widgets.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/views/comics/list_item.dart';
@@ -15,9 +14,8 @@ class CommonTMIList extends StatelessWidget {
     this.emptyPage,
     this.controller,
     this.footerBuilder,
-    this.contextMenu,
+    this.onSecondaryTapUp,
     this.onItemSelected,
-    this.enableDefaultGestures = true,
     this.selectedCids,
     this.onItemLongPress,
   });
@@ -32,11 +30,11 @@ class CommonTMIList extends StatelessWidget {
 
   final ScrollController? controller;
 
-  final ContextMenu? contextMenu;
-
   final void Function(dynamic, ComicBase)? onItemSelected;
 
-  final bool enableDefaultGestures;
+  /// Desktop secondary-click handler (receives the clicked comic and the
+  /// global pointer position) used to show a Miuix context menu.
+  final void Function(ComicBase item, Offset globalPosition)? onSecondaryTapUp;
 
   final Set<String>? selectedCids;
 
@@ -71,8 +69,9 @@ class CommonTMIList extends StatelessWidget {
                 doc: item,
                 key: key,
                 onItemSelected: itemSelected,
-                enableDefaultGestures: onItemLongPress == null ? enableDefaultGestures : false,
-                contextMenu: contextMenu,
+                onSecondaryTapUp: onSecondaryTapUp == null
+                    ? null
+                    : (position) => onSecondaryTapUp!(item, position),
                 isSelected: isSelected,
                 isSelecting: isSelecting,
               )
@@ -80,8 +79,9 @@ class CommonTMIList extends StatelessWidget {
                 doc: item,
                 key: key,
                 onItemSelected: itemSelected,
-                enableDefaultGestures: onItemLongPress == null ? enableDefaultGestures : false,
-                contextMenu: contextMenu,
+                onSecondaryTapUp: onSecondaryTapUp == null
+                    ? null
+                    : (position) => onSecondaryTapUp!(item, position),
                 isSelected: isSelected,
                 isSelecting: isSelecting,
               );
@@ -90,15 +90,9 @@ class CommonTMIList extends StatelessWidget {
           child = GestureDetector(
             behavior: HitTestBehavior.translucent,
             onLongPress: () => onItemLongPress!(item),
-            onSecondaryTapUp: contextMenu != null
-                ? (details) => showContextMenu(
-                      context,
-                      contextMenu: contextMenu!.copyWith(
-                        position: contextMenu!.position ?? details.globalPosition,
-                      ),
-                      onItemSelected: (value) => onItemSelected?.call(value, item),
-                    )
-                : null,
+            onSecondaryTapUp: onSecondaryTapUp == null
+                ? null
+                : (details) => onSecondaryTapUp!(item, details.globalPosition),
             child: child,
           );
         }

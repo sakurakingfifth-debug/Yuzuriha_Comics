@@ -1,13 +1,16 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/widgets/empty.dart';
 import 'package:haka_comic/widgets/ui_image.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:pool/pool.dart';
 
 const _extraRecommendComicLimit = 10;
@@ -146,61 +149,69 @@ class _RecommendationState extends State<Recommendation> with RequestMixin {
       child: Builder(
         builder: (context) {
           if (handler.state case Loading()) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: MiuixCircularProgressIndicator(size: 26, strokeWidth: 3),
+            );
           }
 
           if (handler.state case Error()) {
             return Center(
-              child: IconButton(
+              child: MiuixIconButton(
                 onPressed: handler.refresh,
-                icon: const Icon(Icons.refresh),
+                child: Icon(
+                  Icons.refresh,
+                  size: 22,
+                  color: context.miuixColors.onSurface,
+                  semanticLabel: '刷新推荐',
+                ),
               ),
             );
           }
 
-          return _buildRecommendations();
+          return _buildRecommendations(context);
         },
       ),
     );
   }
 
-  Widget _buildRecommendations() {
-    return _comics.isEmpty
-        ? const Empty(height: 190)
-        : ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: _comics.length,
-            separatorBuilder: (context, index) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final item = _comics[index];
-              return InkWell(
-                onTap: () => context.push('/details/${item.id}'),
-                hoverColor: Colors.transparent,
-                splashColor: Colors.transparent,
-                highlightColor: Colors.transparent,
-                child: SizedBox(
+  Widget _buildRecommendations(BuildContext context) {
+    if (_comics.isEmpty) return const Empty(height: 190);
+
+    final text = context.miuixText;
+    final colors = context.miuixColors;
+    return ListView.separated(
+      scrollDirection: Axis.horizontal,
+      itemCount: _comics.length,
+      separatorBuilder: (context, index) => const SizedBox(width: 8),
+      itemBuilder: (context, index) {
+        final item = _comics[index];
+        return MiuixPressable(
+          borderRadius: BorderRadius.circular(12),
+          onPressed: () => context.push('/details/${item.id}'),
+          child: SizedBox(
+            width: 100,
+            child: Column(
+              children: [
+                UiImage(
+                  borderRadius: BorderRadius.circular(10),
+                  shape: BoxShape.rectangle,
+                  url: item.pic,
+                  cacheKey: item.cacheKey,
                   width: 100,
-                  child: Column(
-                    children: [
-                      UiImage(
-                        borderRadius: BorderRadius.circular(8),
-                        shape: .rectangle,
-                        url: item.pic,
-                        cacheKey: item.cacheKey,
-                        width: 100,
-                        height: 135,
-                      ),
-                      Text(
-                        item.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ],
-                  ),
+                  height: 135,
                 ),
-              );
-            },
-          );
+                const SizedBox(height: 4),
+                MiuixText(
+                  item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.footnote2.copyWith(color: colors.onSurface),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }

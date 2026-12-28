@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/mixin/pagination.dart';
 import 'package:haka_comic/network/http.dart';
@@ -8,7 +9,9 @@ import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comments/comment_input.dart';
 import 'package:haka_comic/views/comments/comment_list.dart';
 import 'package:haka_comic/widgets/error_page.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
 class CommentsPage extends StatefulWidget {
   const CommentsPage({super.key, required this.id});
@@ -60,56 +63,58 @@ class _CommentsPageState extends State<CommentsPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-        title: const Text('评论'),
-        leading: BackButton(
+    return MiuixScaffold(
+      topBar: MiuixSmallTopAppBar(
+        title: '评论',
+        navigationIcon: MiuixIconButton(
           onPressed: () =>
               Navigator.of(context, rootNavigator: true).maybePop(),
+          child: const Icon(
+            Icons.chevron_left_rounded,
+            size: 26,
+            semanticLabel: '返回',
+          ),
         ),
       ),
-      body: switch (handler.state) {
-        RequestState(:final data) when data != null => SafeArea(
-          child: CommentList(
-            scrollController: scrollController,
-            data: data.comments.docs
-                .map(
-                  (e) => SourceItem(
-                    createdAt: e.created_at,
-                    content: e.content,
-                    user: e.user,
-                    id: e.uid,
-                    isLiked: e.isLiked,
-                    likesCount: e.likesCount,
-                    commentsCount: e.totalComments ?? e.commentsCount,
-                  ),
-                )
-                .toList(),
-            loading: handler.state.loading,
-            onBottomBoxTap: _showCommentInput,
-            onCommentIconTap: (index) => context.push(
-              '/comments/${widget.id}/sub_comments',
-              extra: data.comments.docs[index],
-            ),
+      content: (padding) => switch (handler.state) {
+        RequestState(:final data) when data != null => CommentList(
+          padding: padding,
+          scrollController: scrollController,
+          data: data.comments.docs
+              .map(
+                (e) => SourceItem(
+                  createdAt: e.created_at,
+                  content: e.content,
+                  user: e.user,
+                  id: e.uid,
+                  isLiked: e.isLiked,
+                  likesCount: e.likesCount,
+                  commentsCount: e.totalComments ?? e.commentsCount,
+                ),
+              )
+              .toList(),
+          loading: handler.state.loading,
+          onBottomBoxTap: _showCommentInput,
+          onCommentIconTap: (index) => context.push(
+            '/comments/${widget.id}/sub_comments',
+            extra: data.comments.docs[index],
           ),
         ),
         Error(:final error) => ErrorPage(
           errorMessage: error.toString(),
           onRetry: _refresh,
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const Center(
+          child: MiuixCircularProgressIndicator(size: 28, strokeWidth: 3),
+        ),
       },
     );
   }
 
   void _showCommentInput() {
-    showModalBottomSheet(
+    showMiuixBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(),
-      constraints: const BoxConstraints(maxWidth: double.infinity),
-      builder: (context) => CommentInput(
+      builder: (sheetContext) => CommentInput(
         id: widget.id,
         handler: sendComment.useRequest(
           manual: true,

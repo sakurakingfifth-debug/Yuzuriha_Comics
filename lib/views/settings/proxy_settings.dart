@@ -1,8 +1,10 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:haka_comic/network/proxy_config.dart';
 import 'package:haka_comic/network/proxy_controller.dart';
 import 'package:haka_comic/utils/extension.dart';
+import 'package:haka_comic/views/settings/settings_page_scaffold.dart';
 import 'package:haka_comic/views/settings/widgets/block.dart';
 
 class ProxySettings extends StatefulWidget {
@@ -54,66 +56,78 @@ class _ProxySettingsState extends State<ProxySettings> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('代理设置')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-          children: [
-            Block(
-              title: '网络代理',
-              children: [
-                _ProxyTextField(
-                  controller: _hostController,
-                  labelText: '主机',
-                  hintText: '127.0.0.1',
-                  enabled: !_enabled,
-                ),
-                _ProxyTextField(
-                  controller: _portController,
-                  labelText: '端口',
-                  hintText: '1080',
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  enabled: !_enabled,
-                ),
-                _ProxyTextField(
-                  controller: _usernameController,
-                  labelText: '用户名',
-                  hintText: '可选',
-                  enabled: !_enabled,
-                ),
-                _ProxyTextField(
-                  controller: _passwordController,
-                  labelText: '密码',
-                  hintText: '可选',
-                  obscureText: true,
-                  enabled: !_enabled,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
+    final colors = context.miuixColors;
+    return SettingsPageScaffold(
+      title: '代理设置',
+      content: (padding) => ListView(
+        padding: EdgeInsets.fromLTRB(
+          12,
+          padding.top + 8,
+          12,
+          padding.bottom + 20,
+        ),
+        children: [
+          Block(
+            title: '网络代理',
+            showDividers: false,
+            children: [
+              _ProxyTextField(
+                controller: _hostController,
+                labelText: '主机',
+                hintText: '127.0.0.1',
+                enabled: !_enabled,
+              ),
+              _ProxyTextField(
+                controller: _portController,
+                labelText: '端口',
+                hintText: '1080',
+                keyboardType: TextInputType.number,
+                enabled: !_enabled,
+              ),
+              _ProxyTextField(
+                controller: _usernameController,
+                labelText: '用户名',
+                hintText: '可选',
+                enabled: !_enabled,
+              ),
+              _ProxyTextField(
+                controller: _passwordController,
+                labelText: '密码',
+                hintText: '可选',
+                obscureText: true,
+                enabled: !_enabled,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: MiuixText(
               'SOCKS5 会让代理服务器解析目标域名',
-              style: context.textTheme.bodySmall?.copyWith(
-                color: context.colorScheme.onSurfaceVariant,
+              style: context.miuixText.body2.copyWith(
+                color: colors.onSurfaceVariantSummary,
                 height: 1.45,
               ),
             ),
-            const SizedBox(height: 12),
-            Block(
-              children: [
-                SwitchListTile(
-                  value: _enabled,
-                  onChanged: _canEnable ? _setEnabled : null,
-                  secondary: const Icon(Icons.hub_outlined),
-                  title: const Text('启用 SOCKS5 代理'),
-                  subtitle: Text(_canEnable ? '关闭后所有请求直连' : '填写主机和端口后可启用'),
+          ),
+          const SizedBox(height: 12),
+          Block(
+            children: [
+              MiuixSwitchPreference(
+                value: _enabled,
+                enabled: _canEnable,
+                onChanged: _setEnabled,
+                title: '启用 SOCKS5 代理',
+                summary: _canEnable ? '关闭后所有请求直连' : '填写主机和端口后可启用',
+                startAction: const SettingsIconBadge(Icons.hub_outlined),
+                insideMargin: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 13,
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -125,6 +139,18 @@ class _ProxySettingsState extends State<ProxySettings> {
   }
 
   void _onProxyFieldsChanged() {
+    // MiuixTextField does not expose inputFormatters, so keep the old
+    // digits-only behaviour of the port field by sanitising it here.
+    final portText = _portController.text;
+    final digitsOnly = portText.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digitsOnly != portText) {
+      _portController.value = TextEditingValue(
+        text: digitsOnly,
+        selection: TextSelection.collapsed(offset: digitsOnly.length),
+      );
+      return;
+    }
+
     final canEnable = _canEnable;
     final nextEnabled = _enabled && canEnable;
     if (nextEnabled != _enabled) {
@@ -177,7 +203,6 @@ class _ProxyTextField extends StatelessWidget {
     required this.labelText,
     this.hintText,
     this.keyboardType,
-    this.inputFormatters,
     this.obscureText = false,
     this.enabled = true,
   });
@@ -186,26 +211,42 @@ class _ProxyTextField extends StatelessWidget {
   final String labelText;
   final String? hintText;
   final TextInputType? keyboardType;
-  final List<TextInputFormatter>? inputFormatters;
   final bool obscureText;
   final bool enabled;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.miuixColors;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: TextFormField(
-        controller: controller,
-        enabled: enabled,
-        keyboardType: keyboardType,
-        inputFormatters: inputFormatters,
-        obscureText: obscureText,
-        decoration: InputDecoration(
-          labelText: labelText,
-          hintText: hintText,
-          border: const OutlineInputBorder(),
-          isDense: true,
-        ),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MiuixTextField(
+            controller: controller,
+            enabled: enabled,
+            keyboardType: keyboardType,
+            obscureText: obscureText,
+            singleLine: true,
+            label: labelText,
+            insideMargin: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
+          ),
+          if (hintText != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+              child: MiuixText(
+                hintText!,
+                style: context.miuixText.footnote2.copyWith(
+                  color: enabled
+                      ? colors.onSurfaceVariantSummary
+                      : colors.disabledOnSurface,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

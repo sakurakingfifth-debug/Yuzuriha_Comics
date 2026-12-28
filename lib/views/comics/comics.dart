@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/mixin/pagination.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
@@ -10,6 +11,8 @@ import 'package:haka_comic/views/comics/common_tmi_list.dart';
 import 'package:haka_comic/views/comics/page_selector.dart';
 import 'package:haka_comic/views/comics/sort_type_selector.dart';
 import 'package:haka_comic/widgets/error_page.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class Comics extends StatefulWidget {
   const Comics({super.key, this.t, this.c, this.a, this.ct, this.ca});
@@ -96,54 +99,70 @@ class _ComicsState extends State<Comics> with RequestMixin, PaginationMixin {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.c ?? widget.t ?? widget.a ?? widget.ct ?? widget.ca ?? '最近更新',
-        ),
+    return MiuixScaffold(
+      topBar: MiuixSmallTopAppBar(
+        title:
+            widget.c ??
+            widget.t ??
+            widget.a ??
+            widget.ct ??
+            widget.ca ??
+            '最近更新',
+        navigationIcon: Navigator.of(context).canPop()
+            ? MiuixIconButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                child: const Icon(Icons.chevron_left_rounded, size: 26),
+              )
+            : null,
         actions: [
-          IconButton(
-            tooltip: '排序',
-            icon: const Icon(Icons.sort),
+          MiuixIconButton(
             onPressed: _buildSortTypeSelector,
+            child: const Icon(Icons.sort),
           ),
         ],
       ),
-      body: switch (handler.state) {
-        RequestState(:final data) when data != null => CommonTMIList(
-          controller: pagination ? null : scrollController,
-          comics: context.filtered(data.comics.docs),
-          emptyPage: pagination
-              ? ComicPagePrompt(
-                  isPageBlocked: data.comics.docs.isNotEmpty,
-                  onLoadMore: page < data.comics.pages ? loadMore : null,
-                )
-              : null,
-          pageSelectorBuilder: pagination
-              ? (context) {
-                  return PageSelector(
-                    pages: data.comics.pages,
-                    onPageChange: _onPageChange,
-                    currentPage: page,
-                  );
-                }
-              : null,
-          footerBuilder: pagination
-              ? null
-              : (context) => CommonPaginationFooter(
-                  loading: handler.state.loading,
-                  isPageBlocked:
-                      _currentPageDocs.isNotEmpty &&
-                      context.filtered(_currentPageDocs).isEmpty,
-                  onLoadMore: page < data.comics.pages ? loadMore : null,
-                ),
+      content: (padding) => Padding(
+        padding: EdgeInsets.only(top: padding.top),
+        child: MediaQuery.removePadding(
+          context: context,
+          removeTop: true,
+          child: switch (handler.state) {
+            RequestState(:final data) when data != null => CommonTMIList(
+              controller: pagination ? null : scrollController,
+              comics: context.filtered(data.comics.docs),
+              emptyPage: pagination
+                  ? ComicPagePrompt(
+                      isPageBlocked: data.comics.docs.isNotEmpty,
+                      onLoadMore: page < data.comics.pages ? loadMore : null,
+                    )
+                  : null,
+              pageSelectorBuilder: pagination
+                  ? (context) {
+                      return PageSelector(
+                        pages: data.comics.pages,
+                        onPageChange: _onPageChange,
+                        currentPage: page,
+                      );
+                    }
+                  : null,
+              footerBuilder: pagination
+                  ? null
+                  : (context) => CommonPaginationFooter(
+                      loading: handler.state.loading,
+                      isPageBlocked:
+                          _currentPageDocs.isNotEmpty &&
+                          context.filtered(_currentPageDocs).isEmpty,
+                      onLoadMore: page < data.comics.pages ? loadMore : null,
+                    ),
+            ),
+            Error(:final error) => ErrorPage(
+              errorMessage: error.toString(),
+              onRetry: handler.refresh,
+            ),
+            _ => const Center(child: MiuixCircularProgressIndicator()),
+          },
         ),
-        Error(:final error) => ErrorPage(
-          errorMessage: error.toString(),
-          onRetry: handler.refresh,
-        ),
-        _ => const Center(child: CircularProgressIndicator()),
-      },
+      ),
     );
   }
 
@@ -168,9 +187,9 @@ class _ComicsState extends State<Comics> with RequestMixin, PaginationMixin {
   }
 
   void _buildSortTypeSelector() {
-    showDialog(
+    showMiuixDialog<void>(
       context: context,
-      builder: (context) => SortTypeSelector(
+      builder: (dialogContext) => SortTypeSelector(
         sortType: sortType,
         onSortTypeChange: _onSortTypeChange,
       ),

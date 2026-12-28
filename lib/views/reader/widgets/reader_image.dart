@@ -1,10 +1,13 @@
 import 'dart:io';
+
 import 'package:cached_network_image_ce/cached_network_image.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/database/images_helper.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/reader/utils/utils.dart';
 import 'package:haka_comic/widgets/retry_for_image.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
 class ReaderImage extends StatefulWidget {
   const ReaderImage({
@@ -81,15 +84,18 @@ class _ReaderImageState extends State<ReaderImage> {
     );
   }
 
-  Widget _buildProgressIndicator(double? value) {
+  Widget _buildProgressIndicator(BuildContext context, double? value) {
+    final colors = context.miuixColors;
     return _buildPlaceholder(
-      CircularProgressIndicator(
-        value: value ?? 0.0,
+      MiuixCircularProgressIndicator(
+        progress: value ?? 0.0,
+        size: 28,
         strokeWidth: 3,
-        constraints: BoxConstraints.tight(const Size(28, 28)),
-        backgroundColor: Colors.grey.shade300,
-        color: context.colorScheme.primary,
-        strokeCap: StrokeCap.round,
+        colors: MiuixProgressIndicatorColors(
+          foregroundColor: colors.primary,
+          disabledForegroundColor: colors.disabledPrimarySlider,
+          backgroundColor: colors.secondaryContainer,
+        ),
       ),
     );
   }
@@ -124,13 +130,13 @@ class _ReaderImageState extends State<ReaderImage> {
         }
         if (status.isExhausted) {
           return _buildPlaceholder(
-            IconButton(
+            MiuixIconButton(
               onPressed: status.retry,
-              icon: const Icon(Icons.refresh),
+              child: const Icon(Icons.refresh),
             ),
           );
         }
-        return _buildProgressIndicator(_progressValue(status.chunk));
+        return _buildProgressIndicator(context, _progressValue(status.chunk));
       },
     );
   }

@@ -1,12 +1,11 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/database/read_record_helper.dart';
 import 'package:haka_comic/utils/extension.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
 class ReadStatusBar extends StatelessWidget {
-  const ReadStatusBar({
-    super.key,
-    required this.readRecord,
-  });
+  const ReadStatusBar({super.key, required this.readRecord});
 
   final ComicReadRecord? readRecord;
 
@@ -14,30 +13,22 @@ class ReadStatusBar extends StatelessWidget {
   Widget build(BuildContext context) {
     if (readRecord == null) return const SizedBox.shrink();
 
+    final colors = context.miuixColors;
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 3,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        borderRadius: const BorderRadius.all(Radius.circular(10)),
-        color: context.colorScheme.surfaceContainerHighest,
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+        color: colors.tertiaryContainer,
       ),
       child: Row(
-        spacing: 10,
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 8,
         children: [
-          Icon(
-            Icons.bookmark,
-            color: context.colorScheme.primary,
-            size: 18,
-          ),
+          Icon(Icons.bookmark, color: colors.onTertiaryContainer, size: 18),
           Expanded(
-            child: Text(
+            child: MiuixText(
               '上次阅读到${readRecord!.chapterTitle} P${readRecord!.pageNo + 1}',
-              style: context.textTheme.bodyMedium?.copyWith(
-                color: context.colorScheme.primary,
+              style: context.miuixText.footnote1.copyWith(
+                color: colors.onTertiaryContainer,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

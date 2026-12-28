@@ -1,18 +1,25 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/network/utils.dart';
+import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/shared_preferences_util.dart';
 import 'package:haka_comic/views/settings/api_settings.dart';
 import 'package:haka_comic/views/settings/widgets/block.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import '../../helpers/miuix_test_host.dart';
+
+const _timeoutColor = Color(0xFFC62828);
 
 void main() {
   setUp(() async {
@@ -31,7 +38,7 @@ void main() {
   testWidgets('API settings use settings-style list and show selected API', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: ApiSettings()));
+    await tester.pumpWidget(miuixTestApp(home: const ApiSettings()));
 
     // Flutter 测试环境默认返回 HTTP 400，也应正常显示延迟。
     await tester.pump();
@@ -42,21 +49,21 @@ void main() {
     expect(find.byType(Block), findsNWidgets(2));
     expect(find.text('直连'), findsOneWidget);
     expect(find.text('CDN分流'), findsOneWidget);
-    expect(find.byType(ChoiceChip), findsNothing);
-    expect(find.byType(RadioListTile<Api>), findsNothing);
+    expect(find.byType(MiuixRadioButtonPreference), findsNothing);
+    expect(find.byType(MiuixBasicComponent), findsNWidgets(Api.values.length));
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
 
-    expect(find.widgetWithText(ListTile, Api.go2778.title), findsOneWidget);
-    expect(find.widgetWithText(ListTile, Api.picacomic.title), findsOneWidget);
+    expect(_apiTile(Api.go2778), findsOneWidget);
+    expect(_apiTile(Api.picacomic), findsOneWidget);
+    _expectSelected(tester, Api.go2778);
+    _expectUnselected(tester, Api.picacomic);
 
-    await tester.tap(find.widgetWithText(ListTile, Api.picacomic.title));
+    await tester.tap(_apiTile(Api.picacomic));
     await tester.pump();
 
-    final selectedTile = tester.widget<ListTile>(
-      find.widgetWithText(ListTile, Api.picacomic.title),
-    );
-    expect(selectedTile.selected, isTrue);
     expect(AppConf().api, Api.picacomic);
+    _expectSelected(tester, Api.picacomic);
+    _expectUnselected(tester, Api.go2778);
   });
 
   testWidgets('API groups reflow on resize and preserve selection', (
@@ -67,13 +74,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(const MaterialApp(home: ApiSettings()));
+    await tester.pumpWidget(miuixTestApp(home: const ApiSettings()));
     await tester.pump();
 
     final proxies = Api.values.where((api) => api.type == .proxy);
-    Finder tile(Api api) => find.widgetWithText(ListTile, api.title);
     void checkColumns(int count) {
-      final positions = proxies.map((api) => tester.getTopLeft(tile(api)));
+      final positions = proxies.map((api) => tester.getTopLeft(_apiTile(api)));
       expect(positions.map((p) => p.dx).toSet(), hasLength(count));
       expect(
         positions.map((p) => p.dy).toSet(),
@@ -87,8 +93,10 @@ void main() {
     }
 
     checkColumns(1);
-    await tester.tap(tile(proxies.first));
+    await tester.tap(_apiTile(proxies.first));
     await tester.pump();
+    _expectSelected(tester, proxies.first);
+    _expectUnselected(tester, Api.go2778);
 
     tester.view.physicalSize = const Size(800, 600);
     await tester.pump();
@@ -97,14 +105,16 @@ void main() {
     tester.view.physicalSize = const Size(1920, 1080);
     await tester.pump();
     checkColumns(3);
-    final direct = tester.getRect(tile(Api.picacomic));
+    final direct = tester.getRect(_apiTile(Api.picacomic));
     expect(direct.center.dx, 960);
     expect(direct.width, 1080);
-    expect(tester.widget<ListTile>(tile(proxies.first)).selected, isTrue);
+    _expectSelected(tester, proxies.first);
 
-    await tester.tap(tile(proxies.last));
+    await tester.tap(_apiTile(proxies.last));
     await tester.pump();
     expect(AppConf().api, proxies.last);
+    _expectSelected(tester, proxies.last);
+    _expectUnselected(tester, proxies.first);
   });
 
   testWidgets('limits probes to four and reports timeouts', (tester) async {
@@ -113,12 +123,12 @@ void main() {
     HttpOverrides.global = overrides;
     addTearDown(() => HttpOverrides.global = previous);
 
-    await tester.pumpWidget(const MaterialApp(home: ApiSettings()));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.pumpWidget(miuixTestApp(home: const ApiSettings()));
+    expect(find.byType(MiuixCircularProgressIndicator), findsOneWidget);
     expect(overrides.urls, hasLength(4));
     await tester.pump();
     final ripples = find.descendant(
-      of: find.byType(ListTile),
+      of: find.byType(MiuixBasicComponent),
       matching: find.byType(RepeatingAnimationBuilder<double>),
     );
     expect(ripples, findsNWidgets(4));
@@ -138,7 +148,16 @@ void main() {
     expect(find.text('超时'), findsNWidgets(4));
     expect(
       tester.widget<Text>(find.text('超时').first).style?.color,
-      Colors.red.shade800,
+      _timeoutColor,
+    );
+    expect(
+      tester
+          .widget<MiuixBasicComponent>(
+            find.widgetWithText(MiuixBasicComponent, '超时').first,
+          )
+          .summaryColor
+          ?.resolve(true),
+      _timeoutColor,
     );
     expect(overrides.urls, unorderedEquals(Api.values.map((api) => api.host)));
     await tester.pump(const Duration(seconds: 5));
@@ -150,7 +169,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.bolt_rounded));
     await tester.pump();
     expect(find.byIcon(Icons.bolt_rounded), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(MiuixCircularProgressIndicator), findsOneWidget);
     expect(find.text('测速中…'), findsNWidgets(Api.values.length));
     expect(overrides.urls, hasLength(4));
     expect(ripples, findsNWidgets(4));
@@ -158,8 +177,54 @@ void main() {
     expect(ripples, findsNothing);
     expect(overrides.urls, unorderedEquals(Api.values.map((api) => api.host)));
     expect(find.byIcon(Icons.bolt_rounded), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(MiuixCircularProgressIndicator), findsNothing);
   });
+}
+
+Finder _apiTile(Api api) {
+  return find.widgetWithText(MiuixBasicComponent, api.title);
+}
+
+void _expectSelected(WidgetTester tester, Api api) {
+  final tile = _apiTile(api);
+  expect(tile, findsOneWidget);
+  final colors = tester.element(tile).miuixColors;
+  final component = tester.widget<MiuixBasicComponent>(tile);
+  expect(component.titleColor?.resolve(true), colors.primary);
+  final check = find.descendant(
+    of: tile,
+    matching: find.byIcon(Icons.check_circle),
+  );
+  expect(check, findsOneWidget);
+  expect(tester.widget<Icon>(check).color, colors.primary);
+  expect(
+    find.descendant(
+      of: tile,
+      matching: find.byIcon(Icons.radio_button_unchecked),
+    ),
+    findsNothing,
+  );
+}
+
+void _expectUnselected(WidgetTester tester, Api api) {
+  final tile = _apiTile(api);
+  expect(tile, findsOneWidget);
+  final colors = tester.element(tile).miuixColors;
+  final component = tester.widget<MiuixBasicComponent>(tile);
+  expect(component.titleColor?.resolve(true), colors.onBackground);
+  expect(
+    find.descendant(of: tile, matching: find.byIcon(Icons.check_circle)),
+    findsNothing,
+  );
+  final unselectedIcon = find.descendant(
+    of: tile,
+    matching: find.byIcon(Icons.radio_button_unchecked),
+  );
+  expect(unselectedIcon, findsOneWidget);
+  expect(
+    tester.widget<Icon>(unselectedIcon).color,
+    colors.onSurfaceVariantSummary,
+  );
 }
 
 class _StalledOverrides extends HttpOverrides {

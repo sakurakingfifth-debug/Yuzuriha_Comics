@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/utils/extension.dart';
 
@@ -30,25 +31,26 @@ class _ErrorPageState extends State<ErrorPage> {
         children: [
           Padding(
             padding: const EdgeInsets.all(8.0),
-            child: Text(
+            child: MiuixText(
               widget.errorMessage,
               maxLines: 3,
               textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
-              style: context.textTheme.bodyMedium,
+              style: context.miuixText.body1,
             ),
           ),
           Row(
-            spacing: 8,
+            spacing: 12,
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextButton(onPressed: widget.onRetry, child: const Text('重新加载')),
+              MiuixButton(
+                onPressed: widget.onRetry,
+                colors: MiuixButtonDefaults.buttonColorsPrimary(context),
+                child: const Text('重新加载'),
+              ),
               if (widget.canPop && context.canPop())
-                TextButton(
-                  onPressed: () => context.pop(),
-                  child: const Text('返回'),
-                ),
+                MiuixTextButton('返回', onPressed: () => context.pop()),
             ],
           ),
           ?widget.extraButton,

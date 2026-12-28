@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
@@ -6,6 +7,7 @@ import 'package:haka_comic/views/comments/comment_icon.dart';
 import 'package:haka_comic/views/comments/comment_list_footer.dart';
 import 'package:haka_comic/views/comments/thumb_up.dart';
 import 'package:haka_comic/widgets/ui_avatar.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
 class SourceItem {
   final String createdAt;
@@ -44,6 +46,7 @@ class CommentList extends StatelessWidget {
     required this.loading,
     this.onCommentIconTap,
     this.onBottomBoxTap,
+    this.padding = EdgeInsets.zero,
   });
 
   final WidgetBuilder? topBuilder;
@@ -58,14 +61,24 @@ class CommentList extends StatelessWidget {
 
   final VoidCallback? onBottomBoxTap;
 
+  /// 页面顶栏与系统栏占用的内边距，由 [MiuixScaffold] 的 content 回调传入。
+  final EdgeInsets padding;
+
   @override
   Widget build(BuildContext context) {
+    final colors = context.miuixColors;
+    final text = context.miuixText;
     return Column(
       children: [
-        if (topBuilder != null) topBuilder!(context),
+        Padding(
+          padding: EdgeInsets.only(top: padding.top),
+          child: topBuilder?.call(context) ?? const SizedBox.shrink(),
+        ),
         Expanded(
           child: ListView.separated(
-            padding: .zero,
+            padding: EdgeInsets.only(
+              bottom: onBottomBoxTap == null ? padding.bottom : 0,
+            ),
             controller: scrollController,
             separatorBuilder: (context, index) => const SizedBox(height: 5),
             itemBuilder: (context, index) {
@@ -77,37 +90,46 @@ class CommentList extends StatelessWidget {
               final time = getFormattedTime(item.createdAt);
 
               return Padding(
-                padding: const .symmetric(vertical: 8, horizontal: 15),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 8,
+                  horizontal: 15,
+                ),
                 child: Row(
                   spacing: 8,
-                  crossAxisAlignment: .start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Align(
-                      alignment: .topCenter,
-                      child: InkWell(
-                        onTap: () => showCreator(context, item.user),
-                        borderRadius: .circular(8),
+                      alignment: Alignment.topCenter,
+                      child: MiuixPressable(
+                        onPressed: () => showCreator(context, item.user),
+                        borderRadius: BorderRadius.circular(8),
                         child: UiAvatar(source: item.user.avatar, size: 40),
                       ),
                     ),
                     Expanded(
                       child: Column(
-                        mainAxisSize: .min,
-                        crossAxisAlignment: .start,
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 5,
                         children: [
-                          Text(
+                          MiuixText(
                             item.user.name,
-                            style: context.textTheme.titleMedium?.copyWith(
-                              fontWeight: .bold,
+                            style: text.headline1.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: colors.onSurface,
                             ),
                             maxLines: 1,
-                            overflow: .ellipsis,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          Text(time, style: context.textTheme.bodySmall),
-                          Text(
+                          MiuixText(
+                            time,
+                            style: text.footnote1.copyWith(
+                              color: colors.onSurfaceVariantSummary,
+                            ),
+                          ),
+                          MiuixText(
                             item.content,
-                            style: context.textTheme.bodyMedium,
+                            style: text.body1.copyWith(color: colors.onSurface),
                           ),
                           Row(
                             spacing: 8,
@@ -121,9 +143,10 @@ class CommentList extends StatelessWidget {
                               if (onCommentIconTap != null)
                                 CommentIcon(
                                   onTap: () => onCommentIconTap!.call(index),
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.comment_outlined,
                                     size: 16,
+                                    color: colors.onSurfaceVariantSummary,
                                   ),
                                   count: item.commentsCount,
                                 ),
@@ -141,30 +164,40 @@ class CommentList extends StatelessWidget {
         ),
         if (onBottomBoxTap != null)
           Container(
-            padding: const .symmetric(horizontal: 12, vertical: 8),
+            padding: EdgeInsets.fromLTRB(12, 8, 12, 8 + padding.bottom),
             decoration: BoxDecoration(
+              color: colors.surface,
               border: Border(
-                top: BorderSide(
-                  color: Theme.of(context).dividerColor,
-                  width: 0.5,
-                ),
+                top: BorderSide(color: colors.dividerLine, width: 0.5),
               ),
-              color: context.colorScheme.surface,
             ),
-            child: InkWell(
-              onTap: onBottomBoxTap,
+            child: MiuixPressable(
+              onPressed: onBottomBoxTap,
+              borderRadius: BorderRadius.circular(99),
               child: Container(
                 height: kBottomBoxHeight,
-                padding: const .symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
-                  borderRadius: .circular(99),
-                  color: context.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(99),
+                  color: colors.surfaceContainerHighest,
                 ),
                 child: Row(
                   children: [
-                    Text('评论', style: context.textTheme.bodySmall),
+                    MiuixText(
+                      '评论',
+                      style: text.footnote1.copyWith(
+                        color: colors.onSurfaceVariantSummary,
+                      ),
+                    ),
                     const Spacer(),
-                    const Icon(Icons.send, size: 16),
+                    Icon(
+                      Icons.send,
+                      size: 16,
+                      color: colors.onSurfaceVariantSummary,
+                    ),
                   ],
                 ),
               ),

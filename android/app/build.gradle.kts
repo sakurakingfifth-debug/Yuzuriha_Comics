@@ -29,8 +29,12 @@ val hasReleaseKeystore = listOf(
 ).all { !it.isNullOrBlank() }
 
 android {
-    namespace = "com.github.raoxwup.haka_comic"
-    compileSdk = flutter.compileSdkVersion
+    namespace = "com.yuzuriha.inori.comics"
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 0
+        }
+    }
     ndkVersion = flutter.ndkVersion
 
     packaging {
@@ -48,12 +52,9 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.github.raoxwup.haka_comic"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        applicationId = "com.yuzuriha.inori.comics"
+        minSdk = 28
+        targetSdk = 37
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }

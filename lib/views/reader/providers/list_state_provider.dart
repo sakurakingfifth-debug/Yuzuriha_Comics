@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/widgets/toast.dart';
 import 'package:provider/provider.dart';

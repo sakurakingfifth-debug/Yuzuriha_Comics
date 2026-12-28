@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/utils/extension.dart';
 
 class Empty extends StatelessWidget {
@@ -26,7 +27,12 @@ class Empty extends StatelessWidget {
           spacing: 10,
           children: [
             Image.asset(imageUrl, width: imageWidth),
-            Text('没有数据哦~', style: context.textTheme.bodySmall),
+            MiuixText(
+              '没有数据哦~',
+              style: context.miuixText.body2.copyWith(
+                color: context.miuixColors.onSurfaceVariantSummary,
+              ),
+            ),
           ],
         ),
       ),

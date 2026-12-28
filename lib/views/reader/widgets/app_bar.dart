@@ -1,44 +1,54 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
-import 'package:haka_comic/utils/ui.dart';
 import 'package:haka_comic/views/reader/providers/list_state_provider.dart';
 import 'package:haka_comic/views/reader/providers/reader_provider.dart';
 import 'package:haka_comic/views/reader/state/read_mode.dart';
 import 'package:haka_comic/views/reader/widgets/reader_settings.dart';
+import 'package:haka_comic/views/reader/widgets/reader_tooltip.dart';
 import 'package:haka_comic/widgets/deferred_blur.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:provider/provider.dart';
 
 /// 顶部工具栏
 class ReaderAppBar extends StatelessWidget {
   const ReaderAppBar({super.key});
 
+  static const double _barHeight =
+      MiuixTopAppBarDefaults.smallTopAppBarCenterHeight;
+
   void _openSettings(BuildContext cx) {
-    showDialog(
-      useSafeArea: false,
+    showMiuixDialog<void>(
       context: cx,
-      builder: (context) => MultiProvider(
+      builder: (_) => MultiProvider(
         providers: [
           ChangeNotifierProvider.value(value: cx.reader),
           ChangeNotifierProvider.value(value: cx.stateReader),
         ],
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return Dialog(
-              insetPadding: UiMode.m1(context)
-                  ? .zero
-                  : const .symmetric(horizontal: 40, vertical: 24),
-              child: SizedBox(
-                width: UiMode.m1(context) ? constraints.maxWidth : 400,
-                height: UiMode.m1(context) ? constraints.maxHeight : null,
-                child: const ReaderSettings(),
-              ),
-            );
-          },
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: const ReaderSettings(),
         ),
       ),
     );
+  }
+
+  Future<void> _selectReadMode(BuildContext context, ReadMode readMode) async {
+    final selected = await showMiuixActionSheet<ReadMode>(
+      context: context,
+      title: '阅读模式',
+      selected: readMode,
+      options: [
+        for (final mode in ReadMode.values)
+          MiuixMenuOption(value: mode, label: mode.displayName),
+      ],
+    );
+    if (selected == null || !context.mounted) return;
+    context.reader.readMode = selected;
+    context.reader.openOrCloseToolbar();
   }
 
   @override
@@ -52,75 +62,51 @@ class ReaderAppBar extends StatelessWidget {
     final isSmoothScroll = context.selector((p) => p.isSmoothScroll);
 
     final top = context.top;
+
+    final colors = context.miuixColors;
+
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 250),
-      top: showToolbar ? 0 : -(kToolbarHeight + top),
+      top: showToolbar ? 0 : -(_barHeight + top),
       left: 0,
       right: 0,
-      height: kToolbarHeight + top,
+      height: _barHeight + top,
       child: RepaintBoundary(
         child: DeferredBlur(
           active: showToolbar,
-          child: AppBar(
-            leading: IconButton(
-              icon: Icon(
-                (isIOS || isMacOS)
-                    ? Icons.arrow_back_ios_new
-                    : Icons.arrow_back,
+          child: MiuixSmallTopAppBar(
+            title: title,
+            color: colors.surfaceContainer.withValues(alpha: 0.66),
+            titleColor: colors.onSurface,
+            navigationIcon: ReaderTooltip(
+              message: '返回',
+              child: MiuixIconButton(
+                onPressed: () => context.pop(),
+                child: Icon(
+                  (isIOS || isMacOS)
+                      ? Icons.arrow_back_ios_new
+                      : Icons.arrow_back,
+                ),
               ),
-              onPressed: () => context.pop(),
             ),
             actions: isSmoothScroll
                 ? null
                 : [
-                    Builder(
-                      builder: (context) {
-                        return IconButton(
-                          icon: const Icon(Icons.tune),
-                          tooltip: '设置',
-                          onPressed: () => _openSettings(context),
-                        );
-                      },
+                    ReaderTooltip(
+                      message: '设置',
+                      child: MiuixIconButton(
+                        onPressed: () => _openSettings(context),
+                        child: const Icon(Icons.tune),
+                      ),
                     ),
-                    MenuAnchor(
-                      menuChildren: ReadMode.values.map((mode) {
-                        return MenuItemButton(
-                          onPressed: () {
-                            context.reader.readMode = mode;
-                            context.reader.openOrCloseToolbar();
-                          },
-                          child: Row(
-                            spacing: 5,
-                            children: [
-                              Text(mode.displayName),
-                              if (mode == readMode)
-                                Icon(
-                                  Icons.done,
-                                  size: 16,
-                                  color: context.colorScheme.primary,
-                                ),
-                            ],
-                          ),
-                        );
-                      }).toList(),
-                      builder: (context, controller, child) {
-                        return IconButton(
-                          icon: const Icon(Icons.chrome_reader_mode_outlined),
-                          onPressed: () {
-                            if (controller.isOpen) {
-                              controller.close();
-                            } else {
-                              controller.open();
-                            }
-                          },
-                        );
-                      },
+                    ReaderTooltip(
+                      message: '阅读模式',
+                      child: MiuixIconButton(
+                        onPressed: () => _selectReadMode(context, readMode),
+                        child: const Icon(Icons.chrome_reader_mode_outlined),
+                      ),
                     ),
                   ],
-            title: Text(title),
-            backgroundColor: context.colorScheme.secondaryContainer.withValues(
-              alpha: 0.6,
-            ),
           ),
         ),
       ),

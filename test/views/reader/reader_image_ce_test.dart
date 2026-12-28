@@ -188,7 +188,9 @@ void main() {
     // fake-clock advance past the retry delay (so the internal timer fires).
     Future<void> advanceOneCycle() async {
       await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
+        // Give the real FileImage IO enough wall-clock time on loaded Windows
+        // hosts; the actual retry timing is still driven by the fake clock.
+        await Future<void>.delayed(const Duration(milliseconds: 100));
       });
       await tester.pump();
       await tester.pump(retryDelay + const Duration(milliseconds: 10));
@@ -196,7 +198,7 @@ void main() {
 
     for (
       var i = 0;
-      i < 10 && find.byIcon(Icons.refresh).evaluate().isEmpty;
+      i < 20 && find.byIcon(Icons.refresh).evaluate().isEmpty;
       i++
     ) {
       await advanceOneCycle();

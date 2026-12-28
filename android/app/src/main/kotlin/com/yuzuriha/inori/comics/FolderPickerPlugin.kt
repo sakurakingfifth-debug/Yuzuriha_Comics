@@ -1,4 +1,4 @@
-package com.github.raoxwup.haka_comic
+package com.yuzuriha.inori.comics
 
 import android.app.Activity
 import android.content.Intent

@@ -1,66 +1,63 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/providers/block_provider.dart';
 import 'package:haka_comic/utils/extension.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
 import 'package:provider/provider.dart';
 
 class ComicTagGroup extends StatelessWidget {
-  const ComicTagGroup({
-    super.key,
-    required this.data,
-    required this.type,
-  });
+  const ComicTagGroup({super.key, required this.data, required this.type});
 
   final Comic data;
   final String type; // '分类' or '标签'
 
   @override
   Widget build(BuildContext context) {
-    final List<String> tags =
-        type == '标签' ? data.tags : data.categories;
+    final List<String> tags = type == '标签' ? data.tags : data.categories;
     if (tags.isEmpty) return const SizedBox.shrink();
 
+    final colors = context.miuixColors;
+    final text = context.miuixText;
     final paramKey = type == '标签' ? 't' : 'c';
 
     return Wrap(
-      spacing: 5,
-      runSpacing: 5,
+      spacing: 6,
+      runSpacing: 6,
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            color: context.colorScheme.errorContainer,
+            borderRadius: BorderRadius.circular(10),
+            color: colors.errorContainer,
           ),
           child: Text(
             '$type : ',
-            style: context.textTheme.bodyMedium?.copyWith(
-              color: context.colorScheme.onErrorContainer,
+            style: text.footnote1.copyWith(
+              color: colors.onErrorContainer,
               fontWeight: FontWeight.bold,
-              fontSize: 13,
             ),
           ),
         ),
         ...tags.map(
-          (e) => InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => context.push('/comics?$paramKey=$e'),
-            onLongPress: type == '标签' ? () => _onTagLongPress(context, e) : null,
+          (e) => MiuixPressable(
+            borderRadius: BorderRadius.circular(10),
+            onPressed: () => context.push('/comics?$paramKey=$e'),
+            onLongPress: type == '标签'
+                ? () => _onTagLongPress(context, e)
+                : null,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                color: context.colorScheme.primaryContainer.withValues(
-                  alpha: 0.45,
-                ),
+                borderRadius: BorderRadius.circular(10),
+                color: colors.tertiaryContainer,
               ),
               child: Text(
                 e,
-                style: context.textTheme.bodyMedium?.copyWith(
-                  color: context.colorScheme.onPrimaryContainer,
-                  fontSize: 13,
+                style: text.footnote1.copyWith(
+                  color: colors.onTertiaryContainer,
                 ),
               ),
             ),
@@ -73,32 +70,15 @@ class ComicTagGroup extends StatelessWidget {
   Future<void> _onTagLongPress(BuildContext context, String tag) async {
     final provider = context.read<BlockProvider>();
     final contains = provider.containsTag(tag);
-    
-    // We shouldn't check mounted here before showing dialog as it's a direct user interaction
-    // But we need to handle the result
-    
-    showDialog(
+
+    final confirmed = await showMiuixConfirmDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(contains ? '取消屏蔽' : '屏蔽'),
-          content: Text(contains ? '确定要取消对「$tag」的屏蔽吗？' : '确定要屏蔽「$tag」吗？'),
-          actions: [
-            TextButton(
-              onPressed: () => context.pop(),
-              child: const Text('取消'),
-            ),
-            TextButton(
-              onPressed: () {
-                context.pop();
-                contains ? provider.deleteTag(tag) : provider.insertTag(tag);
-                Toast.show(message: contains ? '已取消屏蔽「$tag」' : '已屏蔽「$tag」');
-              },
-              child: const Text('确定'),
-            ),
-          ],
-        );
-      },
+      title: contains ? '取消屏蔽' : '屏蔽',
+      message: contains ? '确定要取消对「$tag」的屏蔽吗？' : '确定要屏蔽「$tag」吗？',
     );
+    if (!confirmed) return;
+
+    contains ? provider.deleteTag(tag) : provider.insertTag(tag);
+    Toast.show(message: contains ? '已取消屏蔽「$tag」' : '已屏蔽「$tag」');
   }
 }

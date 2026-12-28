@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:haka_comic/utils/extension.dart';
 
 class IconText extends StatelessWidget {
@@ -19,7 +19,12 @@ class IconText extends StatelessWidget {
       spacing: spacing,
       children: [
         icon,
-        Text(text, style: context.textTheme.bodySmall),
+        Text(
+          text,
+          style: context.miuixText.footnote1.copyWith(
+            color: context.miuixColors.onSurfaceVariantSummary,
+          ),
+        ),
       ],
     );
   }

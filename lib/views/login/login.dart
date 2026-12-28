@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/network/http.dart';
@@ -7,6 +8,8 @@ import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/widgets/button.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
+import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -79,67 +82,52 @@ class _LoginState extends State<Login> with RequestMixin {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          SingleChildScrollView(
-            child: Center(
-              child: Column(
-                spacing: 20,
-                children: [
-                  SizedBox(height: isDesktop ? 30 : 70),
-                  Image.asset('assets/images/foreground.png', width: 180),
-                  _buildLoginForm(),
-                ],
-              ),
+    return MiuixScaffold(
+      topBar: MiuixSmallTopAppBar(title: '', actions: [_buildSettingsMenu()]),
+      content: (padding) {
+        return SingleChildScrollView(
+          padding: EdgeInsets.only(
+            top: padding.top + (isDesktop ? 30 : 20),
+            bottom: padding.bottom + MediaQuery.viewInsetsOf(context).bottom,
+            left: padding.left,
+            right: padding.right,
+          ),
+          child: Center(
+            child: Column(
+              spacing: 20,
+              children: [
+                Image.asset('assets/images/foreground.png', width: 180),
+                _buildLoginForm(),
+              ],
             ),
           ),
-          SafeArea(
-            child: Align(
-              alignment: Alignment.topRight,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8, right: 8),
-                child: _buildSettingsMenu(),
-              ),
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
   Widget _buildSettingsMenu() {
-    return MenuAnchor(
-      builder: (context, controller, child) {
-        return IconButton(
-          tooltip: '设置',
-          icon: const Icon(Icons.more_horiz),
-          onPressed: () {
-            if (controller.isOpen) {
-              controller.close();
-            } else {
-              controller.open();
-            }
-          },
-        );
-      },
-      menuChildren: [
-        MenuItemButton(
-          style: MenuItemButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-          ),
-          onPressed: () => context.push('/api_settings'),
-          child: const Text('线路切换'),
-        ),
-        MenuItemButton(
-          style: MenuItemButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-          ),
-          onPressed: () => context.push('/proxy_settings'),
-          child: const Text('代理设置'),
-        ),
+    return Semantics(
+      label: '设置',
+      button: true,
+      child: MiuixIconButton(
+        onPressed: _openSettingsMenu,
+        child: const Icon(Icons.more_horiz, size: 24),
+      ),
+    );
+  }
+
+  Future<void> _openSettingsMenu() async {
+    final path = await showMiuixActionSheet<String>(
+      context: context,
+      title: '设置',
+      options: const [
+        MiuixMenuOption(value: '/api_settings', label: '线路切换'),
+        MiuixMenuOption(value: '/proxy_settings', label: '代理设置'),
       ],
     );
+    if (!mounted || path == null) return;
+    await context.push(path);
   }
 
   Widget _buildLoginForm() {
@@ -153,41 +141,44 @@ class _LoginState extends State<Login> with RequestMixin {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            TextFormField(
+            MiuixTextField(
               controller: _emailController,
-              decoration: const InputDecoration(
-                labelText: '账号',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.person),
-              ),
+              label: '账号',
+              useLabelAsPlaceholder: true,
+              singleLine: true,
+              leadingIcon: const Icon(Icons.person, size: 20),
               onChanged: _update,
-              onFieldSubmitted: (value) {
+              onSubmitted: (value) {
                 _passwordFocusNode.requestFocus();
               },
             ),
             const SizedBox(height: 20),
-            TextFormField(
+            MiuixTextField(
               controller: _passwordController,
+              label: '密码',
+              useLabelAsPlaceholder: true,
+              singleLine: true,
               obscureText: !_showPassword,
               focusNode: _passwordFocusNode,
-              decoration: InputDecoration(
-                labelText: '密码',
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.lock),
-                suffixIcon: password.isNotEmpty
-                    ? IconButton(
+              leadingIcon: const Icon(Icons.lock, size: 20),
+              trailingIcon: password.isNotEmpty
+                  ? Semantics(
+                      label: _showPassword ? '隐藏密码' : '显示密码',
+                      button: true,
+                      child: MiuixIconButton(
                         onPressed: () =>
                             setState(() => _showPassword = !_showPassword),
-                        icon: Icon(
+                        child: Icon(
                           _showPassword
                               ? Icons.visibility
                               : Icons.visibility_off,
+                          size: 20,
                         ),
-                      )
-                    : null,
-              ),
+                      ),
+                    )
+                  : null,
               onChanged: _update,
-              onFieldSubmitted: (value) => enable ? _login() : null,
+              onSubmitted: (value) => enable ? _login() : null,
             ),
             const SizedBox(height: 20),
             Row(
@@ -206,7 +197,7 @@ class _LoginState extends State<Login> with RequestMixin {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 const Text('没有账号？'),
-                TextButton(onPressed: _openRegister, child: const Text('注册')),
+                MiuixTextButton('注册', onPressed: _openRegister),
               ],
             ),
           ],
