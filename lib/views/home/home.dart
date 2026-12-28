@@ -141,6 +141,7 @@ class _HomeState extends State<Home> {
         subtitle: subtitle,
         backdrop: _contentBackdrop,
         progressiveBlur: true,
+        bandBrush: hakaTopBarBandBrush(context),
         scrollBehavior: _behavior,
         actions: _actions(context),
       ),

@@ -88,6 +88,26 @@ class HakaScrollBehavior extends MiuixExitUntilCollapsedScrollBehavior {
   HakaScrollBehavior() : super(state: _HakaTopAppBarState());
 }
 
+/// Frosted band brush for the collapsed glass top bar.
+///
+/// [MiuixGlassTopAppBar]'s progressive-blur mode only tints the band with 30%
+/// surface, which leaves scrolling content readable behind the title. The
+/// v0.9.5 showcase's top bar is much more opaque/frosted, so add a stronger
+/// surface gradient that fades out before the band's bottom edge.
+LinearGradient hakaTopBarBandBrush(BuildContext context) {
+  final surface = context.miuixColors.surface;
+  return LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    stops: const [0, 0.55, 1],
+    colors: [
+      surface.withValues(alpha: 0.78),
+      surface.withValues(alpha: 0.66),
+      surface.withValues(alpha: 0),
+    ],
+  );
+}
+
 /// Glass icon action used in [MiuixGlassTopAppBar.actions].
 class MiuixTopBarAction extends StatelessWidget {
   const MiuixTopBarAction({
@@ -182,6 +202,7 @@ class _MiuixPageScaffoldState extends State<MiuixPageScaffold> {
         largeTitle: widget.title,
         backdrop: _contentBackdrop,
         progressiveBlur: widget.progressiveBlur,
+        bandBrush: hakaTopBarBandBrush(context),
         scrollBehavior: _behavior,
         navigationIcon: navigationIcon,
         actions: widget.actions,

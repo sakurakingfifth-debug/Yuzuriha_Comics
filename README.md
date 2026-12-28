@@ -52,6 +52,7 @@
 ### 2. 页面骨架与玻璃效果
 
 - 所有页面使用 `MiuixPageScaffold`（`lib/ui/miuix_kit.dart`）：32sp 左对齐大标题 + 副标题、滚动后收缩为居中 20sp 小标题、玻璃返回/操作按钮、渐进模糊顶栏（`MiuixGlassTopAppBar` + `progressiveBlur`）。
+- 顶栏滚动后叠加示例风格的磨砂表面渐变（surface 约 78% → 66% → 0）与渐进模糊，内容会像示例 App 一样被明显雾化，而不是仅在标题背后轻微模糊。
 - 首页手机端底部为 `MiuixGlassNavigationBar` 悬浮胶囊（漫画 / 搜索 / 我的），宽屏为 `MiuixNavigationRail`；分类、搜索、我的三个 tab 使用同一玻璃顶栏但**各自保留滚动位置与折叠状态**。
 - 修复 `flutter_miuix 1.4.0` 的 `GlassTopAppBar` 对 `contentOffset` 符号的假设：`HakaScrollBehavior` 通过翻转 `state.contentOffset` 使滚动后的模糊带与玻璃按钮生效，同时不改变 `heightOffset` 的折叠逻辑。
 - 移除没有消费者的整页 `MiuixLayerBackdropCapture`，避免首页与每个子页每帧多一次整页离屏快照。
@@ -130,8 +131,8 @@ flutter build apk --debug
 
 - `flutter analyze --no-pub lib test`：**0 error / 0 warning**（仅 13 个既有 info：12 个 `network/models.dart` 字段命名、1 个测试脚本 `print`）。
 - `flutter test --no-pub`：**131 passed / 0 failed**（在主机测试临时跳过 `cnativeapi` Windows hook 后运行；测试结束后已移除该临时配置）。
-- 最终 Debug APK：`YuzurihaComics-miuix-debug.apk`，165,657,320 bytes，SHA-256 `a9664af687541ff41af60d5555e1796346a69d8f364270d1f72cfc529d67625c`（构建产物同步到 `E:\haka-work\artifacts`）。`aapt2 dump badging` 确认 `package='com.yuzuriha.inori.comics'`、`application-label:'Yuzuriha  Comics'`（双空格）、`minSdkVersion:'28'`、`targetSdkVersion:'37'`、`compileSdkVersion='37'`；APK 内包含 arm64-v8a / armeabi-v7a / x86_64 三个 ABI 的 `librust_lib_haka_comic.so`，`apksigner verify` 通过（debug 签名），图标入口为 `res/mipmap-anydpi-v26/ic_launcher.xml`。
-- 实机走查（OPPO PLG110，1272×2772，Android 17）：安装并逐页查看首页/搜索/我的/设置首页及滚动、排行榜、主题模式/图片质量等锚定下拉菜单的浅/深色表现与选择、登录页；验证玻璃顶栏滚动模糊与玻璃返回/操作按钮、三段式底栏、字体字重与主题色、切换 tab 后滚动位置/顶栏折叠保持。查看期间 logcat 无 Flutter 异常或布局溢出。离线预览用了本地预览登录态，因此账号数据相关卡片显示加载/错误占位；详情、阅读器、下载等需登录数据的页面由 131 项 Widget 测试覆盖。
+- 最终 Debug APK：`YuzurihaComics-miuix-debug.apk`，165,657,967 bytes，SHA-256 `7087b7167e2efd6750776f5b627ff89caa27d8f78c07f5e877f743fcdc182a7f`（构建产物同步到 `E:\haka-work\artifacts`）。`aapt2 dump badging` 确认 `package='com.yuzuriha.inori.comics'`、`application-label:'Yuzuriha  Comics'`（双空格）、`minSdkVersion:'28'`、`targetSdkVersion:'37'`、`compileSdkVersion='37'`；APK 内包含 arm64-v8a / armeabi-v7a / x86_64 三个 ABI 的 `librust_lib_haka_comic.so`，`apksigner verify` 通过（debug 签名），图标入口为 `res/mipmap-anydpi-v26/ic_launcher.xml`。
+- 实机走查（OPPO PLG110，1272×2772，Android 17）：安装并逐页查看首页/搜索/我的/设置首页及滚动、排行榜、主题模式/图片质量等锚定下拉菜单的浅/深色表现与选择、登录页；验证玻璃顶栏滚动后的磨砂模糊与玻璃操作按钮、三段式底栏、字体字重与主题色、切换 tab 后滚动位置/顶栏折叠保持。查看期间 logcat 无 Flutter 异常或布局溢出。离线预览用了本地预览登录态，因此账号数据相关卡片显示加载/错误占位；详情、阅读器、下载等需登录数据的页面由 131 项 Widget 测试覆盖。
 - 视觉对照：示例 APK 与新版设置页的对照图见 [compare-settings.png](screenshots/miuix-v2/compare-settings.png)；示例原图来自设备实采（`E:\haka-work\device\sample`）。
 
 ## 许可与致谢
