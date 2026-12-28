@@ -13,8 +13,8 @@
 | ![首页](screenshots/miuix-v2/home-light.png) | ![首页滚动](screenshots/miuix-v2/home-scrolled.png) | ![搜索](screenshots/miuix-v2/search-light.png) |
 | **我的** | **设置 · 浅色** | **设置 · 深色** |
 | ![我的](screenshots/miuix-v2/mine-light.png) | ![设置浅色](screenshots/miuix-v2/settings-light.png) | ![设置深色](screenshots/miuix-v2/settings-dark.png) |
-| **主题模式弹层** | **设置 · 滚动后的玻璃顶栏** | **登录** |
-| ![主题模式](screenshots/miuix-v2/theme-mode.png) | ![设置滚动](screenshots/miuix-v2/settings-scrolled.png) | ![登录](screenshots/miuix-v2/login-light.png) |
+| **主题模式下拉菜单 · 深色** | **设置 · 滚动后的玻璃顶栏** | **登录** |
+| ![主题模式下拉菜单](screenshots/miuix-v2/dropdown-dark.png) | ![设置滚动](screenshots/miuix-v2/settings-scrolled.png) | ![登录](screenshots/miuix-v2/login-light.png) |
 
 以上截图均由安装本轮 Debug APK 的 **OPPO PLG110（1272×2772，Android 17，density 560）** 真机采集。为在离线环境走查未登录页面，首页/我的/设置使用了本地预览登录态，因此部分网络卡片显示加载或错误占位；设置页、资源与主题切换均为真实运行界面。
 
@@ -45,8 +45,9 @@
 
 - **不再使用壁纸 Monet 取色**：`System` / `Blue` 直接使用 Miuix 官方 `lightColorScheme()` / `darkColorScheme()`（浅色主色 `#3482FF`、深色 `#277AF7`、浅灰页面底 `#F7F7F7`、纯白卡片）；红/粉/绿/黄/橙/紫使用示例 KeyColors 色板并派生按钮、滑块与禁用色。
 - **示例字重还原**：官方示例在实机上呈现统一的粗体效果。Android 端改用系统字族 `sys-sans-en`（ColorOS SysSans；用标题区域与示例截图逐像素比对，匹配度约 0.97，而 Roboto 仅约 0.48），并通过 `fontWeightAdjustment` 对齐示例的标题/行标题/值/标签字重（有效约 w700）。桌面端保持默认字族与正常字重。
-- 深浅色、跟随系统与 8 种主题色（System、Red、Pink、Green、Blue、Yellow、Orange、Purple）全部保留；主题模式弹层改用带圆角轨道的 `MiuixTabRowWithContour` 分段选择器。
-- 底部弹层的背景、文字与控件从路由当前上下文读取主题 token；在主题模式弹层内切换浅/深色时，弹层表面与图标、设置页背景会同时变色，不再停留在打开时的旧配色。
+- 深浅色、跟随系统与 8 种主题色（System、Red、Pink、Green、Blue、Yellow、Orange、Purple）全部保留。
+- **枚举选择行改为示例同款锚定下拉菜单**：主题模式、主题颜色、应用图标、图片质量、漫画块、分页模式不再弹出底部操作表。点击后在该行下方弹出 `MiuixOverlayDropdownPopup`（无标题、无取消按钮，选中项为主色 + 勾选，其他项为普通文字），行保持 17sp 当前值 + 上下双箭头并高亮。这与示例中 `Color Mode` 下拉的形态一致。
+- 底部弹层与下拉弹层都从路由当前上下文读取主题 token，切换浅/深色时颜色即时变化。
 
 ### 2. 页面骨架与玻璃效果
 
@@ -68,7 +69,7 @@
 - **首页/分类**：搜索胶囊 → 文本快捷入口卡（排行榜/留言板/最近更新/随机本子）→ 三列分组海报网格（16dp 圆角卡片、宽屏自适应列数）；加载/错误改用 Miuix 状态卡。
 - **搜索**：内嵌首页第三个 tab；胶囊搜索框、右侧筛选入口（启用筛选时高亮）、搜索历史与热门搜索标签、筛选底部弹层；独立 `/search` 路由同样可用。
 - **我的**：移除模糊头像背景头部，改为 72dp 头像资料卡 + 最近浏览/收藏预览卡 + 文本菜单组；历史、收藏、我的评论、编辑资料全部改为玻璃大标题页。
-- **设置**：重排为「账号与外观 / 哔咔 / 阅读与浏览 / 数据与备份 / 其他」5 组；设置首页带版本副标题；全部子页接入 `SettingsPageScaffold`（玻璃大标题页）；主题模式、主题颜色、应用图标使用上下双箭头选择行。
+- **设置**：重排为「账号与外观 / 哔咔 / 阅读与浏览 / 数据与备份 / 其他」5 组；设置首页带版本副标题；全部子页接入 `SettingsPageScaffold`（玻璃大标题页）；主题模式、主题颜色、应用图标与各枚举项使用锚定下拉菜单。
 - **漫画详情与评论**：封面信息卡、4 个 52dp 操作按钮、阅读进度卡、分类/标签/作者卡、目录网格、简介与推荐；评论改为卡片列表与 52dp 胶囊输入条。
 - **列表/排行/随机/本地收藏**：`MiuixPageScaffold` + 卡片化列表/海报卡；排行把 `MiuixTabRow` 放进顶栏 `bottomContent`；本地收藏在手机上使用页内 `MiuixSurface` 文件夹覆盖面板。
 - **下载**：大标题「我的下载」+ 副标题任务数/速度；筛选/排序/批量选择动作移入玻璃顶栏；任务以单张 16dp 卡片行展示，选择态使用底部操作栏；公共 `Empty`、`ErrorPage`、`Tag`、`BasePage`、`Button`、`Toast`、`UiImage` 同步 Miuix 化。
@@ -129,8 +130,8 @@ flutter build apk --debug
 
 - `flutter analyze --no-pub lib test`：**0 error / 0 warning**（仅 13 个既有 info：12 个 `network/models.dart` 字段命名、1 个测试脚本 `print`）。
 - `flutter test --no-pub`：**131 passed / 0 failed**（在主机测试临时跳过 `cnativeapi` Windows hook 后运行；测试结束后已移除该临时配置）。
-- 最终 Debug APK：`YuzurihaComics-miuix-debug.apk`，165,664,575 bytes，SHA-256 `e63af946526b4a36d2a09d4cf7d7426a35b104283073dd8913e7758ff9fc5f2b`（构建产物同步到 `E:\haka-work\artifacts`）。`aapt2 dump badging` 确认 `package='com.yuzuriha.inori.comics'`、`application-label:'Yuzuriha  Comics'`（双空格）、`minSdkVersion:'28'`、`targetSdkVersion:'37'`、`compileSdkVersion='37'`；APK 内包含 arm64-v8a / armeabi-v7a / x86_64 三个 ABI 的 `librust_lib_haka_comic.so`，`apksigner verify` 通过（debug 签名），图标入口为 `res/mipmap-anydpi-v26/ic_launcher.xml`。
-- 实机走查（OPPO PLG110，1272×2772，Android 17）：安装并逐页查看首页/搜索/我的/设置首页及滚动、排行榜、主题模式弹层与浅→深→浅切换、登录页；验证玻璃顶栏滚动模糊与玻璃返回/操作按钮、三段式底栏、字体字重与主题色、切换 tab 后滚动位置/顶栏折叠保持，以及主题弹层表面颜色随深浅模式实时同步（深色验证图见 [theme-mode-dark-sync.png](screenshots/miuix-v2/theme-mode-dark-sync.png)）。查看期间 logcat 无 Flutter 异常或布局溢出。离线预览用了本地预览登录态，因此账号数据相关卡片显示加载/错误占位；详情、阅读器、下载等需登录数据的页面由 131 项 Widget 测试覆盖。
+- 最终 Debug APK：`YuzurihaComics-miuix-debug.apk`，165,657,320 bytes，SHA-256 `a9664af687541ff41af60d5555e1796346a69d8f364270d1f72cfc529d67625c`（构建产物同步到 `E:\haka-work\artifacts`）。`aapt2 dump badging` 确认 `package='com.yuzuriha.inori.comics'`、`application-label:'Yuzuriha  Comics'`（双空格）、`minSdkVersion:'28'`、`targetSdkVersion:'37'`、`compileSdkVersion='37'`；APK 内包含 arm64-v8a / armeabi-v7a / x86_64 三个 ABI 的 `librust_lib_haka_comic.so`，`apksigner verify` 通过（debug 签名），图标入口为 `res/mipmap-anydpi-v26/ic_launcher.xml`。
+- 实机走查（OPPO PLG110，1272×2772，Android 17）：安装并逐页查看首页/搜索/我的/设置首页及滚动、排行榜、主题模式/图片质量等锚定下拉菜单的浅/深色表现与选择、登录页；验证玻璃顶栏滚动模糊与玻璃返回/操作按钮、三段式底栏、字体字重与主题色、切换 tab 后滚动位置/顶栏折叠保持。查看期间 logcat 无 Flutter 异常或布局溢出。离线预览用了本地预览登录态，因此账号数据相关卡片显示加载/错误占位；详情、阅读器、下载等需登录数据的页面由 131 项 Widget 测试覆盖。
 - 视觉对照：示例 APK 与新版设置页的对照图见 [compare-settings.png](screenshots/miuix-v2/compare-settings.png)；示例原图来自设备实采（`E:\haka-work\device\sample`）。
 
 ## 许可与致谢

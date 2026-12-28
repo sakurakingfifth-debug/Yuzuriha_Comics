@@ -1,7 +1,21 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haka_comic/views/settings/app_icon.dart';
+
+import '../../helpers/miuix_test_host.dart';
+
+Widget _host() {
+  return miuixTestApp(
+    home: MiuixScaffold(
+      content: (padding) => Padding(
+        padding: padding,
+        child: const Center(child: AppIcon()),
+      ),
+    ),
+  );
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,29 +45,26 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
-  testWidgets('app icon selector uses preview cards instead of radio rows', (
+  testWidgets('app icon selector opens the anchored Miuix dropdown', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: AppIcon())));
+    await tester.pumpWidget(_host());
     await tester.pump();
 
     await tester.tap(find.text('应用图标'));
     await tester.pumpAndSettle();
 
-    expect(find.text('选择应用图标'), findsOneWidget);
-    expect(find.text('选择后将应用新的应用图标'), findsOneWidget);
-    expect(find.byType(Image), findsNWidgets(2));
-    expect(
-      tester.widgetList<Image>(find.byType(Image)).map((image) => image.width),
-      everyElement(72),
-    );
-    expect(find.byType(RadioListTile<String>), findsNothing);
+    // The row's selected value plus the dropdown's selected item.
+    expect(find.text('经典'), findsNWidgets(2));
+    expect(find.text('现代'), findsOneWidget);
+    expect(find.text('选择应用图标'), findsNothing);
+    expect(find.byType(MiuixOverlayDropdownPopup), findsOneWidget);
   });
 
   testWidgets('selecting an icon passes the Android alias to the plugin', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: AppIcon())));
+    await tester.pumpWidget(_host());
     await tester.pump();
 
     await tester.tap(find.text('应用图标'));
