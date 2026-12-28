@@ -59,6 +59,10 @@ fun YuzurihaComposeApp(container: AppContainer) {
             !current.isLoggedIn -> LoginScreen(
                 initialEmail = current.email,
                 initialPassword = current.password,
+                apiName = current.api,
+                onApiChange = { name ->
+                    scope.launch { container.preferences.setApi(name) }
+                },
                 onLogin = { email, password -> container.auth.login(email, password) },
             )
 
@@ -71,6 +75,9 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 },
                 onPrimaryColorChange = { title ->
                     scope.launch { container.preferences.setPrimaryColor(title) }
+                },
+                onApiChange = { name ->
+                    scope.launch { container.preferences.setApi(name) }
                 },
                 onLogout = {
                     scope.launch { container.auth.logout() }

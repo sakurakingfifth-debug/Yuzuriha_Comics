@@ -15,6 +15,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.BuildConfig
+import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.AppPreferences
 import com.yuzuriha.inori.comics.data.ThemeColorOption
 import com.yuzuriha.inori.comics.data.ThemeModeOption
@@ -39,6 +40,7 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     onThemeModeChange: (String) -> Unit,
     onPrimaryColorChange: (String) -> Unit,
+    onApiChange: (String) -> Unit,
     onLogout: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -46,6 +48,9 @@ fun SettingsScreen(
     val themeColors = ThemeColorOption.entries.map { it.title }
     val modeIndex = themeModes.indexOf(preferences.themeMode).coerceAtLeast(0)
     val colorIndex = themeColors.indexOf(preferences.primaryColor).coerceAtLeast(0)
+    val apiHosts = ApiHost.entries
+    val apiTitles = apiHosts.map { it.title }
+    val apiIndex = apiHosts.indexOf(preferences.apiHost).coerceAtLeast(0)
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -94,6 +99,27 @@ fun SettingsScreen(
                     summary = "System、Red、Pink、Green、Blue、Yellow、Orange、Purple",
                     onSelectedIndexChange = { index ->
                         onPrimaryColorChange(themeColors[index])
+                    },
+                )
+            }
+
+            Text(
+                text = "哔咔",
+                style = MiuixTheme.textStyles.subtitle,
+                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                insideMargin = PaddingValues(0.dp),
+            ) {
+                WindowDropdownPreference(
+                    items = apiTitles,
+                    selectedIndex = apiIndex,
+                    title = "线路切换",
+                    summary = "选择 API 线路",
+                    onSelectedIndexChange = { index ->
+                        onApiChange(apiHosts[index].name)
                     },
                 )
             }

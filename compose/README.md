@@ -10,6 +10,7 @@
 - **主题配色**：使用 Compose 版 `MiuixTheme(colors = ...)` 与 `lightColorScheme()/darkColorScheme()`；System/Light/Dark 与 System/Red/Pink/Green/Blue/Yellow/Orange/Purple 8 套强调色，色板算法与 Flutter 版 `hakaMiuixTheme` 一致；状态栏/导航栏图标深浅随主题更新。
 - **登录页**：miuix 大标题 `TopAppBar`、Logo、账号/密码 `TextField`、主按钮、Snackbar 错误提示；注册入口暂为占位提示。
 - **登录协议**：移植 Flutter 版的 HMAC-SHA256 请求签名（14 个头、固定 nonce、Unix 秒时间戳、`go2778` 默认线路），`POST auth/sign-in` 成功后把 `email`、`password`、`token` 写入同名 DataStore 文件 `FlutterSharedPreferences`（键名与 Flutter 版一致，便于将来切换正式包名时承接数据）；`token` 非空即进入主界面。
+- **线路切换**：登录页右上角「更多」弹窗与设置页「哔咔」分组均可选择 7 条 API 线路（官方直连、分流 2–6、分流 1 备选），写回 Flutter 兼容的 `api` 键；登录请求实时读取当前线路。
 - **主框架**：miuix 大标题顶栏 + `NavigationBar` 三 tab（漫画/搜索/我的）；首页为搜索入口 + 快捷入口 + 分类占位；我的页展示登录邮箱并提供设置入口；搜索 tab 与首页列表为占位，等待下一阶段接入。
 - **设置与关于**：主题模式/主题颜色使用 miuix `WindowDropdownPreference` 锚定下拉（选择 System/Light/Dark 与主题颜色即时生效并持久化）；关于页显示版本 `1.2.21`、项目简介、自有仓库 GitHub 链接与检查更新（jsDelivr → GitHub raw，版本比较忽略 `+build`；离线/失败提示「获取版本信息失败」，最新提示「当前已是最新版本」）。
 - **单元测试**：`PicaProtocolTest` 校验 POST/GET 签名测试向量及 SemVer 版本比较。
@@ -18,7 +19,7 @@
 
 - `gradlew :app:testDebugUnitTest :app:assembleDebug` 通过（Gradle 9.5.0，JDK 21，平台 `android-37.2`）。
 - 实机 OPPO PLG110（Android 17，1272×2772）：安装 Debug APK 后验证登录页、主题切换（System→Dark 即时生效）、断网（飞行模式）凭本地 DataStore 会话直接进入主页，主页/设置/主题下拉/关于页均可离线打开；恢复联网后关于页检查更新提示「当前已是最新版本」；logcat 无 `FATAL EXCEPTION`。
-- 登录接口：设备经 Clash 出口访问 `go2778` 时服务端返回 HTTP 429 `too many requests`（App 已原样展示该消息）；同一请求从无代理主机直连返回 400 `invalid email or password`，签名测试向量与 Dart 实现一致。真实账号登录待接入线路切换或用户凭据后验证。
+- 登录接口：设备经 Clash 出口访问 `go2778` 及切换到官方直连 `picacomic` 时服务端均返回 HTTP 429 `too many requests`（App 已原样展示该消息，logcat 记录 `PicaApi : HTTP 429`）；同一签名请求从无代理主机直连返回 400 `invalid email or password`，签名测试向量与 Dart 实现一致。线路切换本身已实机验证生效，真实账号登录待用户凭据/可用出口验证。
 - 调试阶段截图在 `E:\haka-work\device\final\`（`compose-login.png`、`compose-offline-home.png`、`compose-offline-settings2.png`、`compose-offline-dropdown2.png`、`compose-offline-about.png`、`compose-online-about-check.png` 等）。
 
 ## 构建

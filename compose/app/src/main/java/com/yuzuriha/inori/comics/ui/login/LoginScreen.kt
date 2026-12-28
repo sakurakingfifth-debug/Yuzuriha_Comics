@@ -43,7 +43,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpSize
 import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.R
+import com.yuzuriha.inori.comics.data.ApiHost
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -58,18 +60,24 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Hide
+import top.yukonga.miuix.kmp.icon.extended.More
+import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Show
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun LoginScreen(
     initialEmail: String,
     initialPassword: String,
+    apiName: String,
+    onApiChange: (String) -> Unit,
     onLogin: suspend (email: String, password: String) -> Unit,
 ) {
     var email by rememberSaveable { mutableStateOf(initialEmail) }
     var password by rememberSaveable { mutableStateOf(initialPassword) }
     var showPassword by rememberSaveable { mutableStateOf(false) }
+    var showApiDialog by rememberSaveable { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     val passwordFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -101,6 +109,16 @@ fun LoginScreen(
                 largeTitle = AppInfo.APP_NAME,
                 subtitle = "登录以同步收藏与阅读进度",
                 scrollBehavior = scrollBehavior,
+                actions = {
+                    IconButton(onClick = { showApiDialog = true }) {
+                        Icon(
+                            imageVector = MiuixIcons.More,
+                            contentDescription = "线路切换",
+                            modifier = Modifier.size(24.dp),
+                            tint = MiuixTheme.colorScheme.onBackground,
+                        )
+                    }
+                },
             )
         },
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
@@ -218,6 +236,37 @@ fun LoginScreen(
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    val selectedHost = ApiHost.fromName(apiName)
+    WindowDialog(
+        show = showApiDialog,
+        title = "线路切换",
+        summary = "选择可用的 API 线路",
+        onDismissRequest = { showApiDialog = false },
+    ) {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            ApiHost.entries.forEach { host ->
+                BasicComponent(
+                    title = host.title,
+                    summary = host.host,
+                    endActions = {
+                        if (host == selectedHost) {
+                            Icon(
+                                imageVector = MiuixIcons.Ok,
+                                contentDescription = "已选择",
+                                modifier = Modifier.size(20.dp),
+                                tint = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                    },
+                    onClick = {
+                        onApiChange(host.name)
+                        showApiDialog = false
+                    },
+                )
+            }
         }
     }
 }
