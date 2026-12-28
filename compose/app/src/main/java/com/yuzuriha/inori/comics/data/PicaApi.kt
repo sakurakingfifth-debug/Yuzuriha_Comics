@@ -7,6 +7,7 @@ import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -66,7 +67,12 @@ private data class RegisterRequest(
  * Only the calls needed by the current migration stage are implemented here.
  */
 class PicaApi(private val preferences: PreferencesRepository) {
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+    }
+    val unauthorizedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -95,6 +101,28 @@ class PicaApi(private val preferences: PreferencesRepository) {
         request("POST", "auth/register", body = body)
     }
 
+    suspend fun fetchCategories(): List<Category> {
+        val raw = request("GET", "categories")
+        val envelope = json.decodeFromString<ApiEnvelope<CategoriesData>>(raw)
+        return envelope.data?.categories.orEmpty().filter { it.isWeb != true }
+    }
+
+    suspend fun fetchComics(payload: ComicsPayload): ComicsData {
+        val raw = request("GET", "comics", query = payload.toQuery())
+        val envelope = json.decodeFromString<ApiEnvelope<ComicsEnvelopeData>>(raw)
+        return envelope.data?.comics ?: throw ApiException("漫画列表响应为空")
+    }
+
+    suspend fun fetchComicRank(type: ComicRankType): List<Doc> {
+        val raw = request(
+            "GET",
+            "comics/leaderboard",
+            query = linkedMapOf("tt" to type.value, "ct" to "VC"),
+        )
+        val envelope = json.decodeFromString<ApiEnvelope<RankEnvelopeData>>(raw)
+        return envelope.data?.comics.orEmpty()
+    }
+
     private suspend fun request(
         method: String,
         path: String,
@@ -109,7 +137,12 @@ class PicaApi(private val preferences: PreferencesRepository) {
                 when {
                     code == 200 -> return@withContext raw.ifBlank { throw ApiException("Empty data") }
                     code == 400 -> throw ApiException(parseMessage(raw) ?: "请求失败")
-                    code == 401 -> throw UnauthorizedException(parseMessage(raw) ?: "登录失效")
+                    code == 401 -> {
+                        if (path !in AUTH_PATHS) {
+                            unauthorizedEvents.tryEmit(Unit)
+                        }
+                        throw UnauthorizedException(parseMessage(raw) ?: "登录失效")
+                    }
                     code in 500..599 && attempt < 3 -> {
                         delay(1_000)
                         continue
@@ -181,6 +214,7 @@ class PicaApi(private val preferences: PreferencesRepository) {
 
     companion object {
         private const val TAG = "PicaApi"
+        private val AUTH_PATHS = setOf("auth/sign-in", "auth/register")
         const val API_KEY = "C69BAF41DA5ABD1FFEDC6D2FEA56B"
         const val NONCE = "4ce7a7aa759b40f794d189a88b84aba8"
         const val SECRET_KEY =

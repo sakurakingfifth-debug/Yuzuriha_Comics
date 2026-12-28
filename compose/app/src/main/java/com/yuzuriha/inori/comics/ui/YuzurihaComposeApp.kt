@@ -29,12 +29,15 @@ import com.yuzuriha.inori.comics.AppContainer
 import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.data.UpdateCheckResult
 import com.yuzuriha.inori.comics.ui.about.AboutScreen
+import com.yuzuriha.inori.comics.ui.comics.ComicsScreen
 import com.yuzuriha.inori.comics.ui.login.LoginScreen
 import com.yuzuriha.inori.comics.ui.main.MainScaffold
+import com.yuzuriha.inori.comics.ui.rank.RankScreen
 import com.yuzuriha.inori.comics.ui.register.RegisterScreen
 import com.yuzuriha.inori.comics.ui.settings.SettingsScreen
 import com.yuzuriha.inori.comics.ui.theme.YuzurihaTheme
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -65,6 +68,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
         var selectedTab by rememberSaveable { mutableIntStateOf(0) }
         var prefillEmail by rememberSaveable { mutableStateOf<String?>(null) }
         var prefillPassword by rememberSaveable { mutableStateOf<String?>(null) }
+        var comicsCategory by rememberSaveable { mutableStateOf<String?>(null) }
         var startupChecked by rememberSaveable { mutableStateOf(false) }
         var updateVersion by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
@@ -91,8 +95,17 @@ fun YuzurihaComposeApp(container: AppContainer) {
             }
         }
 
+        LaunchedEffect(Unit) {
+            container.picaApi.unauthorizedEvents.collect {
+                container.auth.logout()
+            }
+        }
+
         BackHandler(enabled = route != ROUTE_MAIN) {
-            route = if (route == ROUTE_ABOUT) ROUTE_SETTINGS else ROUTE_MAIN
+            route = when (route) {
+                ROUTE_ABOUT -> ROUTE_SETTINGS
+                else -> ROUTE_MAIN
+            }
         }
 
         when {
@@ -148,11 +161,32 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onCheckUpdate = { container.updateChecker.check() },
             )
 
+            route == ROUTE_COMICS -> ComicsScreen(
+                title = comicsCategory ?: "最近更新",
+                category = comicsCategory,
+                api = container.picaApi,
+                apiHost = current.apiHost,
+                onBack = { route = ROUTE_MAIN },
+            )
+
+            route == ROUTE_RANK -> RankScreen(
+                api = container.picaApi,
+                apiHost = current.apiHost,
+                onBack = { route = ROUTE_MAIN },
+            )
+
             else -> MainScaffold(
                 selectedTab = selectedTab,
                 onSelectTab = { selectedTab = it },
                 email = current.email,
+                picaApi = container.picaApi,
+                apiHost = current.apiHost,
                 onOpenSettings = { route = ROUTE_SETTINGS },
+                onOpenComics = { category ->
+                    comicsCategory = category
+                    route = ROUTE_COMICS
+                },
+                onOpenRank = { route = ROUTE_RANK },
             )
         }
 
@@ -209,3 +243,5 @@ private const val ROUTE_MAIN = "main"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_ABOUT = "about"
 private const val ROUTE_REGISTER = "register"
+private const val ROUTE_COMICS = "comics"
+private const val ROUTE_RANK = "rank"
