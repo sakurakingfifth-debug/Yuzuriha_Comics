@@ -1,28 +1,46 @@
 package com.yuzuriha.inori.comics.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuzuriha.inori.comics.AppContainer
+import com.yuzuriha.inori.comics.AppInfo
+import com.yuzuriha.inori.comics.data.UpdateCheckResult
 import com.yuzuriha.inori.comics.ui.about.AboutScreen
 import com.yuzuriha.inori.comics.ui.login.LoginScreen
 import com.yuzuriha.inori.comics.ui.main.MainScaffold
+import com.yuzuriha.inori.comics.ui.register.RegisterScreen
 import com.yuzuriha.inori.comics.ui.settings.SettingsScreen
 import com.yuzuriha.inori.comics.ui.theme.YuzurihaTheme
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun YuzurihaComposeApp(container: AppContainer) {
@@ -45,10 +63,32 @@ fun YuzurihaComposeApp(container: AppContainer) {
     ) {
         var route by rememberSaveable { mutableStateOf(ROUTE_MAIN) }
         var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+        var prefillEmail by rememberSaveable { mutableStateOf<String?>(null) }
+        var prefillPassword by rememberSaveable { mutableStateOf<String?>(null) }
+        var startupChecked by rememberSaveable { mutableStateOf(false) }
+        var updateVersion by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
+        val context = LocalContext.current
 
         LaunchedEffect(current.isLoggedIn) {
-            if (!current.isLoggedIn) route = ROUTE_MAIN
+            if (!current.isLoggedIn) {
+                route = ROUTE_MAIN
+            } else {
+                prefillEmail = null
+                prefillPassword = null
+            }
+        }
+
+        LaunchedEffect(Unit) {
+            if (!startupChecked) {
+                startupChecked = true
+                if (current.checkUpdate) {
+                    val result = container.updateChecker.check()
+                    if (result is UpdateCheckResult.Available) {
+                        updateVersion = result.version
+                    }
+                }
+            }
         }
 
         BackHandler(enabled = route != ROUTE_MAIN) {
@@ -56,15 +96,30 @@ fun YuzurihaComposeApp(container: AppContainer) {
         }
 
         when {
-            !current.isLoggedIn -> LoginScreen(
-                initialEmail = current.email,
-                initialPassword = current.password,
-                apiName = current.api,
-                onApiChange = { name ->
-                    scope.launch { container.preferences.setApi(name) }
-                },
-                onLogin = { email, password -> container.auth.login(email, password) },
-            )
+            !current.isLoggedIn -> {
+                if (route == ROUTE_REGISTER) {
+                    RegisterScreen(
+                        onBack = { route = ROUTE_MAIN },
+                        onRegister = { payload -> container.auth.register(payload) },
+                        onRegistered = { email, password ->
+                            prefillEmail = email
+                            prefillPassword = password
+                            route = ROUTE_MAIN
+                        },
+                    )
+                } else {
+                    LoginScreen(
+                        initialEmail = prefillEmail ?: current.email,
+                        initialPassword = prefillPassword ?: current.password,
+                        apiName = current.api,
+                        onApiChange = { name ->
+                            scope.launch { container.preferences.setApi(name) }
+                        },
+                        onOpenRegister = { route = ROUTE_REGISTER },
+                        onLogin = { email, password -> container.auth.login(email, password) },
+                    )
+                }
+            }
 
             route == ROUTE_SETTINGS -> SettingsScreen(
                 preferences = current,
@@ -86,6 +141,10 @@ fun YuzurihaComposeApp(container: AppContainer) {
 
             route == ROUTE_ABOUT -> AboutScreen(
                 onBack = { route = ROUTE_SETTINGS },
+                checkUpdate = current.checkUpdate,
+                onCheckUpdateChange = { enabled ->
+                    scope.launch { container.preferences.setCheckUpdate(enabled) }
+                },
                 onCheckUpdate = { container.updateChecker.check() },
             )
 
@@ -96,9 +155,57 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onOpenSettings = { route = ROUTE_SETTINGS },
             )
         }
+
+        val version = updateVersion
+        WindowDialog(
+            show = version != null,
+            title = "更新",
+            summary = "有新版本可用，是否前往下载？",
+            onDismissRequest = { updateVersion = null },
+        ) {
+            if (version != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "最新版本：$version",
+                        style = MiuixTheme.textStyles.body2,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Button(
+                            onClick = { updateVersion = null },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(),
+                        ) {
+                            Text("取消", style = MiuixTheme.textStyles.button)
+                        }
+                        Button(
+                            onClick = {
+                                updateVersion = null
+                                openUrl(context, AppInfo.RELEASES_URL)
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                        ) {
+                            Text("前往", style = MiuixTheme.textStyles.button)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun openUrl(context: Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: ActivityNotFoundException) {
+        // No browser available; ignore.
     }
 }
 
 private const val ROUTE_MAIN = "main"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_ABOUT = "about"
+private const val ROUTE_REGISTER = "register"

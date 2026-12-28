@@ -72,6 +72,7 @@ fun LoginScreen(
     initialPassword: String,
     apiName: String,
     onApiChange: (String) -> Unit,
+    onOpenRegister: () -> Unit,
     onLogin: suspend (email: String, password: String) -> Unit,
 ) {
     var email by rememberSaveable { mutableStateOf(initialEmail) }
@@ -221,11 +222,7 @@ fun LoginScreen(
                     Spacer(Modifier.width(2.dp))
                     TextButton(
                         text = "注册",
-                        onClick = {
-                            scope.launch {
-                                snackbarHostState.showSnackbar("注册页将在下一阶段迁移")
-                            }
-                        },
+                        onClick = onOpenRegister,
                         colors = ButtonDefaults.textButtonColors(
                             color = Color.Transparent,
                             disabledColor = Color.Transparent,

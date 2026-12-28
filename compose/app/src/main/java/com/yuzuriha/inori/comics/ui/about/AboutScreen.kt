@@ -50,11 +50,14 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Link
 import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
+    checkUpdate: Boolean,
+    onCheckUpdateChange: (Boolean) -> Unit,
     onCheckUpdate: suspend () -> UpdateCheckResult,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -156,6 +159,12 @@ fun AboutScreen(
                 modifier = Modifier.fillMaxWidth(),
                 insideMargin = PaddingValues(0.dp),
             ) {
+                SwitchPreference(
+                    checked = checkUpdate,
+                    onCheckedChange = onCheckUpdateChange,
+                    title = "启动时检查更新",
+                    summary = "启动时自动检查是否有新版本",
+                )
                 BasicComponent(
                     title = "检查更新",
                     summary = if (checking) "正在检查…" else "读取本项目 main 分支的版本清单",

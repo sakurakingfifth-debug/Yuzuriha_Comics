@@ -12,4 +12,8 @@ class AuthRepository(
     suspend fun logout() {
         preferences.clearToken()
     }
+
+    suspend fun register(payload: RegisterPayload) {
+        api.register(payload)
+    }
 }

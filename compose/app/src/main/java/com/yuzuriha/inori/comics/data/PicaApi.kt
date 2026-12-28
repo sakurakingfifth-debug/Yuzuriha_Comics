@@ -38,6 +38,29 @@ private data class ApiEnvelope<T>(
 @Serializable
 private data class LoginData(val token: String = "")
 
+data class RegisterPayload(
+    val name: String,
+    val email: String,
+    val password: String,
+    val gender: String,
+    val birthday: String,
+)
+
+@Serializable
+private data class RegisterRequest(
+    val birthday: String,
+    val email: String,
+    val gender: String,
+    val name: String,
+    val password: String,
+    val question1: String = "1",
+    val question2: String = "2",
+    val question3: String = "3",
+    val answer1: String = "4",
+    val answer2: String = "5",
+    val answer3: String = "6",
+)
+
 /**
  * Port of the Flutter client's PICACG request signing and login endpoint.
  * Only the calls needed by the current migration stage are implemented here.
@@ -57,6 +80,19 @@ class PicaApi(private val preferences: PreferencesRepository) {
         val envelope = json.decodeFromString<ApiEnvelope<LoginData>>(raw)
         return envelope.data?.token?.takeIf { it.isNotBlank() }
             ?: throw ApiException("登录失败：响应缺少 token")
+    }
+
+    suspend fun register(payload: RegisterPayload) {
+        val body = json.encodeToString(
+            RegisterRequest(
+                birthday = payload.birthday,
+                email = payload.email,
+                gender = payload.gender,
+                name = payload.name,
+                password = payload.password,
+            ),
+        )
+        request("POST", "auth/register", body = body)
     }
 
     private suspend fun request(
