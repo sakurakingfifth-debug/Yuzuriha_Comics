@@ -1,0 +1,223 @@
+@file:Suppress("DEPRECATION")
+
+package com.yuzuriha.inori.comics.ui.login
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpSize
+import com.yuzuriha.inori.comics.AppInfo
+import com.yuzuriha.inori.comics.R
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Hide
+import top.yukonga.miuix.kmp.icon.extended.Show
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+fun LoginScreen(
+    initialEmail: String,
+    initialPassword: String,
+    onLogin: suspend (email: String, password: String) -> Unit,
+) {
+    var email by rememberSaveable { mutableStateOf(initialEmail) }
+    var password by rememberSaveable { mutableStateOf(initialPassword) }
+    var showPassword by rememberSaveable { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    val passwordFocus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val scrollBehavior = MiuixScrollBehavior()
+    val enabled = email.isNotEmpty() && password.isNotEmpty() && !loading
+
+    fun submit() {
+        if (!enabled) return
+        focusManager.clearFocus()
+        scope.launch {
+            loading = true
+            try {
+                onLogin(email, password)
+            } catch (error: Exception) {
+                snackbarHostState.showSnackbar(error.message ?: "登录失败")
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize().imePadding(),
+        topBar = {
+            TopAppBar(
+                title = AppInfo.APP_NAME,
+                largeTitle = AppInfo.APP_NAME,
+                subtitle = "登录以同步收藏与阅读进度",
+                scrollBehavior = scrollBehavior,
+            )
+        },
+        snackbarHost = { SnackbarHost(state = snackbarHostState) },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(12.dp))
+            Image(
+                painter = painterResource(R.drawable.foreground),
+                contentDescription = "应用图标",
+                modifier = Modifier.size(92.dp).clip(RoundedCornerShape(24.dp)),
+            )
+            Spacer(Modifier.height(28.dp))
+            Column(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
+                TextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 22.dp,
+                    insideMargin = DpSize(20.dp, 16.dp),
+                    label = "账号",
+                    useLabelAsPlaceholder = true,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Next,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { passwordFocus.requestFocus() },
+                    ),
+                )
+                Spacer(Modifier.height(14.dp))
+                TextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus),
+                    cornerRadius = 22.dp,
+                    insideMargin = DpSize(20.dp, 16.dp),
+                    label = "密码",
+                    useLabelAsPlaceholder = true,
+                    singleLine = true,
+                    visualTransformation = if (showPassword) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    trailingIcon = if (password.isNotEmpty()) {
+                        {
+                            IconButton(
+                                onClick = { showPassword = !showPassword },
+                            ) {
+                                Icon(
+                                    imageVector = if (showPassword) MiuixIcons.Hide else MiuixIcons.Show,
+                                    contentDescription = if (showPassword) "隐藏密码" else "显示密码",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                )
+                Spacer(Modifier.height(24.dp))
+                Button(
+                    onClick = { submit() },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = enabled,
+                    minHeight = 52.dp,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(
+                        text = if (loading) "登录中…" else "登录",
+                        style = MiuixTheme.textStyles.button,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                ) {
+                    Text(
+                        text = "没有账号？",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Spacer(Modifier.width(2.dp))
+                    TextButton(
+                        text = "注册",
+                        onClick = {
+                            scope.launch {
+                                snackbarHostState.showSnackbar("注册页将在下一阶段迁移")
+                            }
+                        },
+                        colors = ButtonDefaults.textButtonColors(
+                            color = Color.Transparent,
+                            disabledColor = Color.Transparent,
+                            textColor = MiuixTheme.colorScheme.primary,
+                            disabledTextColor = MiuixTheme.colorScheme.disabledOnSurface,
+                        ),
+                    )
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}

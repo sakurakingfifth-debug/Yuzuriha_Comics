@@ -1,0 +1,90 @@
+package com.yuzuriha.inori.comics.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import java.io.IOException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+
+/**
+ * Uses the same DataStore file name and key names as the Flutter client so
+ * existing sessions/settings can be carried over once the application id is
+ * switched at parity. During development the `.compose` id keeps it isolated.
+ */
+class PreferencesRepository(context: Context) {
+    private val dataStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
+        produceFile = { context.applicationContext.preferencesDataStoreFile(STORE_NAME) },
+    )
+
+    val preferences: Flow<AppPreferences> = dataStore.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map(::toPreferences)
+
+    private fun toPreferences(prefs: Preferences): AppPreferences = AppPreferences(
+        email = prefs[Keys.email] ?: "",
+        password = prefs[Keys.password] ?: "",
+        token = prefs[Keys.token] ?: "",
+        themeMode = prefs[Keys.themeMode] ?: "System",
+        primaryColor = prefs[Keys.primaryColor] ?: "System",
+        imageQuality = prefs[Keys.imageQuality] ?: "original",
+        api = prefs[Keys.api] ?: "go2778",
+        checkUpdate = prefs[Keys.checkUpdate] ?: true,
+    )
+
+    suspend fun saveLogin(email: String, password: String, token: String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.email] = email
+            prefs[Keys.password] = password
+            prefs[Keys.token] = token
+        }
+    }
+
+    suspend fun clearToken() {
+        dataStore.edit { prefs -> prefs.remove(Keys.token) }
+    }
+
+    suspend fun setThemeMode(title: String) {
+        dataStore.edit { prefs -> prefs[Keys.themeMode] = title }
+    }
+
+    suspend fun setPrimaryColor(title: String) {
+        dataStore.edit { prefs -> prefs[Keys.primaryColor] = title }
+    }
+
+    suspend fun setApi(name: String) {
+        dataStore.edit { prefs -> prefs[Keys.api] = name }
+    }
+
+    suspend fun setImageQuality(name: String) {
+        dataStore.edit { prefs -> prefs[Keys.imageQuality] = name }
+    }
+
+    suspend fun setCheckUpdate(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.checkUpdate] = enabled }
+    }
+
+    private object Keys {
+        val email = stringPreferencesKey("email")
+        val password = stringPreferencesKey("password")
+        val token = stringPreferencesKey("token")
+        val themeMode = stringPreferencesKey("theme_mode")
+        val primaryColor = stringPreferencesKey("primary_color")
+        val imageQuality = stringPreferencesKey("imageQuality")
+        val api = stringPreferencesKey("api")
+        val checkUpdate = booleanPreferencesKey("checkUpdate")
+    }
+
+    companion object {
+        const val STORE_NAME = "FlutterSharedPreferences"
+    }
+}

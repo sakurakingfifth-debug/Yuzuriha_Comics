@@ -1,0 +1,46 @@
+# Yuzuriha  Comics · Android Compose 原生版（开发中）
+
+本目录是沿用 **Android 原生 Kotlin + Jetpack Compose + 官方 `top.yukonga.miuix.kmp`（Miuix 0.9.5-beta02）** 重写的新客户端。它与仓库根目录的 Flutter 版并行开发：Flutter 版继续作为 1.2.21 的可回退基线，原生版在功能对等前使用独立包名 `com.yuzuriha.inori.comics.compose`、图标标签 `Yuzuriha  Comics Dev`，可同时安装。
+
+## 当前状态（第一阶段：可运行骨架）
+
+已实现并实机验证：
+
+- **工程与主题**：AGP 9.3.1 内置 Kotlin + 固定 KGP 2.4.21；`compileSdk 37.2`（Miuix AAR 硬性要求）、`minSdk 28`、`targetSdk 37`；官方 miuix 的 `ui / preference / icons / glass-icons / nav / material` 模块。`miuix-blur` 的 AndroidManifest 要求 minSdk 33，因此暂未引入 `miuix-glass`/`miuix-blur`，保留与 Flutter 版一致的 minSdk 28；后续再评估玻璃模糊方案。
+- **主题配色**：使用 Compose 版 `MiuixTheme(colors = ...)` 与 `lightColorScheme()/darkColorScheme()`；System/Light/Dark 与 System/Red/Pink/Green/Blue/Yellow/Orange/Purple 8 套强调色，色板算法与 Flutter 版 `hakaMiuixTheme` 一致；状态栏/导航栏图标深浅随主题更新。
+- **登录页**：miuix 大标题 `TopAppBar`、Logo、账号/密码 `TextField`、主按钮、Snackbar 错误提示；注册入口暂为占位提示。
+- **登录协议**：移植 Flutter 版的 HMAC-SHA256 请求签名（14 个头、固定 nonce、Unix 秒时间戳、`go2778` 默认线路），`POST auth/sign-in` 成功后把 `email`、`password`、`token` 写入同名 DataStore 文件 `FlutterSharedPreferences`（键名与 Flutter 版一致，便于将来切换正式包名时承接数据）；`token` 非空即进入主界面。
+- **主框架**：miuix 大标题顶栏 + `NavigationBar` 三 tab（漫画/搜索/我的）；首页为搜索入口 + 快捷入口 + 分类占位；我的页展示登录邮箱并提供设置入口；搜索 tab 与首页列表为占位，等待下一阶段接入。
+- **设置与关于**：主题模式/主题颜色使用 miuix `WindowDropdownPreference` 锚定下拉（选择 System/Light/Dark 与主题颜色即时生效并持久化）；关于页显示版本 `1.2.21`、项目简介、自有仓库 GitHub 链接与检查更新（jsDelivr → GitHub raw，版本比较忽略 `+build`；离线/失败提示「获取版本信息失败」，最新提示「当前已是最新版本」）。
+- **单元测试**：`PicaProtocolTest` 校验 POST/GET 签名测试向量及 SemVer 版本比较。
+
+## 验证记录
+
+- `gradlew :app:testDebugUnitTest :app:assembleDebug` 通过（Gradle 9.5.0，JDK 21，平台 `android-37.2`）。
+- 实机 OPPO PLG110（Android 17，1272×2772）：安装 Debug APK 后验证登录页、主题切换（System→Dark 即时生效）、断网（飞行模式）凭本地 DataStore 会话直接进入主页，主页/设置/主题下拉/关于页均可离线打开；恢复联网后关于页检查更新提示「当前已是最新版本」；logcat 无 `FATAL EXCEPTION`。
+- 登录接口：设备经 Clash 出口访问 `go2778` 时服务端返回 HTTP 429 `too many requests`（App 已原样展示该消息）；同一请求从无代理主机直连返回 400 `invalid email or password`，签名测试向量与 Dart 实现一致。真实账号登录待接入线路切换或用户凭据后验证。
+- 调试阶段截图在 `E:\haka-work\device\final\`（`compose-login.png`、`compose-offline-home.png`、`compose-offline-settings2.png`、`compose-offline-dropdown2.png`、`compose-offline-about.png`、`compose-online-about-check.png` 等）。
+
+## 构建
+
+```powershell
+. E:\haka-work\flutter-env.ps1
+Set-Location E:\haka-work\project\compose
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+# 产物：app\build\outputs\apk\debug\app-debug.apk
+```
+
+环境要点：
+
+- 必须安装 Android SDK Platform **37.2**（`sdkmanager "platforms;android-37.2"`）；普通 37.0 会被 Miuix AAR 的 `minCompileMinorSdk=2` 拒绝。
+- AGP 9 默认启用内置 Kotlin，**不要**再应用 `org.jetbrains.kotlin.android`；根 `build.gradle.kts` 的 `buildscript` classpath 显式固定 `org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21` 以匹配 Miuix 制品。
+- Miuix 制品直接来自 Maven Central（`google()` + `mavenCentral()`），不需要 `org.jetbrains.compose` 插件或 Compose BOM。
+- 构建/安装后可用 `adb shell run-as com.yuzuriha.inori.comics.compose` 注入调试 DataStore；Release 版不可调试，数据迁移只能通过正式包名或备份流程。
+
+## 后续路线
+
+1. **核心链路**：注册/一键注册、线路切换与代理设置、启动检查更新、请求 401 统一登出、错误提示与加载态细化。
+2. **漫画目录**：分类、排行榜、最近更新、随机本子、搜索与筛选、漫画卡片与分页模型。
+3. **详情与阅读**：漫画详情、章节、评论与子评论、图片阅读器（翻页模式、进度保存、预加载）。
+4. **本地能力**：收藏/历史、下载任务、WebDAV、导入导出、通知与生物识别锁。
+5. **对等发布**：R8 精简 Release、版本迭代 0.0.01 规则、正式包名/签名与旧数据迁移、功能对等后替换 Flutter 版。

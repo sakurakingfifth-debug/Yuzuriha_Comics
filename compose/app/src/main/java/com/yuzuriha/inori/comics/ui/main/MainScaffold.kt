@@ -1,0 +1,428 @@
+package com.yuzuriha.inori.comics.ui.main
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.yuzuriha.inori.comics.AppInfo
+import com.yuzuriha.inori.comics.R
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.NavigationBar
+import top.yukonga.miuix.kmp.basic.NavigationBarItem
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Album
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import top.yukonga.miuix.kmp.icon.extended.ContactsCircle
+import top.yukonga.miuix.kmp.icon.extended.Favorites
+import top.yukonga.miuix.kmp.icon.extended.Messages
+import top.yukonga.miuix.kmp.icon.extended.Promotions
+import top.yukonga.miuix.kmp.icon.extended.Recent
+import top.yukonga.miuix.kmp.icon.extended.Search
+import top.yukonga.miuix.kmp.icon.extended.Settings
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+fun MainScaffold(
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
+    email: String,
+    onOpenSettings: () -> Unit,
+) {
+    val scrollBehaviors = listOf(
+        MiuixScrollBehavior(),
+        MiuixScrollBehavior(),
+        MiuixScrollBehavior(),
+    )
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    fun pending(feature: String) {
+        scope.launch { snackbarHostState.showSnackbar("$feature 将在后续阶段迁移") }
+    }
+
+    BackHandler(enabled = selectedTab != 0) { onSelectTab(0) }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            when (selectedTab) {
+                0 -> TopAppBar(
+                    title = AppInfo.APP_NAME,
+                    largeTitle = AppInfo.APP_NAME,
+                    subtitle = "发现喜欢的作品",
+                    scrollBehavior = scrollBehaviors[0],
+                    actions = {
+                        IconButton(onClick = { onSelectTab(1) }) {
+                            Icon(
+                                imageVector = MiuixIcons.Search,
+                                contentDescription = "搜索",
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onBackground,
+                            )
+                        }
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(
+                                imageVector = MiuixIcons.Settings,
+                                contentDescription = "设置",
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onBackground,
+                            )
+                        }
+                    },
+                )
+                1 -> TopAppBar(
+                    title = "搜索",
+                    largeTitle = "搜索",
+                    subtitle = "查找漫画、作者或标签",
+                    scrollBehavior = scrollBehaviors[1],
+                )
+                else -> TopAppBar(
+                    title = "我的",
+                    largeTitle = "我的",
+                    subtitle = email.ifBlank { "账号与设置" },
+                    scrollBehavior = scrollBehaviors[2],
+                )
+            }
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { onSelectTab(0) },
+                    icon = MiuixIcons.Album,
+                    label = "漫画",
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { onSelectTab(1) },
+                    icon = MiuixIcons.Search,
+                    label = "搜索",
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 2,
+                    onClick = { onSelectTab(2) },
+                    icon = MiuixIcons.ContactsCircle,
+                    label = "我的",
+                )
+            }
+        },
+        snackbarHost = { SnackbarHost(state = snackbarHostState) },
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            when (selectedTab) {
+                0 -> HomeTab(
+                    scrollBehavior = scrollBehaviors[0],
+                    onOpenSearch = { onSelectTab(1) },
+                    onPending = ::pending,
+                )
+                1 -> SearchTab(
+                    scrollBehavior = scrollBehaviors[1],
+                    onPending = ::pending,
+                )
+                else -> MineTab(
+                    scrollBehavior = scrollBehaviors[2],
+                    email = email,
+                    onOpenSettings = onOpenSettings,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeTab(
+    scrollBehavior: ScrollBehavior,
+    onOpenSearch: () -> Unit,
+    onPending: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Card(
+            onClick = onOpenSearch,
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 24.dp,
+            insideMargin = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = MiuixIcons.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = "搜索漫画、作者或标签",
+                    style = MiuixTheme.textStyles.body1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+
+        Text(
+            text = "快捷入口",
+            style = MiuixTheme.textStyles.subtitle,
+            color = MiuixTheme.colorScheme.onBackgroundVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            QuickEntry(
+                title = "排行榜",
+                summary = "本周热门作品与阅读排行",
+                icon = MiuixIcons.Favorites,
+                onClick = { onPending("排行榜") },
+            )
+            QuickEntry(
+                title = "留言板",
+                summary = "查看站点公告与大家的讨论",
+                icon = MiuixIcons.Messages,
+                onClick = { onPending("留言板") },
+            )
+            QuickEntry(
+                title = "最近更新",
+                summary = "按最新上架顺序浏览漫画",
+                icon = MiuixIcons.Recent,
+                onClick = { onPending("最近更新") },
+            )
+            QuickEntry(
+                title = "随机本子",
+                summary = "试试手气，发现一部没看过的作品",
+                icon = MiuixIcons.Promotions,
+                onClick = { onPending("随机本子") },
+            )
+        }
+
+        Text(
+            text = "分类",
+            style = MiuixTheme.textStyles.subtitle,
+            color = MiuixTheme.colorScheme.onBackgroundVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(24.dp),
+        ) {
+            Text(
+                text = "分类与漫画列表将在下一阶段接入",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickEntry(
+    title: String,
+    summary: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+) {
+    BasicComponent(
+        title = title,
+        summary = summary,
+        startAction = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        },
+        endActions = {
+            Icon(
+                imageVector = MiuixIcons.ChevronForward,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+            )
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun SearchTab(
+    scrollBehavior: ScrollBehavior,
+    onPending: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 24.dp,
+            insideMargin = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = MiuixIcons.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = "搜索功能将在下一阶段接入",
+                    style = MiuixTheme.textStyles.body1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+        Card(
+            onClick = { onPending("搜索") },
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            BasicComponent(
+                title = "搜索历史",
+                summary = "搜索接口、筛选与历史记录将随后迁移",
+                endActions = {
+                    Icon(
+                        imageVector = MiuixIcons.ChevronForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun MineTab(
+    scrollBehavior: ScrollBehavior,
+    email: String,
+    onOpenSettings: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(R.drawable.foreground),
+                    contentDescription = null,
+                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)),
+                )
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(
+                        text = "已登录",
+                        style = MiuixTheme.textStyles.title4,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = email.ifBlank { "本地预览会话" },
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = "账号与设置",
+            style = MiuixTheme.textStyles.subtitle,
+            color = MiuixTheme.colorScheme.onBackgroundVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            BasicComponent(
+                title = "设置",
+                summary = "主题、线路、更新与关于",
+                startAction = {
+                    Icon(
+                        imageVector = MiuixIcons.Settings,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                },
+                endActions = {
+                    Icon(
+                        imageVector = MiuixIcons.ChevronForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                },
+                onClick = onOpenSettings,
+            )
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(24.dp),
+        ) {
+            Text(
+                text = "收藏、历史、下载与评论将在后续阶段逐步接入。",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}

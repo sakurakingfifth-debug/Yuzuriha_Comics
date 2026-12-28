@@ -1,0 +1,161 @@
+package com.yuzuriha.inori.comics.data
+
+import android.util.Log
+import java.io.IOException
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.TimeUnit
+
+class ApiException(message: String) : Exception(message)
+class UnauthorizedException(message: String) : Exception(message)
+
+@Serializable
+private data class LoginRequest(val email: String, val password: String)
+
+@Serializable
+private data class ApiEnvelope<T>(
+    val code: Int? = null,
+    val message: String? = null,
+    val data: T? = null,
+)
+
+@Serializable
+private data class LoginData(val token: String = "")
+
+/**
+ * Port of the Flutter client's PICACG request signing and login endpoint.
+ * Only the calls needed by the current migration stage are implemented here.
+ */
+class PicaApi(private val preferences: PreferencesRepository) {
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build()
+    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+
+    suspend fun login(email: String, password: String): String {
+        val body = json.encodeToString(LoginRequest(email = email, password = password))
+        val raw = request("POST", "auth/sign-in", body = body)
+        val envelope = json.decodeFromString<ApiEnvelope<LoginData>>(raw)
+        return envelope.data?.token?.takeIf { it.isNotBlank() }
+            ?: throw ApiException("登录失败：响应缺少 token")
+    }
+
+    private suspend fun request(
+        method: String,
+        path: String,
+        body: String? = null,
+        query: Map<String, String>? = null,
+    ): String = withContext(Dispatchers.IO) {
+        var lastIoError: IOException? = null
+        for (attempt in 1..3) {
+            try {
+                val (code, raw) = executeOnce(method, path, body, query)
+                Log.d(TAG, "HTTP $code ($method $path) attempt=$attempt")
+                when {
+                    code == 200 -> return@withContext raw.ifBlank { throw ApiException("Empty data") }
+                    code == 400 -> throw ApiException(parseMessage(raw) ?: "请求失败")
+                    code == 401 -> throw UnauthorizedException(parseMessage(raw) ?: "登录失效")
+                    code in 500..599 && attempt < 3 -> {
+                        delay(1_000)
+                        continue
+                    }
+                    else -> throw ApiException(parseMessage(raw) ?: "Invalid Status Code $code")
+                }
+            } catch (error: IOException) {
+                lastIoError = error
+                Log.d(TAG, "IO error ($method $path) attempt=$attempt: ${error.message}")
+                if (attempt == 3) {
+                    throw ApiException(error.message ?: "未知错误")
+                }
+                delay(1_000)
+            }
+        }
+        throw ApiException(lastIoError?.message ?: "未知错误")
+    }
+
+    private suspend fun executeOnce(
+        method: String,
+        path: String,
+        body: String?,
+        query: Map<String, String>?,
+    ): Pair<Int, String> {
+        val prefs = preferences.preferences.first()
+        val base = prefs.apiHost.host.toHttpUrl()
+        val urlBuilder = base.newBuilder().encodedPath("/" + path.trimStart('/'))
+        query?.forEach { (key, value) -> urlBuilder.addQueryParameter(key, value) }
+        val url = urlBuilder.build()
+        val signPath = if (method == "GET") {
+            url.encodedPath.removePrefix("/") + (url.encodedQuery?.let { "?$it" } ?: "")
+        } else {
+            path.trimStart('/')
+        }
+        val time = (System.currentTimeMillis() / 1000).toString()
+        val signature = sign(method, signPath, time, NONCE)
+        val requestBuilder = Request.Builder()
+            .url(url)
+            .header("accept", "application/vnd.picacomic.com.v1+json")
+            .header("User-Agent", "okhttp/3.8.1")
+            .header("Content-Type", "application/json; charset=UTF-8")
+            .header("api-key", API_KEY)
+            .header("app-build-version", "45")
+            .header("app-platform", "android")
+            .header("app-uuid", "defaultUuid")
+            .header("app-version", "2.2.1.3.3.4")
+            .header("nonce", NONCE)
+            .header("app-channel", "1")
+            .header("time", time)
+            .header("signature", signature)
+            .header("authorization", prefs.token)
+            .header("image-quality", prefs.imageQualityOption.name)
+        when (method) {
+            "GET" -> requestBuilder.get()
+            "POST", "PUT", "DELETE" -> requestBuilder.method(
+                method,
+                (body ?: "").toRequestBody(jsonMediaType),
+            )
+            else -> requestBuilder.method(method, body?.toRequestBody(jsonMediaType))
+        }
+        client.newCall(requestBuilder.build()).execute().use { response ->
+            return response.code to response.body.string()
+        }
+    }
+
+    private fun parseMessage(raw: String): String? = runCatching {
+        json.parseToJsonElement(raw).jsonObject["message"]?.jsonPrimitive?.contentOrNull
+    }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    companion object {
+        private const val TAG = "PicaApi"
+        const val API_KEY = "C69BAF41DA5ABD1FFEDC6D2FEA56B"
+        const val NONCE = "4ce7a7aa759b40f794d189a88b84aba8"
+        const val SECRET_KEY =
+            "~d}\$Q7\$eIni=V)9\\RK/P.RM4;9[7|@/CA}b~OW!3?EV`:<>M7pddUBL5n|0/*Cn"
+
+        fun sign(method: String, url: String, time: String, nonce: String): String {
+            val keyString = (url + time + nonce + method.uppercase() + API_KEY).lowercase()
+            val mac = Mac.getInstance("HmacSHA256")
+            mac.init(SecretKeySpec(SECRET_KEY.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+            return mac.doFinal(keyString.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+        }
+    }
+}

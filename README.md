@@ -6,6 +6,8 @@
 >
 > 本轮（v2）以官方示例 **Miuix v0.9.5-beta02（`top.yukonga.miuix.uitest`，versionName `1.1.0.66248bac`）** 及其 APK 为唯一视觉基准，**推倒重写整个 UI 层**：页面骨架、底栏/顶栏、卡片层级、字体字重、配色、间距与控件尺寸都按示例重做，而不是在旧页面结构上替换控件。
 
+> **Android Compose 原生重写（进行中）**：根据用户确认，正在以 Kotlin + Jetpack Compose + 官方 Miuix Compose 组件重建 Android 客户端，代码位于 [compose/](compose/README.md)。当前 Flutter 1.2.21（Debug 包与精简 Release 包）继续保留作为回退基线；原生开发版使用独立包名 `com.yuzuriha.inori.comics.compose`、标签 `Yuzuriha  Comics Dev`，可与 Flutter 版同时安装。原生版第一阶段已完成工程接入、miuix 主题/登录页、登录协议、DataStore 会话、三 tab 主框架、设置与关于/更新检查，并已实机验证断网进入主页与设置/关于页面。
+
 ## 界面预览
 
 | 首页 · 浅色 | 首页 · 滚动后的玻璃顶栏 | 搜索 |

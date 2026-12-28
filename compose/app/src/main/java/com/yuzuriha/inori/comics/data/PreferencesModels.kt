@@ -1,0 +1,75 @@
+package com.yuzuriha.inori.comics.data
+
+enum class ThemeModeOption(val title: String) {
+    System("System"),
+    Light("Light"),
+    Dark("Dark");
+
+    companion object {
+        fun fromTitle(value: String?): ThemeModeOption =
+            entries.firstOrNull { it.title == value } ?: System
+    }
+}
+
+enum class ThemeColorOption(val title: String) {
+    System("System"),
+    Red("Red"),
+    Pink("Pink"),
+    Green("Green"),
+    Blue("Blue"),
+    Yellow("Yellow"),
+    Orange("Orange"),
+    Purple("Purple");
+
+    companion object {
+        fun fromTitle(value: String?): ThemeColorOption =
+            entries.firstOrNull { it.title == value } ?: System
+    }
+}
+
+enum class ImageQuality {
+    low,
+    medium,
+    high,
+    original;
+
+    companion object {
+        fun fromName(value: String?): ImageQuality =
+            entries.firstOrNull { it.name == value } ?: original
+    }
+}
+
+enum class ApiHost(
+    val host: String,
+    val imageHost: String,
+    val title: String,
+    val proxyImage: Boolean,
+) {
+    picacomic("https://picaapi.picacomic.com/", "picacomic.com", "官方直连", false),
+    part26art("https://picaapi.part26.art/", "part26.art", "分流2", true),
+    part26click("https://picaapi.part26.click/", "part26.click", "分流3", true),
+    part26help("https://picaapi.part26.help/", "part26.help", "分流4", true),
+    part26sbs("https://picaapi.part26.sbs/", "part26.sbs", "分流5", true),
+    part26top("https://picaapi.part26.top/", "part26.top", "分流6", true),
+    go2778("https://picaapi.go2778.com/", "go2778.com", "分流1（备选）", true);
+
+    companion object {
+        fun fromName(value: String?): ApiHost =
+            entries.firstOrNull { it.name == value } ?: go2778
+    }
+}
+
+data class AppPreferences(
+    val email: String = "",
+    val password: String = "",
+    val token: String = "",
+    val themeMode: String = "System",
+    val primaryColor: String = "System",
+    val imageQuality: String = "original",
+    val api: String = "go2778",
+    val checkUpdate: Boolean = true,
+) {
+    val isLoggedIn: Boolean get() = token.isNotEmpty()
+    val apiHost: ApiHost get() = ApiHost.fromName(api)
+    val imageQualityOption: ImageQuality get() = ImageQuality.fromName(imageQuality)
+}
