@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
+import 'package:haka_comic/config/project_info.dart';
 import 'package:haka_comic/config/setup_config.dart';
 import 'package:haka_comic/network/cache.dart';
 import 'package:haka_comic/network/models.dart';
@@ -507,19 +509,31 @@ Future<List<ChapterImage>> fetchChapterImagesIsolate(
   return images;
 }
 
-///用于检查是否有新的release发布
+/// 检查本项目 main 分支上的版本号是否比当前安装版本新。
+///
+/// jsDelivr is tried first (faster in mainland China), then the canonical raw
+/// GitHub file as a fallback. A short timeout keeps startup from hanging when
+/// one mirror is unreachable.
 Future<bool> checkIsUpdated() async {
-  final response = await Dio().get(
-    'https://cdn.jsdelivr.net/gh/raoxwup/haka_comic@main/pubspec.yaml',
-  );
-  if (response.statusCode != 200) {
-    return false;
+  Object? lastError;
+  for (final url in ProjectInfo.updateManifestUrls) {
+    try {
+      final response = await Dio()
+          .get<String>(url, options: Options(responseType: ResponseType.plain))
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) continue;
+      final body = response.data;
+      if (body == null) continue;
+      final data = loadYaml(body);
+      final remoteVersion = data['version'];
+      if (remoteVersion == null) continue;
+      final version = Version.parse(remoteVersion.toString());
+      final currentVersion = Version.parse(SetupConf.appVersion);
+      return currentVersion.compareTo(version) < 0;
+    } catch (error) {
+      lastError = error;
+    }
   }
-  final data = loadYaml(response.data);
-  if (data['version'] != null) {
-    final version = Version.parse(data['version']);
-    final currentVersion = Version.parse(SetupConf.appVersion);
-    return currentVersion.compareTo(version) < 0;
-  }
+  if (lastError != null) throw lastError;
   return false;
 }

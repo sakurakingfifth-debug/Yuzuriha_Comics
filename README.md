@@ -1,6 +1,6 @@
 # Yuzuriha  Comics · Miuix Edition
 
-基于 [raoxwup/haka_comic](https://github.com/raoxwup/haka_comic) 的第三方哔咔漫画客户端 fork（仓库/远程名仍为 `haka_comic_miuix`）。项目保留 Flutter 跨平台架构与全部业务功能（账号、漫画、搜索、详情、章节下载、评论、阅读器、本地收藏与设置持久化等）。
+基于 [raoxwup/haka_comic](https://github.com/raoxwup/haka_comic) 的第三方哔咔漫画客户端 fork，当前仓库为 [sakurakingfifth-debug/Yuzuriha_Comics](https://github.com/sakurakingfifth-debug/Yuzuriha_Comics)。项目保留 Flutter 跨平台架构与全部业务功能（账号、漫画、搜索、详情、章节下载、评论、阅读器、本地收藏与设置持久化等）。
 
 > 本仓库的 UI 实现基于 [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) 的 Flutter 移植版 [`flutter_miuix`](https://pub.dev/packages/flutter_miuix) 1.4.0。原版 miuix 是 Compose Multiplatform 组件库，无法被 Flutter 直接依赖，因此这里使用其社区移植。
 >
@@ -77,6 +77,7 @@
 - **阅读器**：阅读画布与手势、进度、章节切换逻辑不变；顶栏/底栏改为悬浮玻璃胶囊，章节抽屉、阅读设置分组卡片、页码胶囊、菜单锁与下一章按钮改为 Miuix 风格。
 - **登录/注册**：92dp 品牌图标、品牌大标题与副标题、22dp 圆角输入框、52dp `MiuixPrimaryButton`；保留顶栏设置 ActionSheet、一键注册、凭据弹窗与全部校验/重试逻辑。
 - **关于/通知**：关于页含品牌图标、更新卡、链接卡与 Miuix 更新对话框；通知页为头像 + 文案卡片列表。
+- **关于页的项目信息**：简介文案改为 `Yuzuriha  Comics`；GitHub 链接指向 `sakurakingfifth-debug/Yuzuriha_Comics`；启动/手动检查更新读取该项目 `main` 分支的版本清单（jsDelivr 优先、GitHub raw 兜底），更新对话框的「前往」打开该仓库 Releases 页面。
 
 ### 5. 兼容与基础设施保留
 
@@ -131,8 +132,9 @@ flutter build apk --debug
 
 - `flutter analyze --no-pub lib test`：**0 error / 0 warning**（仅 13 个既有 info：12 个 `network/models.dart` 字段命名、1 个测试脚本 `print`）。
 - `flutter test --no-pub`：**131 passed / 0 failed**（在主机测试临时跳过 `cnativeapi` Windows hook 后运行；测试结束后已移除该临时配置）。
-- 最终 Debug APK：`YuzurihaComics-miuix-debug.apk`，165,653,911 bytes，SHA-256 `40fb0395fc7318a47a39e8bd34796da959739ca14041cf29e3c0e57ee5096efc`（构建产物同步到 `E:\haka-work\artifacts`）。`aapt2 dump badging` 确认 `package='com.yuzuriha.inori.comics'`、`application-label:'Yuzuriha  Comics'`（双空格）、`minSdkVersion:'28'`、`targetSdkVersion:'37'`、`compileSdkVersion:'37'`；APK 内包含 arm64-v8a / armeabi-v7a / x86_64 三个 ABI 的 `librust_lib_haka_comic.so`，`apksigner verify` 通过（debug 签名），图标入口为 `res/mipmap-anydpi-v26/ic_launcher.xml`。
+- 最终 Debug APK：`YuzurihaComics-miuix-debug.apk`，165,659,456 bytes，SHA-256 `93f5cca803b6ecf5500d746a35b17f5115f14f2757e6f5b1b8d16c0b6606d9bb`（构建产物同步到 `E:\haka-work\artifacts`）。`aapt2 dump badging` 确认 `package='com.yuzuriha.inori.comics'`、`application-label:'Yuzuriha  Comics'`（双空格）、`minSdkVersion:'28'`、`targetSdkVersion:'37'`、`compileSdkVersion:'37'`；APK 内包含 arm64-v8a / armeabi-v7a / x86_64 三个 ABI 的 `librust_lib_haka_comic.so`，`apksigner verify` 通过（debug 签名），图标入口为 `res/mipmap-anydpi-v26/ic_launcher.xml`。
 - 实机走查（OPPO PLG110，1272×2772，Android 17）：安装并逐页查看首页/搜索/我的/设置首页及滚动、排行榜、主题模式/图片质量等锚定下拉菜单的浅/深色表现与选择、登录页；验证玻璃顶栏滚动后的磨砂模糊与玻璃操作按钮、三段式底栏、字体字重与主题色、切换 tab 后滚动位置/顶栏折叠保持。查看期间 logcat 无 Flutter 异常或布局溢出。离线预览用了本地预览登录态，因此账号数据相关卡片显示加载/错误占位；详情、阅读器、下载等需登录数据的页面由 131 项 Widget 测试覆盖。
+- 关于页实机验证（见 [about.png](screenshots/miuix-v2/about.png)）：标题、简介已改为 `Yuzuriha  Comics`，GitHub 入口指向 `sakurakingfifth-debug/Yuzuriha_Comics`；联网点击「检查更新」成功读取本项目 `main` 分支版本清单并提示「当前已是最新版本」。
 - 视觉对照：示例 APK 与新版设置页的对照图见 [compare-settings.png](screenshots/miuix-v2/compare-settings.png)；示例原图来自设备实采（`E:\haka-work\device\sample`）。
 
 ## 许可与致谢

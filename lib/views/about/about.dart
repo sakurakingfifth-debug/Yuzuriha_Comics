@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/config/app_config.dart';
+import 'package:haka_comic/config/project_info.dart';
 import 'package:haka_comic/config/setup_config.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/ui/miuix_kit.dart';
@@ -79,7 +80,7 @@ class _AboutState extends State<About> with RequestMixin {
                 const SizedBox(height: 14),
                 Center(
                   child: MiuixText(
-                    'Yuzuriha  Comics',
+                    ProjectInfo.appName,
                     style: text.title3.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -97,7 +98,7 @@ class _AboutState extends State<About> with RequestMixin {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: MiuixText(
-                    'HaKa Comic是一个开源免费的第三方哔咔漫画客户端',
+                    '${ProjectInfo.appName} 是一个开源免费的第三方哔咔漫画客户端',
                     textAlign: TextAlign.center,
                     style: text.body2.copyWith(
                       color: colors.onSurfaceVariantSummary,
@@ -155,13 +156,12 @@ class _AboutState extends State<About> with RequestMixin {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(16),
                     child: MiuixArrowPreference(
-                      title: 'Github',
+                      title: 'GitHub',
                       insideMargin: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 14,
                       ),
-                      onClick: () =>
-                          _launchURL('https://github.com/raoxwup/haka_comic'),
+                      onClick: () => _launchURL(ProjectInfo.repositoryUrl),
                     ),
                   ),
                 ),
@@ -197,9 +197,7 @@ void showUpdateDialog() {
             Expanded(
               child: MiuixPrimaryButton(
                 onPressed: () async {
-                  await launchUrl(
-                    Uri.parse('https://github.com/raoxwup/haka_comic/releases'),
-                  );
+                  await launchUrl(Uri.parse(ProjectInfo.releasesUrl));
                   if (dialogContext.mounted) {
                     Navigator.of(dialogContext).pop();
                   }
