@@ -1,10 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
-import 'package:haka_comic/utils/extension.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/settings/widgets/menu_list_tile.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
@@ -16,7 +15,6 @@ class ChangePassword extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MenuListTile.withAction(
-      icon: Icons.edit_outlined,
       title: '修改密码',
       onTap: () {
         showMiuixDialog<void>(
@@ -76,7 +74,6 @@ class _ChangePassWordDialogState extends State<ChangePassWordDialog>
   @override
   Widget build(BuildContext context) {
     final isLoading = _handler.state.loading;
-    final colors = context.miuixColors;
     return MiuixDialogCard(
       title: '修改密码',
       content: MiuixTextField(
@@ -92,30 +89,16 @@ class _ChangePassWordDialogState extends State<ChangePassWordDialog>
           Expanded(
             child: MiuixTextButton(
               '取消',
+              minHeight: 52,
               onPressed: () => Navigator.of(context).pop(),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: MiuixButton(
-              onPressed: isLoading ? null : _submit,
-              colors: MiuixButtonDefaults.buttonColorsPrimary(context),
-              child: isLoading
-                  ? SizedBox.square(
-                      dimension: 18,
-                      child: MiuixCircularProgressIndicator(
-                        size: 18,
-                        strokeWidth: 2,
-                        colors: MiuixProgressIndicatorColors(
-                          foregroundColor: colors.onPrimary,
-                          disabledForegroundColor: colors.onPrimary,
-                          backgroundColor: colors.onPrimary.withValues(
-                            alpha: 0.2,
-                          ),
-                        ),
-                      ),
-                    )
-                  : const Text('确定'),
+            child: MiuixPrimaryButton(
+              onPressed: _submit,
+              isLoading: isLoading,
+              child: const Text('确定'),
             ),
           ),
         ],

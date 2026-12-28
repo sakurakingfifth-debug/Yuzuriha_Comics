@@ -7,6 +7,7 @@ import 'package:haka_comic/providers/theme_mode_provider.dart';
 
 const _fontFallback = <String>[
   'MiSans',
+  'OPPO Sans',
   'HarmonyOS Sans SC',
   'Noto Sans SC',
   'PingFang SC',
@@ -15,104 +16,139 @@ const _fontFallback = <String>[
   'sans-serif',
 ];
 
-/// Keeps the accent derived from the user's wallpaper / theme colour, while
-/// restoring Miuix's neutral HyperOS surfaces and its soft accent containers.
+/// Accent colors sampled from the official Miuix showcase's key-color palette.
 ///
-/// `flutter_miuix`'s default Monet mapping faithfully follows Material's tonal
-/// surfaces (tinted cards, lavender `tertiaryContainer`). That reads as leftover
-/// Material You in a Miuix app, so this app-level normalizer restores the
-/// upstream Miuix surface hierarchy and derives selection backgrounds from the
-/// active accent instead.
-MiuixColors hakaHyperOsColors(MiuixThemeData theme) {
-  final c = theme.colors;
-  final dark = theme.brightness == Brightness.dark;
-  final primary = c.primary;
-  final surface = dark ? const Color(0xFF000000) : const Color(0xFFF7F7F7);
-  final container = dark ? const Color(0xFF242424) : const Color(0xFFFFFFFF);
-  final high = dark ? const Color(0xFF292929) : const Color(0xFFF0F0F0);
-  final highest = dark ? const Color(0xFF2D2D2D) : const Color(0xFFE8E8E8);
-  final onSurface = dark ? const Color(0xFFF2F2F2) : const Color(0xFF000000);
-  final accentContainer = Color.alphaBlend(
-    primary.withValues(alpha: dark ? 0.24 : 0.10),
+/// `System` and `Blue` use the stock Miuix palette (#3482FF light / #277AF7
+/// dark), exactly like the showcase's default `ColorSchemeMode.System`. The
+/// other named accents keep the Miuix neutral surfaces while replacing only
+/// the accent family, so selection states stay vivid instead of turning into
+/// desaturated Material tonal colors.
+Color hakaAccentColor(ThemeColorOption option, {required bool dark}) {
+  return switch (option) {
+    ThemeColorOption.system || ThemeColorOption.blue =>
+      dark ? const Color(0xFF277AF7) : const Color(0xFF3482FF),
+    ThemeColorOption.red =>
+      dark ? const Color(0xFFFF584F) : const Color(0xFFFF3B30),
+    ThemeColorOption.pink =>
+      dark ? const Color(0xFFFF5C93) : const Color(0xFFE91E63),
+    ThemeColorOption.green =>
+      dark ? const Color(0xFF42D774) : const Color(0xFF36D167),
+    ThemeColorOption.yellow =>
+      dark ? const Color(0xFFFFC247) : const Color(0xFFFFB21D),
+    ThemeColorOption.orange =>
+      dark ? const Color(0xFFFF7A45) : const Color(0xFFFF5722),
+    ThemeColorOption.purple =>
+      dark ? const Color(0xFF9A75FF) : const Color(0xFF7C4DFF),
+  };
+}
+
+/// Builds the complete Miuix color set for the selected brightness/accent.
+///
+/// The neutral hierarchy (surface, cards, dividers, secondary controls and
+/// the blue-grey section-title color) follows upstream `lightColorScheme()` /
+/// `darkColorScheme()`, which is what the official example renders.
+MiuixColors hakaMiuixColors({
+  required Brightness brightness,
+  required ThemeColorOption color,
+}) {
+  final dark = brightness == Brightness.dark;
+  final base = dark ? darkColorScheme() : lightColorScheme();
+  if (color == ThemeColorOption.system || color == ThemeColorOption.blue) {
+    return base;
+  }
+
+  final accent = hakaAccentColor(color, dark: dark);
+  final surface = base.surface;
+  final container = base.surfaceContainer;
+  final tint = Color.alphaBlend(
+    accent.withValues(alpha: dark ? 0.24 : 0.12),
     container,
   );
-
-  return c.copy(
-    background: dark ? const Color(0xFF242424) : const Color(0xFFFFFFFF),
-    onBackground: dark ? const Color(0xE6FFFFFF) : const Color(0xFF000000),
-    onBackgroundVariant: primary,
-    surface: surface,
-    onSurface: onSurface,
-    surfaceVariant: container,
-    onSurfaceSecondary: dark
-        ? const Color(0xCCFFFFFF)
-        : const Color(0xCC000000),
-    onSurfaceVariantSummary: dark
-        ? const Color(0x80FFFFFF)
-        : const Color(0x99000000),
-    onSurfaceVariantActions: dark
-        ? const Color(0x66FFFFFF)
-        : const Color(0x66000000),
-    disabledOnSurface: dark ? const Color(0xFF666666) : const Color(0xFFB2B2B2),
-    surfaceContainer: container,
-    onSurfaceContainer: dark
-        ? const Color(0xE6FFFFFF)
-        : const Color(0xFF000000),
-    surfaceContainerHigh: high,
-    onSurfaceContainerHigh: dark
-        ? const Color(0xE6FFFFFF)
-        : const Color(0xFF000000),
-    surfaceContainerHighest: highest,
-    onSurfaceContainerHighest: onSurface,
-    outline: dark ? const Color(0xFF404040) : const Color(0xFFD9D9D9),
-    dividerLine: dark ? const Color(0xFF393939) : const Color(0xFFE0E0E0),
-    windowDimming: dark ? const Color(0x99000000) : const Color(0x4D000000),
-    // Neutral grey secondary controls (Miuix buttons, text fields, sheets).
-    secondary: dark ? const Color(0xFF505050) : const Color(0xFFE6E6E6),
-    onSecondary: const Color(0xFFFFFFFF),
-    secondaryVariant: dark ? const Color(0xFF434343) : const Color(0xFFF0F0F0),
-    onSecondaryVariant: dark
-        ? const Color(0xFFD9D9D9)
-        : const Color(0xFF303030),
-    disabledSecondary: dark ? const Color(0xFF3F3F3F) : const Color(0xFFF0F0F0),
-    disabledOnSecondary: dark
-        ? const Color(0xFF797979)
-        : const Color(0xFFFCFCFC),
-    disabledSecondaryVariant: dark
-        ? const Color(0xFF404040)
-        : const Color(0xFFF2F2F2),
-    disabledOnSecondaryVariant: dark
-        ? const Color(0xFF707170)
-        : const Color(0xFFB2B2B2),
-    secondaryContainer: dark
-        ? const Color(0xFF434343)
-        : const Color(0xFFF0F0F0),
-    onSecondaryContainer: dark
-        ? const Color(0xFF7C7C7C)
-        : const Color(0xFFA9A9A9),
-    secondaryContainerVariant: dark
-        ? const Color(0xFF4F4F4F)
-        : const Color(0xFFF0F0F0),
-    onSecondaryContainerVariant: dark
-        ? const Color(0xFF959595)
-        : const Color(0xFFA8A8A8),
-    // HyperOS selection / badge colour follows the current accent.
-    primaryContainer: primary,
-    onPrimaryContainer: c.onPrimary,
-    primaryVariant: primary,
-    onPrimaryVariant: c.onPrimary,
-    tertiaryContainer: accentContainer,
-    tertiaryContainerVariant: accentContainer,
-    onTertiaryContainer: dark ? c.primaryVariant : primary,
+  final onAccent = color == ThemeColorOption.yellow
+      ? const Color(0xFF231800)
+      : Colors.white;
+  final disabledAccent = Color.alphaBlend(
+    accent.withValues(alpha: 0.38),
+    surface,
+  );
+  final disabledAccentForeground = Color.alphaBlend(
+    onAccent.withValues(alpha: 0.62),
+    disabledAccent,
+  );
+  return base.copy(
+    primary: accent,
+    onPrimary: onAccent,
+    primaryVariant: accent,
+    onPrimaryVariant: Color.alphaBlend(
+      accent.withValues(alpha: dark ? 0.58 : 0.36),
+      surface,
+    ),
+    disabledPrimary: disabledAccent,
+    disabledOnPrimary: disabledAccentForeground,
+    disabledPrimaryButton: disabledAccent,
+    disabledOnPrimaryButton: disabledAccentForeground,
+    disabledPrimarySlider: disabledAccent,
+    primaryContainer: accent,
+    onPrimaryContainer: onAccent,
+    onTertiaryContainer: dark
+        ? Color.lerp(accent, Colors.white, 0.22)!
+        : accent,
+    tertiaryContainer: tint,
+    tertiaryContainerVariant: tint,
+    sliderBackground: Color.alphaBlend(
+      accent.withValues(alpha: dark ? 0.24 : 0.15),
+      surface,
+    ),
+    sliderKeyPointForeground: Color.lerp(accent, Colors.white, 0.18)!,
   );
 }
 
-/// Maps the Miuix token set onto the small part of Material's `ColorScheme`
-/// that legacy screens still read for colors (icons, overlays, image labels).
+/// Typography for the redesigned app.
 ///
-/// All visible controls and surfaces are rendered by `flutter_miuix`; keeping
-/// this bridge to one place prevents stray Material purple/tonal colours from
-/// leaking into the HyperOS palette while screens are migrated incrementally.
+/// Weights stay at the upstream Miuix values. The heavier look of the showcase
+/// comes from the Android system `sans-serif` family (`SysFont` / OPPO Sans on
+/// this device) that Compose uses by default, not from an artificial weight
+/// bump. Flutter's default Roboto made the first attempt look noticeably
+/// thinner, so the font family is switched in [hakaMiuixTextStyles] instead.
+MiuixTextStyles hakaMiuixTextStyles() {
+  final base = defaultTextStyles();
+  // The v0.9.5 showcase APK renders with the device's SysSans/OPSans typeface
+  // and a heavy effective weight (the ColorOS system font weight). Flutter's
+  // default Roboto looked much thinner; `sys-sans-en` is the Android system
+  // family that matches the reference glyphs.
+  final family = defaultTargetPlatform == TargetPlatform.android
+      ? 'sys-sans-en'
+      : null;
+  TextStyle font(TextStyle style) =>
+      family == null ? style : style.copyWith(fontFamily: family);
+  return MiuixTextStyles(
+    main: font(base.main),
+    paragraph: font(base.paragraph),
+    body1: font(base.body1),
+    body2: font(base.body2),
+    button: font(base.button),
+    footnote1: font(base.footnote1),
+    footnote2: font(base.footnote2),
+    headline1: font(base.headline1),
+    headline2: font(base.headline2),
+    // With the +300 Android adjustment a bold base would clamp to w900 for
+    // CJK glyphs (heavier than the reference's 700). Start from w500 so
+    // section titles land at the same effective weight as row titles.
+    subtitle: font(
+      base.subtitle.copyWith(
+        letterSpacing: 0,
+        fontWeight: family == null ? base.subtitle.fontWeight : FontWeight.w500,
+      ),
+    ),
+    title1: font(base.title1),
+    title2: font(base.title2),
+    title3: font(base.title3.copyWith(letterSpacing: 0)),
+    title4: font(base.title4.copyWith(letterSpacing: 0)),
+  );
+}
+
+/// Maps the Miuix token set onto the part of Material's `ColorScheme` that
+/// legacy infrastructure still reads (icons, overlays, image placeholders).
 ColorScheme hakaColorSchemeFromMiuix(MiuixThemeData theme) {
   final c = theme.colors;
   final brightness = theme.brightness;
@@ -158,10 +194,7 @@ ColorScheme hakaColorSchemeFromMiuix(MiuixThemeData theme) {
   );
 }
 
-/// Material theme retained only as the navigator/overlay infrastructure.
-///
-/// Widgets that still read `Theme.of(context).colorScheme` receive Miuix
-/// colours, and Miuix widgets themselves read `MiuixTheme.of(context)`.
+/// Material theme retained only as navigator/overlay infrastructure.
 ThemeData hakaThemeFromMiuix(
   MiuixThemeData theme, {
   required PageTransitionsTheme pageTransitionsTheme,
@@ -175,6 +208,9 @@ ThemeData hakaThemeFromMiuix(
   final baseText = base.textTheme.apply(
     bodyColor: c.onBackground,
     displayColor: c.onBackground,
+    fontFamily: defaultTargetPlatform == TargetPlatform.android
+        ? 'sys-sans-en'
+        : null,
     fontFamilyFallback: _fontFallback,
   );
   final textTheme = baseText.copyWith(
@@ -189,7 +225,7 @@ ThemeData hakaThemeFromMiuix(
     ),
     titleSmall: baseText.titleSmall?.copyWith(
       fontSize: 14,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
     ),
     titleMedium: baseText.titleMedium?.copyWith(
       fontSize: 16,
@@ -241,33 +277,33 @@ ThemeData hakaThemeFromMiuix(
       filled: true,
       fillColor: c.secondaryContainer,
       hintStyle: TextStyle(color: c.onSurfaceVariantSummary),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         borderSide: BorderSide(color: c.primary, width: 2),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         borderSide: BorderSide(color: c.error, width: 1.5),
       ),
     ),
   );
 }
 
-/// Rebuilds the app's Miuix theme from the user's brightness/colour choices.
+/// Applies the selected Miuix brightness/accent palette to the whole app.
 ///
-/// `flutter_miuix` already ships HCT dynamic palette generation and Android
-/// wallpaper Monet extraction, so the previous `dynamic_color` bridge is no
-/// longer needed. "System" uses the wallpaper seed; named colours use their
-/// Material accent as the Miuix key colour.
+/// Unlike the old Material seed flow this no longer pulls the wallpaper's
+/// purple Monet palette for the default "System" option; it uses the official
+/// Miuix blue palette just like the v0.9.5 showcase, while the named accents
+/// remain available in the settings sheet.
 class HakaMiuixThemeHost extends StatelessWidget {
   const HakaMiuixThemeHost({
     super.key,
@@ -291,35 +327,26 @@ class HakaMiuixThemeHost extends StatelessWidget {
       ThemeModeOption.dark => true,
       ThemeModeOption.system => systemDark,
     };
-    // "System" reads the wallpaper on Android. Other platforms have no Monet
-    // provider, so use Miuix's signature blue instead of the package's purple
-    // fallback seed (which would look like leftover Material You).
-    final keyColor = switch (themeColor) {
-      ThemeColorOption.system =>
-        defaultTargetPlatform == TargetPlatform.android
-            ? null
-            : const Color(0xFF3482FF),
-      _ => themeColor.color,
-    };
-    return MiuixThemeController(
-      colorSchemeMode: isDark
-          ? MiuixColorSchemeMode.monetDark
-          : MiuixColorSchemeMode.monetLight,
-      keyColor: keyColor,
-      textStyles: defaultTextStyles(),
-      isDark: isDark,
-      child: Builder(
-        builder: (context) {
-          final theme = MiuixTheme.of(context)
-              .copyWith(colors: hakaHyperOsColors(MiuixTheme.of(context)));
-          return Theme(
-            data: hakaThemeFromMiuix(
-              theme,
-              pageTransitionsTheme: pageTransitionsTheme,
-            ),
-            child: MiuixTheme(data: theme, child: child),
-          );
-        },
+    final brightness = isDark ? Brightness.dark : Brightness.light;
+    final themeData = MiuixThemeData(
+      colors: hakaMiuixColors(brightness: brightness, color: themeColor),
+      textStyles: hakaMiuixTextStyles(),
+      brightness: brightness,
+      // The showcase's text measures as SysSans weight 700 across titles,
+      // rows, values and labels (the device applies a heavy system font
+      // weight). Matching it needs +300 over Miuix's normal 400/500 bases.
+      fontWeightAdjustment: defaultTargetPlatform == TargetPlatform.android
+          ? 300
+          : 0,
+    );
+    return MiuixTheme(
+      data: themeData,
+      child: Theme(
+        data: hakaThemeFromMiuix(
+          themeData,
+          pageTransitionsTheme: pageTransitionsTheme,
+        ),
+        child: child,
       ),
     );
   }

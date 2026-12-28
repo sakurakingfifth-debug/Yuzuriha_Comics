@@ -15,7 +15,7 @@ class CommentIcon extends StatelessWidget {
 
   final bool loading;
 
-  final Icon icon;
+  final Widget icon;
 
   final int count;
 
@@ -26,25 +26,25 @@ class CommentIcon extends StatelessWidget {
       onPressed: onTap,
       borderRadius: BorderRadius.circular(99),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Row(
           spacing: 5,
           mainAxisSize: MainAxisSize.min,
           children: [
             if (loading)
               const SizedBox(
-                width: 12,
-                height: 12,
+                width: 14,
+                height: 14,
                 child: MiuixCircularProgressIndicator(
-                  size: 12,
-                  strokeWidth: 1.5,
+                  size: 14,
+                  strokeWidth: 1.6,
                 ),
               )
             else
               icon,
-            Text(
+            MiuixText(
               '$count',
-              style: context.miuixText.footnote2.copyWith(
+              style: context.miuixText.footnote1.copyWith(
                 color: colors.onSurfaceVariantSummary,
               ),
             ),

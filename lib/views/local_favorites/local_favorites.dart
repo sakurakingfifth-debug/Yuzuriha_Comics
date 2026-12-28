@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:go_router/go_router.dart';
 import 'package:haka_comic/database/local_favorites_helper.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
@@ -11,7 +11,6 @@ import 'package:haka_comic/views/local_favorites/sort_folders.dart';
 import 'package:haka_comic/widgets/error_page.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class LocalFavorites extends StatefulWidget {
   const LocalFavorites({super.key});
@@ -93,60 +92,67 @@ class _LocalFavoritesState extends State<LocalFavorites> with RequestMixin {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.miuixColors;
     final isPhone = UiMode.m1(context);
-    return MiuixScaffold(
-      topBar: MiuixSmallTopAppBar(
-        title: '本地收藏夹',
-        navigationIcon: Navigator.of(context).canPop()
-            ? MiuixIconButton(
-                onPressed: () => context.pop(),
-                child: const Icon(Icons.chevron_left_rounded, size: 26),
-              )
-            : null,
-        actions: [
-          if (isPhone)
-            MiuixIconButton(
-              onPressed: () => setState(() => _foldersOpen = !_foldersOpen),
-              child: Icon(_foldersOpen ? Icons.close : Icons.folder_open),
-            ),
-        ],
-      ),
-      content: (padding) => Padding(
-        padding: EdgeInsets.only(top: padding.top),
-        child: MediaQuery.removePadding(
-          context: context,
-          removeTop: true,
-          child: isPhone
-              ? _buildPhoneBody(context, colors)
-              : _buildWideBody(context, colors),
-        ),
-      ),
+    return MiuixPageScaffold(
+      title: '本地收藏夹',
+      subtitle: '整理与浏览保存在本地的收藏',
+      actions: [
+        if (isPhone)
+          MiuixTopBarAction(
+            icon: _foldersOpen ? AppIcons.close : AppIcons.folder,
+            tooltip: _foldersOpen ? '关闭收藏夹列表' : '收藏夹列表',
+            semanticLabel: _foldersOpen ? '关闭收藏夹列表' : '收藏夹列表',
+            onPressed: () => setState(() => _foldersOpen = !_foldersOpen),
+          ),
+      ],
+      content: (context, padding) => isPhone
+          ? _buildPhoneBody(context, padding)
+          : _buildWideBody(context, padding),
     );
   }
 
-  Widget _buildWideBody(BuildContext context, MiuixColors colors) {
-    return Row(
-      spacing: 5,
-      children: [
-        Container(
-          width: 270,
-          decoration: BoxDecoration(
-            border: Border(
-              right: BorderSide(width: 2, color: colors.dividerLine),
+  Widget _buildWideBody(BuildContext context, EdgeInsets padding) {
+    return Padding(
+      padding: EdgeInsets.only(
+        top: padding.top,
+        left: padding.left,
+        right: padding.right,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(width: 280, child: _buildFolders()),
+          Expanded(
+            child: FolderComics(
+              folder: selectedFolder,
+              padding: EdgeInsets.fromLTRB(
+                HkLayout.pageHorizontal,
+                8,
+                HkLayout.pageHorizontal,
+                padding.bottom + 24,
+              ),
             ),
           ),
-          child: _buildFolders(),
-        ),
-        Expanded(child: FolderComics(folder: selectedFolder)),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _buildPhoneBody(BuildContext context, MiuixColors colors) {
+  Widget _buildPhoneBody(BuildContext context, EdgeInsets padding) {
+    final colors = context.miuixColors;
     return Stack(
       children: [
-        Positioned.fill(child: FolderComics(folder: selectedFolder)),
+        Positioned.fill(
+          child: FolderComics(
+            folder: selectedFolder,
+            padding: EdgeInsets.fromLTRB(
+              padding.left + HkLayout.pageHorizontal,
+              padding.top + 8,
+              padding.right + HkLayout.pageHorizontal,
+              padding.bottom + 24,
+            ),
+          ),
+        ),
         if (_foldersOpen) ...[
           Positioned.fill(
             child: GestureDetector(
@@ -157,7 +163,7 @@ class _LocalFavoritesState extends State<LocalFavorites> with RequestMixin {
           ),
           Positioned(
             left: 0,
-            top: 0,
+            top: padding.top,
             bottom: 0,
             width: 300,
             child: MiuixSurface(
@@ -207,8 +213,8 @@ class _LocalFavoritesState extends State<LocalFavorites> with RequestMixin {
       context: context,
       globalPosition: position,
       options: const [
-        MiuixMenuOption(value: 'rename', label: '重命名', icon: Icons.edit),
-        MiuixMenuOption(value: 'delete', label: '删除', icon: Icons.delete),
+        MiuixMenuOption(value: 'rename', label: '重命名'),
+        MiuixMenuOption(value: 'delete', label: '删除'),
       ],
     );
     if (!mounted || value == null) return;
@@ -282,65 +288,86 @@ class _LocalFavoritesState extends State<LocalFavorites> with RequestMixin {
     final foreground = selected ? colors.onTertiaryContainer : colors.onSurface;
     return Padding(
       key: key,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      child: MiuixPressable(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: MiuixCard(
+        cornerRadius: HkLayout.cardRadius,
         onPressed: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: selected ? colors.tertiaryContainer : null,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            spacing: 10,
-            children: [
-              Icon(
-                Icons.folder,
-                size: 30,
+        feedbackType: MiuixPressFeedbackType.sink,
+        colors: selected
+            ? MiuixCardColors(
+                color: colors.tertiaryContainer,
+                contentColor: colors.onTertiaryContainer,
+              )
+            : null,
+        insideMargin: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            MiuixIcon(
+              vector: selected ? AppIcons.folderFill : AppIcons.folder,
+              size: 22,
+              tint: selected
+                  ? colors.onTertiaryContainer
+                  : colors.onSurfaceVariantSummary,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: MiuixText(
+                title,
+                style: text.headline2.copyWith(color: foreground),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            MiuixText(
+              '$count',
+              style: text.footnote1.copyWith(
                 color: selected
-                    ? colors.primary
+                    ? colors.onTertiaryContainer
                     : colors.onSurfaceVariantSummary,
               ),
-              Expanded(
-                child: MiuixText(
-                  title,
-                  style: text.headline2.copyWith(color: foreground),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              MiuixText(
-                '$count',
-                style: text.body2.copyWith(
-                  color: selected
-                      ? colors.onTertiaryContainer
-                      : colors.onSurfaceVariantSummary,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _folderActions(List<LocalFolder> data) {
+  Widget _folderHeader(List<LocalFolder> data) {
     return Padding(
-      padding: const .symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.only(top: 4, right: 12),
       child: Row(
-        spacing: 5,
         children: [
-          const Spacer(),
-          MiuixIconButton(
-            onPressed: () => _sortFolders(data),
-            child: const Icon(Icons.sort),
+          const Expanded(child: MiuixSectionTitle('收藏夹')),
+          Semantics(
+            label: '排序收藏夹',
+            button: true,
+            child: MiuixIconButton(
+              onPressed: () => _sortFolders(data),
+              minWidth: 40,
+              minHeight: 40,
+              child: MiuixIcon(
+                vector: AppIcons.sort,
+                size: 21,
+                tint: context.miuixColors.onSurfaceVariantSummary,
+              ),
+            ),
           ),
-          MiuixIconButton(
-            onPressed: _createFolderHandler.state.loading
-                ? null
-                : _createFolder,
-            child: const Icon(Icons.add),
+          Semantics(
+            label: '新建收藏夹',
+            button: true,
+            child: MiuixIconButton(
+              onPressed: _createFolderHandler.state.loading
+                  ? null
+                  : _createFolder,
+              minWidth: 40,
+              minHeight: 40,
+              child: MiuixIcon(
+                vector: AppIcons.add,
+                size: 21,
+                tint: context.miuixColors.onSurface,
+              ),
+            ),
           ),
         ],
       ),
@@ -360,7 +387,7 @@ class _LocalFavoritesState extends State<LocalFavorites> with RequestMixin {
 
     return Expanded(
       child: ListView.builder(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
         itemCount: data.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) {
@@ -407,33 +434,52 @@ class _LocalFavoritesState extends State<LocalFavorites> with RequestMixin {
     );
   }
 
+  Widget _emptyFolders(BuildContext context) {
+    return Column(
+      children: [
+        const MiuixSectionTitle('收藏夹'),
+        const SizedBox(height: 28),
+        MiuixIcon(
+          vector: AppIcons.folder,
+          size: 40,
+          tint: context.miuixColors.onSurfaceVariantSummary,
+        ),
+        const SizedBox(height: 12),
+        MiuixText(
+          '没有收藏夹，新建一个？',
+          style: context.miuixText.body2.copyWith(
+            color: context.miuixColors.onSurfaceVariantSummary,
+          ),
+        ),
+        const SizedBox(height: 16),
+        MiuixButton(
+          onPressed: _createFolder,
+          colors: MiuixButtonDefaults.buttonColorsPrimary(context),
+          cornerRadius: 16,
+          minHeight: 52,
+          insideMargin: const EdgeInsets.symmetric(
+            horizontal: 28,
+            vertical: 15,
+          ),
+          child: const Text('新建'),
+        ),
+      ],
+    );
+  }
+
   Widget _buildFolders() {
-    final colors = context.miuixColors;
     return SafeArea(
+      top: false,
       child: switch (_getFoldersHandler.state) {
         Success(:final data) =>
           data.isEmpty
-              ? Column(
-                  spacing: 10,
-                  mainAxisAlignment: .center,
-                  children: [
-                    MiuixText(
-                      '没有收藏夹，新建一个？',
-                      style: context.miuixText.body2.copyWith(
-                        color: colors.onSurfaceVariantSummary,
-                      ),
-                    ),
-                    MiuixTextButton('新建', onPressed: _createFolder),
-                  ],
-                )
-              : Column(children: [_folderActions(data), _folderList(data)]),
-
+              ? _emptyFolders(context)
+              : Column(children: [_folderHeader(data), _folderList(data)]),
         Error(:final error) => ErrorPage(
           errorMessage: error.toString(),
           onRetry: _getFoldersHandler.refresh,
         ),
-
-        _ => const Center(child: MiuixCircularProgressIndicator()),
+        _ => const SizedBox(height: 180, child: MiuixLoadingView()),
       },
     );
   }
@@ -471,6 +517,7 @@ class _FolderNameDialogState extends State<_FolderNameDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.miuixColors;
     return MiuixDialogCard(
       title: widget.title,
       content: MiuixTextField(
@@ -479,7 +526,13 @@ class _FolderNameDialogState extends State<_FolderNameDialog> {
         singleLine: true,
         label: '输入收藏夹名称',
         useLabelAsPlaceholder: true,
+        cornerRadius: 22,
         insideMargin: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        colors: MiuixTextFieldColors(
+          backgroundColor: colors.surfaceContainerHigh,
+          labelColor: colors.onSurfaceVariantSummary,
+          borderColor: colors.primary,
+        ),
         onSubmitted: (value) => Navigator.of(context).pop(value),
       ),
       actions: Row(
@@ -488,6 +541,8 @@ class _FolderNameDialogState extends State<_FolderNameDialog> {
             child: MiuixTextButton(
               '取消',
               onPressed: () => Navigator.of(context).pop(),
+              cornerRadius: 16,
+              minHeight: 52,
             ),
           ),
           const SizedBox(width: 12),
@@ -495,6 +550,12 @@ class _FolderNameDialogState extends State<_FolderNameDialog> {
             child: MiuixButton(
               onPressed: () => Navigator.of(context).pop(_controller.text),
               colors: MiuixButtonDefaults.buttonColorsPrimary(context),
+              cornerRadius: 16,
+              minHeight: 52,
+              insideMargin: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 15,
+              ),
               child: Text(widget.confirmText),
             ),
           ),

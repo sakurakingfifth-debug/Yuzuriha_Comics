@@ -3,7 +3,6 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:haka_comic/utils/comic_exporter.dart';
 import 'package:haka_comic/views/settings/widgets/menu_list_tile.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
@@ -123,7 +122,6 @@ class _ClearCacheState extends State<ClearCache> {
   @override
   Widget build(BuildContext context) {
     return MenuListTile.withAction(
-      icon: Icons.delete_sweep_outlined,
       title: '清理缓存',
       value: _isClearing
           ? "清理中..."

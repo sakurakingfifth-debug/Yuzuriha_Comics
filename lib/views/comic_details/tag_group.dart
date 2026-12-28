@@ -22,46 +22,55 @@ class ComicTagGroup extends StatelessWidget {
     final colors = context.miuixColors;
     final text = context.miuixText;
     final paramKey = type == '标签' ? 't' : 'c';
+    final isCategory = type == '分类';
+    final background = isCategory
+        ? colors.tertiaryContainer
+        : colors.surfaceContainerHigh;
+    final foreground = isCategory
+        ? colors.onTertiaryContainer
+        : colors.onSurfaceSecondary;
 
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            color: colors.errorContainer,
-          ),
-          child: Text(
-            '$type : ',
-            style: text.footnote1.copyWith(
-              color: colors.onErrorContainer,
-              fontWeight: FontWeight.bold,
-            ),
+        MiuixText(
+          type,
+          style: text.footnote1.copyWith(
+            color: colors.onBackgroundVariant,
+            fontWeight: FontWeight.w700,
           ),
         ),
-        ...tags.map(
-          (e) => MiuixPressable(
-            borderRadius: BorderRadius.circular(10),
-            onPressed: () => context.push('/comics?$paramKey=$e'),
-            onLongPress: type == '标签'
-                ? () => _onTagLongPress(context, e)
-                : null,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final e in tags)
+              MiuixPressable(
                 borderRadius: BorderRadius.circular(10),
-                color: colors.tertiaryContainer,
-              ),
-              child: Text(
-                e,
-                style: text.footnote1.copyWith(
-                  color: colors.onTertiaryContainer,
+                onPressed: () => context.push('/comics?$paramKey=$e'),
+                onLongPress: type == '标签'
+                    ? () => _onTagLongPress(context, e)
+                    : null,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    color: background,
+                  ),
+                  child: MiuixText(
+                    e,
+                    style: text.footnote1.copyWith(
+                      color: foreground,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
+          ],
         ),
       ],
     );

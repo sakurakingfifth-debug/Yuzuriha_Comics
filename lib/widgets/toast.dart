@@ -148,24 +148,26 @@ class __ToastWidgetState extends State<_ToastWidget>
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 24),
-                    decoration: BoxDecoration(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: MiuixSurface(
                       color: widget.backgroundColor,
-                      borderRadius: widget.borderRadius,
-                      boxShadow: [
-                        const BoxShadow(
-                          color: Color(0x24000000),
-                          blurRadius: 24,
-                          offset: Offset(0, 8),
+                      contentColor:
+                          widget.textStyle.color ??
+                          context.miuixColors.onSurface,
+                      cornerRadius: switch (widget.borderRadius) {
+                        BorderRadius(:final topLeft) => topLeft.x,
+                        _ => 22,
+                      },
+                      shadowElevation: 14,
+                      child: Padding(
+                        padding: widget.padding,
+                        child: MiuixText(
+                          widget.message,
+                          style: widget.textStyle,
+                          textAlign: TextAlign.center,
                         ),
-                      ],
-                    ),
-                    padding: widget.padding,
-                    child: Text(
-                      widget.message,
-                      style: widget.textStyle,
-                      textAlign: TextAlign.center,
+                      ),
                     ),
                   ),
                 ),

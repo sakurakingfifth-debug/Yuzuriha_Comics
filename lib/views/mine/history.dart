@@ -1,16 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_miuix/miuix.dart';
+import 'package:haka_comic/database/history_helper.dart';
 import 'package:haka_comic/mixin/pagination.dart';
 import 'package:haka_comic/network/models.dart';
-import 'package:haka_comic/database/history_helper.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comics/common_tmi_list.dart';
-import 'package:haka_comic/widgets/error_page.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class History extends StatefulWidget {
   const History({super.key});
@@ -99,45 +97,72 @@ class _HistoryState extends State<History> with RequestMixin, PaginationMixin {
 
   @override
   Widget build(BuildContext context) {
-    return MiuixScaffold(
-      topBar: MiuixSmallTopAppBar(
-        title: '最近浏览',
-        navigationIcon: Navigator.of(context).canPop()
-            ? Semantics(
-                label: '返回',
-                button: true,
-                child: MiuixIconButton(
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  child: const Icon(Icons.chevron_left_rounded, size: 26),
-                ),
-              )
-            : null,
-        actions: [
-          Semantics(
-            label: '清除最近浏览',
-            button: true,
-            child: MiuixIconButton(
-              onPressed: _clearHistory,
-              child: const Icon(Icons.clear_all, size: 22),
-            ),
+    return MiuixPageScaffold(
+      title: '最近浏览',
+      actions: [
+        MiuixTopBarAction(
+          icon: AppIcons.delete,
+          tooltip: '清除最近浏览',
+          semanticLabel: '清除最近浏览',
+          onPressed: _clearHistory,
+        ),
+      ],
+      content: (context, padding) {
+        final listPadding = EdgeInsets.fromLTRB(
+          padding.left + HkLayout.pageHorizontal,
+          padding.top + 8,
+          padding.right + HkLayout.pageHorizontal,
+          padding.bottom + 24,
+        );
+        final state = _handler.state;
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 840),
+            child: switch (state) {
+              RequestState(:final data) when data != null =>
+                data.comics.isEmpty && !state.loading
+                    ? ListView(
+                        padding: listPadding,
+                        children: [
+                          SizedBox(
+                            height: 300,
+                            child: MiuixStatusView(
+                              message: '还没有浏览记录',
+                              icon: AppIcons.recent,
+                            ),
+                          ),
+                        ],
+                      )
+                    : CommonTMIList(
+                        safeArea: false,
+                        padding: listPadding,
+                        onSecondaryTapUp: _showContextMenu,
+                        controller: scrollController,
+                        comics: data.comics,
+                      ),
+              Error(:final error) => ListView(
+                padding: listPadding,
+                children: [
+                  SizedBox(
+                    height: 300,
+                    child: MiuixStatusView(
+                      title: '加载失败',
+                      message: error.toString(),
+                      icon: AppIcons.recent,
+                      actionLabel: '重新加载',
+                      onAction: _update,
+                    ),
+                  ),
+                ],
+              ),
+              _ => ListView(
+                padding: listPadding,
+                children: const [
+                  SizedBox(height: 300, child: MiuixLoadingView()),
+                ],
+              ),
+            },
           ),
-        ],
-      ),
-      content: (padding) {
-        return Padding(
-          padding: padding,
-          child: switch (_handler.state) {
-            RequestState(:final data) when data != null => CommonTMIList(
-              onSecondaryTapUp: _showContextMenu,
-              controller: scrollController,
-              comics: data.comics,
-            ),
-            Error(:final error) => ErrorPage(
-              errorMessage: error.toString(),
-              onRetry: _update,
-            ),
-            _ => const Center(child: MiuixCircularProgressIndicator()),
-          },
         );
       },
     );
@@ -148,8 +173,8 @@ class _HistoryState extends State<History> with RequestMixin, PaginationMixin {
       context: context,
       globalPosition: position,
       options: const [
-        MiuixMenuOption(value: 'copy', label: '复制标题', icon: Icons.copy),
-        MiuixMenuOption(value: 'delete', label: '删除记录', icon: Icons.delete),
+        MiuixMenuOption(value: 'copy', label: '复制标题'),
+        MiuixMenuOption(value: 'delete', label: '删除记录'),
       ],
     );
     if (!mounted || value == null) return;

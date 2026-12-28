@@ -8,7 +8,7 @@ import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/utils/shared_preferences_util.dart';
 import 'package:haka_comic/views/login/login.dart';
 import 'package:haka_comic/views/login/register.dart';
-import 'package:haka_comic/widgets/button.dart' as app_button;
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -90,9 +90,9 @@ void main() {
     // 请求未完成前不弹凭据弹窗（新实现为 MiuixDialogCard）。
     expect(find.byType(MiuixDialogCard), findsNothing);
     // 加载中“注册”按钮（共享 Button.filled → MiuixButton）不可点击。
-    final registerButton = find.widgetWithText(app_button.Button, '注册');
+    final registerButton = find.widgetWithText(MiuixPrimaryButton, '注册');
     expect(registerButton, findsOneWidget);
-    expect(tester.widget<app_button.Button>(registerButton).onPressed, isNull);
+    expect(tester.widget<MiuixPrimaryButton>(registerButton).onPressed, isNull);
     final payload = requests.single;
     final today = DateTime.now()
         .toIso8601String()
@@ -134,9 +134,9 @@ void main() {
     expect(fields.last.controller.text, payload.password);
     expect(fields.last.obscureText, isTrue);
     // 凭据回填后“登录”按钮恢复可点击。
-    final loginButton = find.widgetWithText(app_button.Button, '登录');
+    final loginButton = find.widgetWithText(MiuixPrimaryButton, '登录');
     expect(loginButton, findsOneWidget);
-    expect(tester.widget<app_button.Button>(loginButton).onPressed, isNotNull);
+    expect(tester.widget<MiuixPrimaryButton>(loginButton).onPressed, isNotNull);
     await tester.pump(const Duration(seconds: 2));
   });
 

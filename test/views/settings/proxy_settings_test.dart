@@ -38,7 +38,6 @@ void main() {
       ),
     );
 
-    expect(_switch(tester).enabled, isFalse);
     expect(tester.widget<MiuixSwitchPreference>(switchTile).enabled, isFalse);
     expect(
       tester.widget<MiuixSwitchPreference>(switchTile).onChanged,
@@ -47,7 +46,6 @@ void main() {
 
     await tester.enterText(hostField, '127.0.0.1');
     await tester.pumpAndSettle();
-    expect(_switch(tester).enabled, isFalse);
     expect(tester.widget<MiuixSwitchPreference>(switchTile).enabled, isFalse);
 
     await tester.enterText(portField, '1080');
@@ -55,11 +53,12 @@ void main() {
     await tester.enterText(find.widgetWithText(MiuixTextField, '密码'), 'pass');
     await tester.pumpAndSettle();
 
-    expect(_switch(tester).enabled, isTrue);
     expect(tester.widget<MiuixSwitchPreference>(switchTile).enabled, isTrue);
     expect(saved.last, _directWithSavedFields);
 
-    await tester.tap(find.byType(MiuixSwitch));
+    await tester.ensureVisible(switchTile);
+    await tester.pumpAndSettle();
+    await tester.tap(switchTile);
     await tester.pumpAndSettle();
 
     expect(saved.last, _socks5WithSavedFields);
@@ -69,7 +68,7 @@ void main() {
     expect(_fieldIsEnabled(tester, '用户名'), isFalse);
     expect(_fieldIsEnabled(tester, '密码'), isFalse);
 
-    await tester.tap(find.byType(MiuixSwitch));
+    await tester.tap(switchTile);
     await tester.pumpAndSettle();
 
     expect(saved.last, _directWithSavedFields);
@@ -136,10 +135,6 @@ const _socks5WithSavedFields = ProxyConfig.socks5(
   username: 'user',
   password: 'pass',
 );
-
-MiuixSwitch _switch(WidgetTester tester) {
-  return tester.widget<MiuixSwitch>(find.byType(MiuixSwitch));
-}
 
 bool _fieldIsEnabled(WidgetTester tester, String label) {
   return tester

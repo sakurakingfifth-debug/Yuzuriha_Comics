@@ -2,7 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
+import 'package:haka_comic/views/comics/list_item.dart';
 import 'package:haka_comic/widgets/ui_image.dart';
 
 class SimpleListItem extends StatelessWidget {
@@ -14,9 +16,6 @@ class SimpleListItem extends StatelessWidget {
     this.isSelected = false,
     this.isSelecting = false,
   });
-
-  static const Color _finishedBackground = Color(0xCC4CAF50);
-  static const Color _finishedForeground = Color(0xFFFFFFFF);
 
   final ComicBase doc;
   final void Function(dynamic, ComicBase)? onItemSelected;
@@ -44,26 +43,7 @@ class SimpleListItem extends StatelessWidget {
         Positioned.fill(child: child),
 
         if (item.finished)
-          Positioned(
-            top: 4,
-            right: 4,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: const BoxDecoration(
-                color: _finishedBackground,
-                borderRadius: BorderRadius.only(
-                  topRight: Radius.circular(12),
-                  bottomLeft: Radius.circular(12),
-                ),
-              ),
-              child: MiuixText(
-                '完结',
-                style: context.miuixText.footnote2.copyWith(
-                  color: _finishedForeground,
-                ),
-              ),
-            ),
-          ),
+          const Positioned(top: 10, right: 10, child: FinishedBadge()),
       ],
     );
   }
@@ -77,34 +57,44 @@ class SimpleListItem extends StatelessWidget {
 
     return MiuixPressable(
       onPressed: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(HkLayout.cardRadius),
       feedbackType: MiuixPressFeedbackType.sink,
       sinkAmount: 0.98,
       child: Container(
-        padding: const EdgeInsets.all(2),
+        padding: const EdgeInsets.all(3),
         decoration: isSelected
             ? BoxDecoration(
                 color: colors.tertiaryContainer.withValues(alpha: 0.65),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(HkLayout.cardRadius),
               )
             : null,
         child: SingleChildScrollView(
           child: Column(
-            spacing: 3,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 6,
             children: [
               AspectRatio(
                 aspectRatio: 1 / 1.4,
-                child: UiImage(
-                  url: doc.thumb.url,
-                  cacheKey: doc.thumb.cacheKey,
-                  cacheWidth: 140,
-                  shape: .rectangle,
-                  borderRadius: BorderRadius.circular(12),
+                child: MiuixCard(
+                  cornerRadius: HkLayout.cardRadius,
+                  insideMargin: EdgeInsets.zero,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(HkLayout.cardRadius),
+                    child: UiImage(
+                      url: doc.thumb.url,
+                      cacheKey: doc.thumb.cacheKey,
+                      cacheWidth: 140,
+                      shape: .rectangle,
+                    ),
+                  ),
                 ),
               ),
               MiuixText(
                 item.title,
-                style: text.subtitle.copyWith(color: colors.onSurface),
+                style: text.body2.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: colors.onSurface,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,

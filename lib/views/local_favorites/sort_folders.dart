@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/database/local_favorites_helper.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/widgets/toast.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class SortFolders extends StatefulWidget {
   const SortFolders({super.key, required this.folders});
@@ -84,18 +84,18 @@ class _SortFoldersState extends State<SortFolders> {
                 final folder = _folders[index];
                 return Padding(
                   key: ValueKey(folder.id),
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: 10),
                   child: MiuixCard(
-                    cornerRadius: 14,
+                    cornerRadius: HkLayout.cardRadius,
                     insideMargin: const EdgeInsets.symmetric(
                       horizontal: 12,
-                      vertical: 8,
+                      vertical: 10,
                     ),
                     child: Row(
                       children: [
                         Container(
-                          width: 32,
-                          height: 32,
+                          width: 34,
+                          height: 34,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: colors.tertiaryContainer,
@@ -109,7 +109,7 @@ class _SortFoldersState extends State<SortFolders> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -119,7 +119,8 @@ class _SortFoldersState extends State<SortFolders> {
                                 folder.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: text.headline2.copyWith(
+                                style: text.headline1.copyWith(
+                                  fontWeight: FontWeight.w600,
                                   color: colors.onSurface,
                                 ),
                               ),
@@ -138,9 +139,10 @@ class _SortFoldersState extends State<SortFolders> {
                           index: index,
                           child: Padding(
                             padding: const EdgeInsets.all(6),
-                            child: Icon(
-                              Icons.drag_handle,
-                              color: colors.onSurfaceVariantActions,
+                            child: MiuixIcon(
+                              vector: MiuixIcons.os4.more,
+                              size: 20,
+                              tint: colors.onSurfaceVariantActions,
                             ),
                           ),
                         ),
@@ -156,11 +158,17 @@ class _SortFoldersState extends State<SortFolders> {
           child: Row(
             children: [
               Expanded(
-                child: MiuixTextButton(
-                  '取消',
+                child: MiuixButton(
                   onPressed: _saving
                       ? null
                       : () => Navigator.of(context).pop(false),
+                  cornerRadius: 16,
+                  minHeight: 52,
+                  insideMargin: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 15,
+                  ),
+                  child: const Text('取消'),
                 ),
               ),
               const SizedBox(width: 12),
@@ -168,12 +176,18 @@ class _SortFoldersState extends State<SortFolders> {
                 child: MiuixButton(
                   onPressed: (_dirty && !_saving) ? _save : null,
                   colors: MiuixButtonDefaults.buttonColorsPrimary(context),
+                  cornerRadius: 16,
+                  minHeight: 52,
+                  insideMargin: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 15,
+                  ),
                   child: _saving
                       ? const SizedBox.square(
-                          dimension: 18,
+                          dimension: 20,
                           child: MiuixCircularProgressIndicator(
-                            size: 18,
-                            strokeWidth: 2,
+                            size: 20,
+                            strokeWidth: 2.2,
                           ),
                         )
                       : const Text('保存'),

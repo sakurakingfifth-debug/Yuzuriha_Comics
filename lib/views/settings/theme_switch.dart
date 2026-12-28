@@ -16,14 +16,22 @@ class ThemeSwitch extends StatelessWidget {
       ThemeModeOption.dark => 2,
     };
     final colors = context.miuixColors;
-    return MiuixTabRow(
+    // A rounded contour track keeps the selector visually inside the sheet:
+    // the plain TabRow paints a square, full-bleed background that merges a
+    // white selected chip into the white sheet and reads as clipped.
+    return MiuixTabRowWithContour(
       tabs: ThemeModeOption.values.map((x) => x.title).toList(growable: false),
       selectedTabIndex: currentIndex,
       onTabSelected: (index) {
         context.themeModeReader.themeMode = ThemeModeOption.values[index];
       },
+      height: 46,
+      cornerRadius: 12,
+      itemSpacing: 4,
+      minWidth: 76,
+      maxWidth: 100,
       colors: MiuixTabRowColors(
-        backgroundColor: colors.secondaryContainer,
+        backgroundColor: colors.surfaceContainerHigh,
         contentColor: colors.onSurfaceVariantSummary,
         selectedBackgroundColor: colors.surface,
         selectedContentColor: colors.onBackground,

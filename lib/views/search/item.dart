@@ -14,16 +14,19 @@ class Item extends StatelessWidget {
     final colors = context.miuixColors;
     return MiuixPressable(
       onPressed: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
           color: color ?? colors.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: MiuixText(
           title,
-          style: context.miuixText.body2.copyWith(color: colors.onSurface),
+          style: context.miuixText.body2.copyWith(
+            color: colors.onSurface,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ),
     );

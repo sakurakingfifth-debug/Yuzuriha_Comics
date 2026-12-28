@@ -3,20 +3,29 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/database/local_favorites_helper.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comics/common_tmi_list.dart';
+import 'package:haka_comic/views/search/miuix_search_field.dart';
 import 'package:haka_comic/widgets/empty.dart';
 import 'package:haka_comic/widgets/error_page.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class FolderComics extends StatefulWidget {
-  const FolderComics({super.key, required this.folder});
+  const FolderComics({
+    super.key,
+    required this.folder,
+    this.padding = EdgeInsets.zero,
+  });
 
   final LocalFolder? folder;
+
+  /// Insets applied inside the comic list (the parent page's top bar padding
+  /// plus the page's own horizontal/bottom insets).
+  final EdgeInsets padding;
 
   @override
   State<FolderComics> createState() => _FolderComicsState();
@@ -70,8 +79,8 @@ class _FolderComicsState extends State<FolderComics> with RequestMixin {
       context: context,
       globalPosition: position,
       options: const [
-        MiuixMenuOption(value: 'copy', label: '复制标题', icon: Icons.copy),
-        MiuixMenuOption(value: 'delete', label: '移除漫画', icon: Icons.delete),
+        MiuixMenuOption(value: 'copy', label: '复制标题'),
+        MiuixMenuOption(value: 'delete', label: '移除漫画'),
       ],
     );
     if (!mounted || value == null) return;
@@ -128,15 +137,6 @@ class _FolderComicsState extends State<FolderComics> with RequestMixin {
     _searchFocusNode.unfocus();
   }
 
-  void _clearKeyword() {
-    if (_keyword.trim().isEmpty) return;
-    setState(() {
-      _keyword = '';
-      _searchController.clear();
-    });
-    _searchFocusNode.requestFocus();
-  }
-
   List<ComicBase> _filterComics(List<ComicBase> comics) {
     final keyword = _keyword.trim();
     if (keyword.isEmpty) return comics;
@@ -156,41 +156,29 @@ class _FolderComicsState extends State<FolderComics> with RequestMixin {
   Widget _header(BuildContext context) {
     final colors = context.miuixColors;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.only(bottom: 12),
       child: _isSearching
           ? Row(
-              spacing: 5,
               children: [
-                MiuixIconButton(
-                  onPressed: _closeSearch,
-                  child: const Icon(Icons.arrow_back),
+                Semantics(
+                  label: '返回',
+                  button: true,
+                  child: MiuixIconButton(
+                    onPressed: _closeSearch,
+                    child: MiuixIcon(
+                      vector: AppIcons.back,
+                      size: 24,
+                      tint: colors.onSurface,
+                    ),
+                  ),
                 ),
+                const SizedBox(width: 6),
                 Expanded(
-                  child: MiuixTextField(
+                  child: HakaSearchField(
                     controller: _searchController,
                     focusNode: _searchFocusNode,
                     autofocus: true,
-                    singleLine: true,
-                    textInputAction: TextInputAction.search,
                     label: '搜索标题/作者/标签',
-                    useLabelAsPlaceholder: true,
-                    insideMargin: const EdgeInsets.symmetric(vertical: 4),
-                    leadingIcon: Padding(
-                      padding: const EdgeInsets.only(left: 12),
-                      child: Icon(
-                        Icons.search,
-                        size: 20,
-                        color: colors.onSurfaceVariantSummary,
-                      ),
-                    ),
-                    trailingIcon: _keyword.trim().isEmpty
-                        ? null
-                        : MiuixIconButton(
-                            onPressed: _clearKeyword,
-                            minWidth: 36,
-                            minHeight: 36,
-                            child: const Icon(Icons.clear, size: 20),
-                          ),
                     onChanged: (value) {
                       setState(() => _keyword = value);
                     },
@@ -199,22 +187,34 @@ class _FolderComicsState extends State<FolderComics> with RequestMixin {
               ],
             )
           : Row(
-              spacing: 5,
               children: [
                 Expanded(
                   child: MiuixText(
                     '收藏夹:${widget.folder?.name ?? '全部'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: context.miuixText.headline2.copyWith(
+                    style: context.miuixText.title4.copyWith(
                       fontWeight: FontWeight.w600,
                       color: colors.onSurface,
                     ),
                   ),
                 ),
-                MiuixIconButton(
-                  onPressed: _openSearch,
-                  child: const Icon(Icons.search),
+                const SizedBox(width: 8),
+                Semantics(
+                  label: '搜索',
+                  button: true,
+                  child: MiuixIconButton(
+                    onPressed: _openSearch,
+                    minWidth: 44,
+                    minHeight: 44,
+                    cornerRadius: 22,
+                    backgroundColor: colors.surfaceContainerHigh,
+                    child: MiuixIcon(
+                      vector: AppIcons.search,
+                      size: 21,
+                      tint: colors.onSurface,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -222,23 +222,20 @@ class _FolderComicsState extends State<FolderComics> with RequestMixin {
   }
 
   Widget _buildContent(BuildContext context, List<HistoryDoc> data) {
-    if (data.isEmpty) return const Empty();
-
     final filtered = _filterComics(data);
-    return Column(
-      children: [
-        _header(context),
-        Expanded(
-          child: filtered.isEmpty
-              ? const Empty()
-              : CommonTMIList(
-                  onSecondaryTapUp: widget.folder == null
-                      ? null
-                      : _showContextMenu,
-                  comics: filtered,
-                ),
-        ),
-      ],
+    if (data.isEmpty) {
+      return ListView(
+        padding: widget.padding,
+        children: const [SizedBox(height: 260, child: Empty())],
+      );
+    }
+    return CommonTMIList(
+      safeArea: false,
+      padding: widget.padding,
+      header: _header(context),
+      emptyPage: filtered.isEmpty ? const Empty() : null,
+      onSecondaryTapUp: widget.folder == null ? null : _showContextMenu,
+      comics: filtered,
     );
   }
 
@@ -246,11 +243,22 @@ class _FolderComicsState extends State<FolderComics> with RequestMixin {
   Widget build(BuildContext context) {
     return switch (_getFolderComicsHandler.state) {
       Success(:final data) => _buildContent(context, data),
-      Error(:final error) => ErrorPage(
-        errorMessage: error.toString(),
-        onRetry: _getFolderComicsHandler.refresh,
+      Error(:final error) => ListView(
+        padding: widget.padding,
+        children: [
+          SizedBox(
+            height: 260,
+            child: ErrorPage(
+              errorMessage: error.toString(),
+              onRetry: _getFolderComicsHandler.refresh,
+            ),
+          ),
+        ],
       ),
-      _ => const Center(child: MiuixCircularProgressIndicator()),
+      _ => ListView(
+        padding: widget.padding,
+        children: const [SizedBox(height: 240, child: MiuixLoadingView())],
+      ),
     };
   }
 }

@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/mixin/pagination.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/providers/block_provider.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comics/common_pagination_footer.dart';
@@ -12,7 +12,6 @@ import 'package:haka_comic/views/comics/page_selector.dart';
 import 'package:haka_comic/views/comics/sort_type_selector.dart';
 import 'package:haka_comic/widgets/error_page.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class Comics extends StatefulWidget {
   const Comics({super.key, this.t, this.c, this.a, this.ct, this.ca});
@@ -99,70 +98,82 @@ class _ComicsState extends State<Comics> with RequestMixin, PaginationMixin {
 
   @override
   Widget build(BuildContext context) {
-    return MiuixScaffold(
-      topBar: MiuixSmallTopAppBar(
-        title:
-            widget.c ??
-            widget.t ??
-            widget.a ??
-            widget.ct ??
-            widget.ca ??
-            '最近更新',
-        navigationIcon: Navigator.of(context).canPop()
-            ? MiuixIconButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-                child: const Icon(Icons.chevron_left_rounded, size: 26),
-              )
-            : null,
-        actions: [
-          MiuixIconButton(
-            onPressed: _buildSortTypeSelector,
-            child: const Icon(Icons.sort),
-          ),
-        ],
-      ),
-      content: (padding) => Padding(
-        padding: EdgeInsets.only(top: padding.top),
-        child: MediaQuery.removePadding(
-          context: context,
-          removeTop: true,
-          child: switch (handler.state) {
-            RequestState(:final data) when data != null => CommonTMIList(
-              controller: pagination ? null : scrollController,
-              comics: context.filtered(data.comics.docs),
-              emptyPage: pagination
-                  ? ComicPagePrompt(
-                      isPageBlocked: data.comics.docs.isNotEmpty,
-                      onLoadMore: page < data.comics.pages ? loadMore : null,
-                    )
-                  : null,
-              pageSelectorBuilder: pagination
-                  ? (context) {
-                      return PageSelector(
-                        pages: data.comics.pages,
-                        onPageChange: _onPageChange,
-                        currentPage: page,
-                      );
-                    }
-                  : null,
-              footerBuilder: pagination
-                  ? null
-                  : (context) => CommonPaginationFooter(
-                      loading: handler.state.loading,
-                      isPageBlocked:
-                          _currentPageDocs.isNotEmpty &&
-                          context.filtered(_currentPageDocs).isEmpty,
-                      onLoadMore: page < data.comics.pages ? loadMore : null,
-                    ),
-            ),
-            Error(:final error) => ErrorPage(
-              errorMessage: error.toString(),
-              onRetry: handler.refresh,
-            ),
-            _ => const Center(child: MiuixCircularProgressIndicator()),
-          },
+    final title =
+        widget.c ?? widget.t ?? widget.a ?? widget.ct ?? widget.ca ?? '最近更新';
+    return MiuixPageScaffold(
+      title: title,
+      subtitle: sortType.title,
+      actions: [
+        MiuixTopBarAction(
+          icon: AppIcons.sort,
+          tooltip: '排序',
+          semanticLabel: '排序',
+          onPressed: _buildSortTypeSelector,
         ),
-      ),
+      ],
+      content: (context, padding) {
+        final listPadding = EdgeInsets.fromLTRB(
+          padding.left + HkLayout.pageHorizontal,
+          padding.top + 8,
+          padding.right + HkLayout.pageHorizontal,
+          padding.bottom + 24,
+        );
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 840),
+            child: switch (handler.state) {
+              RequestState(:final data) when data != null => CommonTMIList(
+                safeArea: false,
+                padding: listPadding,
+                controller: pagination ? null : scrollController,
+                comics: context.filtered(data.comics.docs),
+                emptyPage: pagination
+                    ? ComicPagePrompt(
+                        isPageBlocked: data.comics.docs.isNotEmpty,
+                        onLoadMore: page < data.comics.pages ? loadMore : null,
+                      )
+                    : null,
+                pageSelectorBuilder: pagination
+                    ? (context) {
+                        return PageSelector(
+                          pages: data.comics.pages,
+                          onPageChange: _onPageChange,
+                          currentPage: page,
+                        );
+                      }
+                    : null,
+                footerBuilder: pagination
+                    ? null
+                    : (context) => CommonPaginationFooter(
+                        loading: handler.state.loading,
+                        isPageBlocked:
+                            _currentPageDocs.isNotEmpty &&
+                            context.filtered(_currentPageDocs).isEmpty,
+                        onLoadMore: page < data.comics.pages ? loadMore : null,
+                      ),
+              ),
+              Error(:final error) => ListView(
+                padding: listPadding,
+                children: [
+                  SizedBox(
+                    height: 300,
+                    child: ErrorPage(
+                      errorMessage: error.toString(),
+                      onRetry: handler.refresh,
+                    ),
+                  ),
+                ],
+              ),
+              _ => ListView(
+                padding: listPadding,
+                children: const [
+                  SizedBox(height: 300, child: MiuixLoadingView()),
+                ],
+              ),
+            },
+          ),
+        );
+      },
     );
   }
 

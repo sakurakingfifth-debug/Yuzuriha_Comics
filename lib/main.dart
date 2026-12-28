@@ -21,11 +21,11 @@ import 'package:haka_comic/providers/user_provider.dart';
 import 'package:haka_comic/router/app_router.dart';
 import 'package:haka_comic/startup_prepare.dart';
 import 'package:haka_comic/ui/haka_miuix_theme.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/common.dart' show isDesktop, isMacOS;
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/about/about.dart';
-import 'package:haka_comic/widgets/button.dart';
 import 'package:haka_comic/widgets/global_mouse_back_listener.dart';
 import 'package:nativeapi/nativeapi.dart' as native;
 import 'package:provider/provider.dart';
@@ -253,21 +253,27 @@ class _AppState extends State<App> with RequestMixin {
                     if (AppConf().needAuth && !isAuthorized)
                       Positioned.fill(
                         child: ColoredBox(
-                          color: context.colorScheme.surface,
-                          child: Column(
-                            spacing: 20,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Text(
-                                '需要进行身份验证以访问应用程序',
-                                style: TextStyle(fontSize: 18),
-                              ),
-                              Button.filled(
-                                isLoading: isVerifying,
-                                onPressed: auth,
-                                child: const Text('验证'),
-                              ),
-                            ],
+                          color: context.miuixColors.surface,
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 20,
+                              children: [
+                                MiuixText(
+                                  '需要进行身份验证以访问应用程序',
+                                  textAlign: TextAlign.center,
+                                  style: context.miuixText.title4.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                MiuixPrimaryButton(
+                                  expanded: false,
+                                  isLoading: isVerifying,
+                                  onPressed: auth,
+                                  child: const Text('验证'),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

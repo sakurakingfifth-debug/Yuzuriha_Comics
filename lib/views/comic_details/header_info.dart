@@ -1,15 +1,15 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/comic_details/icon_text.dart';
 import 'package:haka_comic/widgets/toast.dart';
 import 'package:haka_comic/widgets/ui_image.dart';
-import 'package:material_ui/material_ui.dart' show Icons, SelectionArea;
+import 'package:material_ui/material_ui.dart' show SelectionArea;
 
 class ComicHeaderInfo extends StatelessWidget {
   const ComicHeaderInfo({super.key, required this.data});
@@ -20,20 +20,20 @@ class ComicHeaderInfo extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = context.miuixText;
     return MiuixCard(
-      cornerRadius: 20,
-      insideMargin: const EdgeInsets.all(14),
+      cornerRadius: HkLayout.cardRadius,
+      insideMargin: const EdgeInsets.all(16),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 12,
+        spacing: 14,
         children: [
           UiImage(
-            borderRadius: BorderRadius.circular(14.0),
+            borderRadius: BorderRadius.circular(12.0),
             shape: BoxShape.rectangle,
             url: data.thumb.url,
             cacheKey: data.thumb.cacheKey,
             height: 170,
-            width: 115,
-            cacheWidth: 115,
+            width: 120,
+            cacheWidth: 120,
             filterQuality: FilterQuality.medium,
           ),
           Expanded(
@@ -52,41 +52,29 @@ class ComicHeaderInfo extends StatelessWidget {
                 if (data.author?.isNotEmpty == true)
                   _InfoRow(
                     onTap: () => context.push('/comics?a=${data.author}'),
-                    data: data.author,
-                    icon: Icons.person,
+                    data: data.author!,
+                    icon: AppIcons.contacts,
                   ),
                 if (data.chineseTeam.isNotEmpty == true)
                   _InfoRow(
                     onTap: () => context.push('/comics?ct=${data.chineseTeam}'),
                     data: data.chineseTeam,
-                    icon: Icons.translate,
+                    icon: AppIcons.translate,
                   ),
                 Wrap(
-                  spacing: 10,
-                  runSpacing: 4,
+                  spacing: 12,
+                  runSpacing: 6,
                   children: [
                     IconText(
-                      icon: const Icon(
-                        Icons.favorite,
-                        size: 16,
-                        color: Color(0xFFFF5252),
-                      ),
+                      icon: AppIcons.favorites,
                       text: formatNumber(data.totalLikes),
                     ),
                     IconText(
-                      icon: const Icon(
-                        Icons.visibility,
-                        size: 16,
-                        color: Color(0xFFFFC107),
-                      ),
+                      icon: MiuixIcons.os4.show,
                       text: formatNumber(data.totalViews),
                     ),
                     IconText(
-                      icon: const Icon(
-                        Icons.image,
-                        size: 16,
-                        color: Color(0xFF4CAF50),
-                      ),
+                      icon: AppIcons.image,
                       text: formatNumber(data.pagesCount),
                     ),
                   ],
@@ -100,71 +88,69 @@ class ComicHeaderInfo extends StatelessWidget {
   }
 }
 
-class _InfoRow extends StatefulWidget {
+class _InfoRow extends StatelessWidget {
   const _InfoRow({required this.data, this.onTap, required this.icon});
 
-  final String? data;
+  final String data;
   final VoidCallback? onTap;
-  final IconData icon;
-
-  @override
-  State<_InfoRow> createState() => _InfoRowState();
-}
-
-class _InfoRowState extends State<_InfoRow> {
-  late final TapGestureRecognizer _tapRecognizer;
-
-  @override
-  void initState() {
-    super.initState();
-    _tapRecognizer = TapGestureRecognizer()..onTap = widget.onTap;
-  }
-
-  @override
-  void didUpdateWidget(covariant _InfoRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _tapRecognizer.onTap = widget.onTap;
-  }
-
-  @override
-  void dispose() {
-    _tapRecognizer.dispose();
-    super.dispose();
-  }
+  final MiuixVectorIcon icon;
 
   Future<void> _copyData() async {
-    await Clipboard.setData(ClipboardData(text: widget.data ?? ''));
+    await Clipboard.setData(ClipboardData(text: data));
     Toast.show(message: '已复制');
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.miuixColors;
-    return Text.rich(
-      TextSpan(
-        children: [
-          WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
+    final text = context.miuixText;
+    return Row(
+      children: [
+        Flexible(
+          child: MiuixPressable(
+            onPressed: onTap,
+            borderRadius: BorderRadius.circular(8),
             child: Padding(
-              padding: const EdgeInsets.only(right: 5),
-              child: Icon(widget.icon, size: 15, color: colors.primary),
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  MiuixIcon(
+                    vector: icon,
+                    size: 16,
+                    tint: colors.onSurfaceVariantSummary,
+                  ),
+                  Flexible(
+                    child: MiuixText(
+                      data,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.body2.copyWith(
+                        color: colors.onSurfaceSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          TextSpan(text: widget.data ?? '', recognizer: _tapRecognizer),
-          const WidgetSpan(child: SizedBox(width: 6)),
-          WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _copyData,
-              child: Icon(Icons.copy_rounded, size: 14, color: colors.primary),
+        ),
+        const SizedBox(width: 2),
+        MiuixPressable(
+          onPressed: _copyData,
+          semanticLabel: '复制',
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: MiuixIcon(
+              vector: AppIcons.copy,
+              size: 16,
+              tint: colors.onSurfaceVariantActions,
             ),
           ),
-        ],
-      ),
-      style: TextStyle(color: colors.primary, fontSize: 13),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+        ),
+      ],
     );
   }
 }

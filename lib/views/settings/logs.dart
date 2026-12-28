@@ -1,7 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons, SelectionArea;
+import 'package:material_ui/material_ui.dart' show SelectionArea;
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
@@ -38,7 +39,7 @@ class _LogsState extends State<Logs> with RequestMixin {
     },
   );
 
-  ({Color textColor, Color bgColor, IconData icon}) _levelStyle(
+  ({Color textColor, Color bgColor}) _levelStyle(
     BuildContext context,
     String level,
   ) {
@@ -49,27 +50,22 @@ class _LogsState extends State<Logs> with RequestMixin {
       'error' || 'fatal' => (
         textColor: colors.error,
         bgColor: colors.errorContainer.withValues(alpha: 0.4),
-        icon: Icons.error_rounded,
       ),
       'warning' || 'warn' => (
         textColor: isDark ? const Color(0xFFFFCB75) : const Color(0xFF8B5200),
         bgColor: isDark ? const Color(0xFF4A340B) : const Color(0xFFFFEBC9),
-        icon: Icons.warning_amber_rounded,
       ),
       'info' => (
         textColor: isDark ? const Color(0xFF8AC7FF) : const Color(0xFF0A6FD0),
         bgColor: isDark ? const Color(0xFF133B5D) : const Color(0xFFDCEEFF),
-        icon: Icons.info_rounded,
       ),
       'debug' || 'trace' => (
         textColor: colors.primaryVariant,
         bgColor: colors.tertiaryContainer.withValues(alpha: 0.45),
-        icon: Icons.code_rounded,
       ),
       _ => (
         textColor: colors.primary,
         bgColor: colors.tertiaryContainer.withValues(alpha: 0.45),
-        icon: Icons.circle,
       ),
     };
   }
@@ -97,12 +93,7 @@ class _LogsState extends State<Logs> with RequestMixin {
           onRetry: _handler.refresh,
         ),
       ),
-      _ => Padding(
-        padding: EdgeInsets.only(top: padding.top, bottom: padding.bottom),
-        child: const Center(
-          child: MiuixCircularProgressIndicator(size: 22, strokeWidth: 2),
-        ),
-      ),
+      _ => const MiuixLoadingView(),
     };
   }
 
@@ -114,13 +105,10 @@ class _LogsState extends State<Logs> with RequestMixin {
     if (data.isEmpty) {
       return Padding(
         padding: EdgeInsets.only(top: padding.top, bottom: padding.bottom),
-        child: Center(
-          child: MiuixText(
-            '暂无日志',
-            style: context.miuixText.body1.copyWith(
-              color: context.miuixColors.onSurfaceVariantSummary,
-            ),
-          ),
+        child: MiuixStatusView(
+          message: '暂无日志',
+          icon: AppIcons.infoCircle,
+          compact: true,
         ),
       );
     }
@@ -129,7 +117,7 @@ class _LogsState extends State<Logs> with RequestMixin {
         12,
         padding.top + 8,
         12,
-        padding.bottom + 10,
+        padding.bottom + 28,
       ),
       itemCount: data.length,
       reverse: true,
@@ -151,7 +139,7 @@ class _LogsState extends State<Logs> with RequestMixin {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(HkLayout.cardRadius),
         border: Border(left: BorderSide(color: levelStyle.textColor, width: 4)),
       ),
       child: Padding(
@@ -199,7 +187,7 @@ class _LogsState extends State<Logs> with RequestMixin {
   Widget _buildLogHeader(
     BuildContext context,
     HaKaLog log,
-    ({Color textColor, Color bgColor, IconData icon}) levelStyle,
+    ({Color textColor, Color bgColor}) levelStyle,
   ) {
     final colors = context.miuixColors;
     return Row(
@@ -222,10 +210,10 @@ class _LogsState extends State<Logs> with RequestMixin {
             onPressed: () => _copyLog(log),
             minWidth: 36,
             minHeight: 36,
-            child: Icon(
-              Icons.copy_rounded,
+            child: MiuixIcon(
+              vector: AppIcons.copy,
               size: 18,
-              color: colors.onSurfaceVariantSummary,
+              tint: colors.onSurfaceVariantSummary,
             ),
           ),
         ),
@@ -236,7 +224,7 @@ class _LogsState extends State<Logs> with RequestMixin {
   Widget _buildLevelBadge(
     BuildContext context,
     HaKaLog log,
-    ({Color textColor, Color bgColor, IconData icon}) levelStyle,
+    ({Color textColor, Color bgColor}) levelStyle,
   ) {
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -247,9 +235,16 @@ class _LogsState extends State<Logs> with RequestMixin {
         padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          spacing: 4,
+          spacing: 5,
           children: [
-            Icon(levelStyle.icon, size: 14, color: levelStyle.textColor),
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: levelStyle.textColor,
+                shape: BoxShape.circle,
+              ),
+            ),
             MiuixText(
               _levelLabel(log.level),
               style: context.miuixText.footnote2.copyWith(
@@ -270,21 +265,19 @@ class _LogsState extends State<Logs> with RequestMixin {
     return SettingsPageScaffold(
       title: '日志',
       actions: [
-        Semantics(
-          label: '清空日志',
-          button: true,
-          child: MiuixIconButton(
-            onPressed: isClearing ? null : _clearHandler.run,
-            child: isClearing
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: MiuixCircularProgressIndicator(
-                      size: 18,
-                      strokeWidth: 2,
-                    ),
-                  )
-                : const Icon(Icons.delete_forever_rounded),
-          ),
+        MiuixGlassIconButton(
+          onPressed: isClearing ? null : _clearHandler.run,
+          tooltip: '清空日志',
+          semanticLabel: '清空日志',
+          child: isClearing
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: MiuixCircularProgressIndicator(
+                    size: 18,
+                    strokeWidth: 2,
+                  ),
+                )
+              : MiuixIcon(vector: AppIcons.delete, size: 22),
         ),
       ],
       content: (padding) => _buildBody(context, padding),

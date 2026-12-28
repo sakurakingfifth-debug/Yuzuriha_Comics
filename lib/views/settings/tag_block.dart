@@ -29,7 +29,12 @@ class TagBlock extends StatelessWidget {
     return SettingsPageScaffold(
       title: '标签',
       content: (padding) => Padding(
-        padding: EdgeInsets.only(top: padding.top, bottom: padding.bottom),
+        padding: EdgeInsets.only(
+          top: padding.top + 8,
+          bottom: padding.bottom + 12,
+          left: padding.left,
+          right: padding.right,
+        ),
         child: page,
       ),
     );

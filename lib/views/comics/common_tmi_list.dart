@@ -14,6 +14,9 @@ class CommonTMIList extends StatelessWidget {
     this.emptyPage,
     this.controller,
     this.footerBuilder,
+    this.header,
+    this.padding = EdgeInsets.zero,
+    this.safeArea = true,
     this.onSecondaryTapUp,
     this.onItemSelected,
     this.selectedCids,
@@ -28,7 +31,18 @@ class CommonTMIList extends StatelessWidget {
 
   final Widget Function(BuildContext)? footerBuilder;
 
+  /// ScrollController for the infinite-scrolling (non-paginated) mode.
   final ScrollController? controller;
+
+  /// Optional box header rendered at the top of the scroll view (search box
+  /// or a collection heading). Kept visible when [emptyPage] is shown.
+  final Widget? header;
+
+  /// Scroll padding supplied by [MiuixPageScaffold] pages.
+  final EdgeInsetsGeometry padding;
+
+  /// See [TMIList.safeArea].
+  final bool safeArea;
 
   final void Function(dynamic, ComicBase)? onItemSelected;
 
@@ -45,14 +59,31 @@ class CommonTMIList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (comics.isEmpty && emptyPage != null) {
-      return SafeArea(
-        child: Center(child: SingleChildScrollView(child: emptyPage)),
+      final view = CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: padding,
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                if (header != null) SliverToBoxAdapter(child: header),
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(child: SingleChildScrollView(child: emptyPage)),
+                ),
+              ],
+            ),
+          ),
+        ],
       );
+      return safeArea ? SafeArea(child: view) : view;
     }
 
     return TMIList(
       controller: controller,
       itemCount: comics.length,
+      header: header,
+      padding: padding,
+      safeArea: safeArea,
       pageSelectorBuilder: pageSelectorBuilder,
       footerBuilder: footerBuilder,
       itemBuilder: (context, index) {

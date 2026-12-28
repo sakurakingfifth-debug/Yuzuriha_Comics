@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
@@ -25,47 +26,71 @@ class PageSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Widget child = Row(
-      children: [
-        MiuixTextButton(
-          '上一页',
-          onPressed: currentPage <= 1
-              ? null
-              : () => onPageChange(currentPage - 1),
-          minHeight: 36,
-          insideMargin: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          textStyle: context.miuixText.body2,
-        ),
-        const Spacer(),
-        MiuixButton(
-          onPressed: () {
-            showPageSelector(context, pages, onPageChange);
-          },
-          cornerRadius: 12,
-          minHeight: 36,
-          insideMargin: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Text(
-            '页面: $currentPage / $pages',
-            style: context.miuixText.body2,
+    final colors = context.miuixColors;
+    final text = context.miuixText;
+    final Widget child = MiuixCard(
+      cornerRadius: HkLayout.cardRadius,
+      insideMargin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: Row(
+        children: [
+          MiuixTextButton(
+            '上一页',
+            onPressed: currentPage <= 1
+                ? null
+                : () => onPageChange(currentPage - 1),
+            cornerRadius: 14,
+            minWidth: 64,
+            minHeight: 40,
+            insideMargin: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 8,
+            ),
+            textStyle: text.body2,
           ),
-        ),
-        const Spacer(),
-        MiuixTextButton(
-          '下一页',
-          onPressed: currentPage >= pages
-              ? null
-              : () => onPageChange(currentPage + 1),
-          minHeight: 36,
-          insideMargin: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          textStyle: context.miuixText.body2,
-        ),
-      ],
+          const Spacer(),
+          MiuixPressable(
+            onPressed: () {
+              showPageSelector(context, pages, onPageChange);
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: colors.tertiaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: MiuixText(
+                '页面: $currentPage / $pages',
+                style: text.body2.copyWith(
+                  color: colors.onTertiaryContainer,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          const Spacer(),
+          MiuixTextButton(
+            '下一页',
+            onPressed: currentPage >= pages
+                ? null
+                : () => onPageChange(currentPage + 1),
+            cornerRadius: 14,
+            minWidth: 64,
+            minHeight: 40,
+            insideMargin: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 8,
+            ),
+            textStyle: text.body2,
+          ),
+        ],
+      ),
     );
 
     return isSliver ?? true
         ? SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 15),
+              padding: const EdgeInsets.symmetric(vertical: 6),
               child: child,
             ),
           )
@@ -135,9 +160,15 @@ class _PageJumpDialogState extends State<_PageJumpDialog> {
             textInputAction: TextInputAction.done,
             label: '页码',
             useLabelAsPlaceholder: true,
+            cornerRadius: 22,
             insideMargin: const EdgeInsets.symmetric(
               horizontal: 14,
               vertical: 12,
+            ),
+            colors: MiuixTextFieldColors(
+              backgroundColor: colors.surfaceContainerHigh,
+              labelColor: colors.onSurfaceVariantSummary,
+              borderColor: colors.primary,
             ),
             onSubmitted: (s) => Navigator.of(context).pop(s),
           ),
@@ -156,6 +187,8 @@ class _PageJumpDialogState extends State<_PageJumpDialog> {
             child: MiuixTextButton(
               '取消',
               onPressed: () => Navigator.of(context).pop(),
+              cornerRadius: 16,
+              minHeight: 52,
             ),
           ),
           const SizedBox(width: 12),
@@ -163,6 +196,12 @@ class _PageJumpDialogState extends State<_PageJumpDialog> {
             child: MiuixButton(
               onPressed: _submit,
               colors: MiuixButtonDefaults.buttonColorsPrimary(context),
+              cornerRadius: 16,
+              minHeight: 52,
+              insideMargin: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 15,
+              ),
               child: const Text('提交'),
             ),
           ),

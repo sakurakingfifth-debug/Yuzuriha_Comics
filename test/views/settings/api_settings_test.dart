@@ -6,11 +6,11 @@ import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/network/utils.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/shared_preferences_util.dart';
 import 'package:haka_comic/views/settings/api_settings.dart';
 import 'package:haka_comic/views/settings/widgets/block.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -51,7 +51,7 @@ void main() {
     expect(find.text('CDN分流'), findsOneWidget);
     expect(find.byType(MiuixRadioButtonPreference), findsNothing);
     expect(find.byType(MiuixBasicComponent), findsNWidgets(Api.values.length));
-    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    expect(_vectorIcon(AppIcons.check), findsOneWidget);
 
     expect(_apiTile(Api.go2778), findsOneWidget);
     expect(_apiTile(Api.picacomic), findsOneWidget);
@@ -132,8 +132,11 @@ void main() {
       matching: find.byType(RepeatingAnimationBuilder<double>),
     );
     expect(ripples, findsNWidgets(4));
-    final cloud = find.byIcon(Icons.cloud_queue_outlined).first;
-    final center = tester.getCenter(cloud);
+    final cloud = _vectorIcon(MiuixIcons.os4.cloudFill).first;
+    final firstTile = find.byType(MiuixBasicComponent).first;
+    Offset cloudCenter() =>
+        tester.getCenter(cloud) - tester.getTopLeft(firstTile);
+    final center = cloudCenter();
     final ring = find.descendant(
       of: ripples.first,
       matching: find.byType(Transform),
@@ -142,7 +145,7 @@ void main() {
     final initialScale = scale();
     await tester.pump(const Duration(milliseconds: 300));
     expect(scale(), greaterThan(initialScale));
-    expect(tester.getCenter(cloud), center);
+    expect(cloudCenter(), center);
     await tester.pump(const Duration(milliseconds: 4700));
     expect(ripples, findsNWidgets(Api.values.length - 4));
     expect(find.text('超时'), findsNWidgets(4));
@@ -163,12 +166,12 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     expect(find.text('超时'), findsNWidgets(Api.values.length));
     expect(ripples, findsNothing);
-    expect(find.byIcon(Icons.bolt_rounded), findsOneWidget);
+    expect(_vectorIcon(AppIcons.refresh), findsOneWidget);
 
     overrides.urls.clear();
-    await tester.tap(find.byIcon(Icons.bolt_rounded));
+    await tester.tap(_vectorIcon(AppIcons.refresh));
     await tester.pump();
-    expect(find.byIcon(Icons.bolt_rounded), findsNothing);
+    expect(_vectorIcon(AppIcons.refresh), findsNothing);
     expect(find.byType(MiuixCircularProgressIndicator), findsOneWidget);
     expect(find.text('测速中…'), findsNWidgets(Api.values.length));
     expect(overrides.urls, hasLength(4));
@@ -176,7 +179,7 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     expect(ripples, findsNothing);
     expect(overrides.urls, unorderedEquals(Api.values.map((api) => api.host)));
-    expect(find.byIcon(Icons.bolt_rounded), findsOneWidget);
+    expect(_vectorIcon(AppIcons.refresh), findsOneWidget);
     expect(find.byType(MiuixCircularProgressIndicator), findsNothing);
   });
 }
@@ -193,17 +196,10 @@ void _expectSelected(WidgetTester tester, Api api) {
   expect(component.titleColor?.resolve(true), colors.primary);
   final check = find.descendant(
     of: tile,
-    matching: find.byIcon(Icons.check_circle),
+    matching: _vectorIcon(AppIcons.check),
   );
   expect(check, findsOneWidget);
-  expect(tester.widget<Icon>(check).color, colors.primary);
-  expect(
-    find.descendant(
-      of: tile,
-      matching: find.byIcon(Icons.radio_button_unchecked),
-    ),
-    findsNothing,
-  );
+  expect(tester.widget<MiuixIcon>(check).tint, colors.primary);
 }
 
 void _expectUnselected(WidgetTester tester, Api api) {
@@ -213,17 +209,14 @@ void _expectUnselected(WidgetTester tester, Api api) {
   final component = tester.widget<MiuixBasicComponent>(tile);
   expect(component.titleColor?.resolve(true), colors.onBackground);
   expect(
-    find.descendant(of: tile, matching: find.byIcon(Icons.check_circle)),
+    find.descendant(of: tile, matching: _vectorIcon(AppIcons.check)),
     findsNothing,
   );
-  final unselectedIcon = find.descendant(
-    of: tile,
-    matching: find.byIcon(Icons.radio_button_unchecked),
-  );
-  expect(unselectedIcon, findsOneWidget);
-  expect(
-    tester.widget<Icon>(unselectedIcon).color,
-    colors.onSurfaceVariantSummary,
+}
+
+Finder _vectorIcon(MiuixVectorIcon vector) {
+  return find.byWidgetPredicate(
+    (widget) => widget is MiuixIcon && widget.vector == vector,
   );
 }
 

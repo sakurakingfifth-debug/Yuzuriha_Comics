@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/request/request.dart';
-import 'package:haka_comic/widgets/button.dart';
 
 class CommentInput extends StatefulWidget {
   const CommentInput({super.key, required this.id, required this.handler});
@@ -47,30 +47,43 @@ class _CommentInputState extends State<CommentInput> with RequestMixin {
     final content = _commentController.text;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        spacing: 10,
+        spacing: 12,
         children: [
           MiuixTextField(
             controller: _commentController,
             label: '评论',
             useLabelAsPlaceholder: true,
             minLines: 3,
-            maxLines: 10,
+            maxLines: 8,
             keyboardType: TextInputType.multiline,
             autofocus: true,
+            cornerRadius: HkLayout.fieldRadius,
             onChanged: (_) => setState(() {}),
           ),
           Row(
-            spacing: 8,
+            spacing: 12,
             children: [
-              const Spacer(),
-              Button.text(onPressed: _close, child: const Text('取消')),
-              Button.text(
-                isLoading: _handler.state.loading,
-                onPressed: content.isEmpty ? null : () => _send(content),
-                child: const Text('发送'),
+              Expanded(
+                child: MiuixButton(
+                  onPressed: _close,
+                  cornerRadius: 16,
+                  minHeight: 52,
+                  insideMargin: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 15,
+                  ),
+                  child: const Text('取消'),
+                ),
+              ),
+              Expanded(
+                child: MiuixPrimaryButton(
+                  isLoading: _handler.state.loading,
+                  onPressed: content.isEmpty ? null : () => _send(content),
+                  child: const Text('发送'),
+                ),
               ),
             ],
           ),

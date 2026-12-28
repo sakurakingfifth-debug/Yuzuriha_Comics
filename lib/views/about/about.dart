@@ -3,13 +3,13 @@ import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/config/setup_config.dart';
 import 'package:haka_comic/network/http.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class About extends StatefulWidget {
   const About({super.key});
@@ -19,7 +19,6 @@ class About extends StatefulWidget {
 }
 
 class _AboutState extends State<About> with RequestMixin {
-  String version = '';
   bool _checkUpdate = AppConf().checkUpdate;
 
   late final _handler = checkIsUpdated.useRequest(
@@ -51,122 +50,124 @@ class _AboutState extends State<About> with RequestMixin {
   Widget build(BuildContext context) {
     final text = context.miuixText;
     final colors = context.miuixColors;
-    return MiuixScaffold(
-      topBar: MiuixSmallTopAppBar(
-        title: '关于',
-        navigationIcon: Navigator.of(context).canPop()
-            ? Semantics(
-                label: '返回',
-                button: true,
-                child: MiuixIconButton(
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  child: const Icon(Icons.chevron_left_rounded, size: 26),
-                ),
-              )
-            : null,
-      ),
-      content: (padding) {
-        return ListView(
-          padding: EdgeInsets.only(
-            top: padding.top + 20,
-            bottom: padding.bottom + 24,
-            left: padding.left,
-            right: padding.right,
-          ),
-          children: [
-            ConstrainedBox(
-              constraints: BoxConstraints.tight(const Size(120, 120)),
-              child: Center(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(25),
-                  child: Image.asset(
-                    'assets/images/foreground.png',
-                    fit: BoxFit.cover,
+    return MiuixPageScaffold(
+      title: '关于',
+      content: (context, padding) {
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                padding.left + HkLayout.pageHorizontal,
+                padding.top + 8,
+                padding.right + HkLayout.pageHorizontal,
+                padding.bottom + 24,
+              ),
+              children: [
+                const SizedBox(height: 8),
+                Center(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: Image.asset(
+                      'assets/images/foreground.png',
+                      width: 92,
+                      height: 92,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Version ${SetupConf.appVersion}',
-              textAlign: TextAlign.center,
-              style: text.headline2.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 15),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 40.0),
-              child: Text(
-                'HaKa Comic是一个开源免费的第三方哔咔漫画客户端',
-                textAlign: TextAlign.center,
-                style: text.body2.copyWith(
-                  color: colors.onSurfaceVariantSummary,
+                const SizedBox(height: 14),
+                Center(
+                  child: MiuixText(
+                    'Yuzuriha  Comics',
+                    style: text.title3.copyWith(fontWeight: FontWeight.w700),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: MiuixCard(
-                cornerRadius: 20,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      MiuixSwitchPreference(
-                        title: '启动时检查更新',
-                        value: _checkUpdate,
-                        onChanged: (value) {
-                          setState(() {
-                            _checkUpdate = value;
-                            AppConf().checkUpdate = value;
-                          });
-                        },
-                        insideMargin: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 6,
-                        ),
-                      ),
-                      const MiuixHorizontalDivider(),
-                      MiuixArrowPreference(
-                        title: '检查更新',
-                        endActions: [
-                          if (_handler.state.loading)
-                            const MiuixCircularProgressIndicator(
-                              size: 16,
-                              strokeWidth: 2,
-                            ),
-                        ],
-                        insideMargin: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        onClick: () => _handler.run(),
-                      ),
-                      const MiuixHorizontalDivider(),
-                      MiuixBasicComponent(
-                        title: 'Github',
-                        endActions: [
-                          Icon(
-                            Icons.launch,
-                            size: 20,
-                            color: colors.onSurfaceVariantSummary,
+                const SizedBox(height: 4),
+                Center(
+                  child: MiuixText(
+                    'Version ${SetupConf.appVersion}',
+                    style: text.body2.copyWith(
+                      color: colors.onSurfaceVariantSummary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: MiuixText(
+                    'HaKa Comic是一个开源免费的第三方哔咔漫画客户端',
+                    textAlign: TextAlign.center,
+                    style: text.body2.copyWith(
+                      color: colors.onSurfaceVariantSummary,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const MiuixSectionTitle('更新'),
+                MiuixCard(
+                  cornerRadius: 16,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        MiuixSwitchPreference(
+                          title: '启动时检查更新',
+                          value: _checkUpdate,
+                          onChanged: (value) {
+                            setState(() {
+                              _checkUpdate = value;
+                              AppConf().checkUpdate = value;
+                            });
+                          },
+                          insideMargin: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
                           ),
-                        ],
-                        insideMargin: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
                         ),
-                        onClick: () =>
-                            _launchURL('https://github.com/raoxwup/haka_comic'),
-                      ),
-                    ],
+                        MiuixArrowPreference(
+                          title: '检查更新',
+                          endActions: [
+                            if (_handler.state.loading)
+                              const MiuixCircularProgressIndicator(
+                                size: 18,
+                                strokeWidth: 2,
+                              ),
+                          ],
+                          insideMargin: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          onClick: () => _handler.run(),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                const MiuixSectionTitle('链接'),
+                MiuixCard(
+                  cornerRadius: 16,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: MiuixArrowPreference(
+                      title: 'Github',
+                      insideMargin: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      onClick: () =>
+                          _launchURL('https://github.com/raoxwup/haka_comic'),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         );
       },
     );
@@ -188,11 +189,13 @@ void showUpdateDialog() {
               child: MiuixTextButton(
                 '取消',
                 onPressed: () => Navigator.of(dialogContext).pop(),
+                minHeight: 48,
+                cornerRadius: 14,
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: MiuixButton(
+              child: MiuixPrimaryButton(
                 onPressed: () async {
                   await launchUrl(
                     Uri.parse('https://github.com/raoxwup/haka_comic/releases'),
@@ -201,7 +204,6 @@ void showUpdateDialog() {
                     Navigator.of(dialogContext).pop();
                   }
                 },
-                colors: MiuixButtonDefaults.buttonColorsPrimary(dialogContext),
                 child: const Text('前往'),
               ),
             ),

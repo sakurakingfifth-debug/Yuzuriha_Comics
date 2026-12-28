@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/views/settings/widgets/menu_list_tile.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
@@ -33,7 +32,6 @@ class _BrowseModeState extends State<BrowseMode> {
   @override
   Widget build(BuildContext context) {
     return MenuListTile.withValue(
-      icon: Icons.view_day_outlined,
       title: '漫画块',
       value: _mode.displayName,
       subtitle: const Text('选择列表中漫画块的显示模式'),

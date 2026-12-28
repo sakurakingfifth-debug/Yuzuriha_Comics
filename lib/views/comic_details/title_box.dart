@@ -1,6 +1,9 @@
 import 'package:flutter/widgets.dart';
-import 'package:haka_comic/utils/extension.dart';
+import 'package:flutter_miuix/miuix.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 
+/// Blue-grey bold section heading in the showcase's `SmallTitle` rhythm
+/// (16dp/8dp inside padding), with optional trailing actions.
 class TitleBox extends StatelessWidget {
   const TitleBox({
     super.key,
@@ -15,25 +18,25 @@ class TitleBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.miuixColors;
     return Column(
-      spacing: 8,
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            Text(
-              title,
-              style: context.miuixText.title4.copyWith(
-                color: colors.onSurface,
-                fontWeight: FontWeight.w600,
+        if (actions.isEmpty)
+          MiuixSectionTitle(title)
+        else
+          Row(
+            children: [
+              Expanded(
+                child: MiuixSmallTitle(
+                  title,
+                  insideMargin: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                ),
               ),
-            ),
-            const Spacer(),
-            ...actions,
-          ],
-        ),
+              ...actions,
+              const SizedBox(width: 12),
+            ],
+          ),
         Builder(builder: builder),
       ],
     );

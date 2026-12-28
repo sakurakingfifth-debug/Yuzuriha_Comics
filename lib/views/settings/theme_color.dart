@@ -2,8 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons;
 import 'package:haka_comic/providers/theme_color_provider.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/settings/widgets/menu_list_tile.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
@@ -17,7 +17,7 @@ class ThemeColor extends StatelessWidget {
     return MenuListTile.withAction(
       title: '主题颜色',
       value: themeColor.title,
-      icon: Icons.color_lens_outlined,
+      selection: true,
       onTap: () => _showColorSheet(context, themeColor),
     );
   }
@@ -53,33 +53,29 @@ class _ThemeColorSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           MiuixCard(
+            cornerRadius: HkLayout.cardRadius,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (var i = 0; i < options.length; i++) ...[
-                  if (i > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 16),
-                      child: MiuixHorizontalDivider(color: colors.dividerLine),
-                    ),
+                for (final option in options)
                   MiuixBasicComponent(
-                    title: options[i].title,
-                    startAction: _ColorSwatch(option: options[i]),
-                    endActions: [
-                      if (options[i].title == currentTitle)
-                        Icon(
-                          Icons.check_rounded,
-                          size: 20,
-                          color: colors.primary,
-                        ),
-                    ],
+                    title: option.title,
+                    startAction: _ColorSwatch(option: option),
+                    endActions: option.title == currentTitle
+                        ? [
+                            MiuixIcon(
+                              vector: AppIcons.check,
+                              size: 20,
+                              tint: colors.primary,
+                            ),
+                          ]
+                        : null,
                     insideMargin: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 12,
                     ),
-                    onClick: () => Navigator.of(context).pop(options[i].title),
+                    onClick: () => Navigator.of(context).pop(option.title),
                   ),
-                ],
               ],
             ),
           ),
@@ -123,8 +119,12 @@ class _ColorSwatch extends StatelessWidget {
           ),
           shape: BoxShape.circle,
         ),
-        child: const Center(
-          child: Icon(Icons.settings, size: 13, color: Color(0xFFFFFFFF)),
+        child: Center(
+          child: MiuixIcon(
+            vector: AppIcons.settings,
+            size: 12,
+            tint: const Color(0xFFFFFFFF),
+          ),
         ),
       );
     }

@@ -2,11 +2,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/providers/search_provider.dart';
 import 'package:haka_comic/network/http.dart';
-import 'package:haka_comic/utils/extension.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/search/item.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons;
 import 'package:provider/provider.dart';
 
 class HotSearchWords extends StatefulWidget {
@@ -38,25 +37,17 @@ class _HotSearchWordsState extends State<HotSearchWords> with RequestMixin {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.miuixColors;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 150),
-      child: switch (_handler.state) {
-        Success(:final data) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
-          children: [
-            MiuixText(
-              '热门搜索',
-              style: context.miuixText.headline2.copyWith(
-                fontWeight: FontWeight.w700,
-                color: colors.onSurface,
-              ),
-            ),
-            Wrap(
-              spacing: 5,
-              runSpacing: 5,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const MiuixSectionTitle('热门搜索'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+          child: switch (_handler.state) {
+            Success(:final data) => Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: data.keywords
                   .map(
                     (e) => Item(
@@ -69,16 +60,25 @@ class _HotSearchWordsState extends State<HotSearchWords> with RequestMixin {
                   )
                   .toList(),
             ),
-          ],
+            Error(error: final _) => SizedBox(
+              height: 120,
+              child: Center(
+                child: MiuixButton(
+                  onPressed: _handler.refresh,
+                  cornerRadius: 16,
+                  minHeight: 48,
+                  insideMargin: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 13,
+                  ),
+                  child: const Text('重新加载'),
+                ),
+              ),
+            ),
+            _ => const SizedBox(height: 120, child: MiuixLoadingView()),
+          },
         ),
-        Error(error: final _) => Center(
-          child: MiuixIconButton(
-            onPressed: _handler.refresh,
-            child: const Icon(Icons.refresh),
-          ),
-        ),
-        _ => const Center(child: MiuixCircularProgressIndicator()),
-      },
+      ],
     );
   }
 }

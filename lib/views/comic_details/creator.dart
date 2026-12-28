@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/widgets/ui_avatar.dart';
@@ -24,18 +25,18 @@ class ComicCreator extends StatelessWidget {
     final colors = context.miuixColors;
     final text = context.miuixText;
     return MiuixCard(
-      cornerRadius: 16,
+      cornerRadius: HkLayout.cardRadius,
       feedbackType: MiuixPressFeedbackType.sink,
       onPressed: () => showCreator(context, creator),
-      insideMargin: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+      insideMargin: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
       child: Row(
-        spacing: 10,
+        spacing: 12,
         children: [
-          UiAvatar(source: creator?.avatar, size: 40),
+          UiAvatar(source: creator?.avatar, size: 42),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 4,
+              spacing: 3,
               children: [
                 MiuixText(
                   creator?.name ?? '',
@@ -51,6 +52,11 @@ class ComicCreator extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          MiuixIcon(
+            vector: MiuixIcons.os4.chevronForward,
+            size: 18,
+            tint: colors.onSurfaceVariantActions,
           ),
         ],
       ),

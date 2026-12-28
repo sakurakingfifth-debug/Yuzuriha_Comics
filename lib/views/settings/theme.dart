@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:haka_comic/providers/theme_mode_provider.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/settings/theme_icon.dart';
@@ -15,9 +14,9 @@ class Theme extends StatelessWidget {
   Widget build(BuildContext context) {
     final themeMode = context.themeModeSelector((p) => p.themeMode);
     return MenuListTile.withAction(
-      icon: Icons.contrast_outlined,
       title: '主题模式',
       value: themeMode.title,
+      selection: true,
       onTap: () {
         showMiuixBottomSheet<void>(
           context: context,
@@ -25,7 +24,7 @@ class Theme extends StatelessWidget {
           builder: (sheetContext) {
             final colors = sheetContext.miuixColors;
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

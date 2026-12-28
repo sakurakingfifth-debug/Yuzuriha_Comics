@@ -6,7 +6,7 @@ import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/reader/providers/reader_provider.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:haka_comic/views/reader/widgets/reader_controls.dart';
 
 class ReaderNextChapter extends StatefulWidget {
   const ReaderNextChapter({super.key});
@@ -70,7 +70,13 @@ class _ReaderNextChapterState extends State<ReaderNextChapter> {
             onPressed: context.reader.goNext,
             minWidth: _buttonSize,
             minHeight: _buttonSize,
-            child: const Icon(Icons.skip_next),
+            containerColor: context.miuixColors.primary,
+            shadowElevation: 6,
+            child: MiuixIcon(
+              vector: ReaderIcons.forward,
+              size: 26,
+              tint: context.miuixColors.onPrimary,
+            ),
           ),
         ),
       ),

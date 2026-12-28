@@ -7,7 +7,6 @@ import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/utils/shared_preferences_util.dart';
 import 'package:haka_comic/views/download/background_downloader.dart';
 import 'package:haka_comic/views/download/downloads_ui.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -98,9 +97,9 @@ void main() {
     await openSearch(tester);
     await tester.enterText(find.byType(MiuixTextField), '漫画');
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.checklist_rtl));
+    await tester.tap(find.byTooltip('批量选择'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.select_all));
+    await tester.tap(find.byTooltip('全选'));
     await tester.pumpAndSettle();
     expect(find.text('2'), findsOneWidget);
     taskController.add([
@@ -109,7 +108,7 @@ void main() {
     ]);
     await tester.pumpAndSettle();
     expect(find.text('1'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.repeat));
+    await tester.tap(find.byTooltip('反选'));
     await tester.pumpAndSettle();
     expect(find.text('0'), findsOneWidget);
 
@@ -240,7 +239,7 @@ Future<void> _selectSortOrder(
   required String option,
   required String otherOption,
 }) async {
-  await tester.tap(find.byIcon(Icons.sort));
+  await tester.tap(find.byTooltip('排序'));
   await tester.pumpAndSettle();
 
   expect(find.text(option), findsOneWidget, reason: '排序动作表应显示“$option”选项');

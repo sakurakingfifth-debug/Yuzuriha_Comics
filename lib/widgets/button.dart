@@ -76,15 +76,16 @@ class _ButtonState extends State<Button> {
       onPressed: enabled ? widget.onPressed : null,
       enabled: enabled,
       colors: colors,
-      minHeight: isFilled ? 44 : 36,
+      cornerRadius: 16,
+      minHeight: isFilled ? 52 : 44,
       insideMargin: isFilled
-          ? const EdgeInsets.symmetric(horizontal: 20, vertical: 11)
-          : const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          ? const EdgeInsets.symmetric(horizontal: 20, vertical: 15)
+          : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: widget.isLoading
           ? _loadingIndicator(context, contentColor)
           : DefaultTextStyle.merge(
               style: TextStyle(
-                fontSize: isFilled ? 16 : 14,
+                fontSize: isFilled ? 17 : 15,
                 fontWeight: FontWeight.w600,
                 color: contentColor,
               ),

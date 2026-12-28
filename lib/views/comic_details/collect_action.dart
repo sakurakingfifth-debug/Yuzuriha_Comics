@@ -5,7 +5,6 @@ import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/widgets/toast.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 class CollectAction extends StatefulWidget {
   const CollectAction({super.key, required this.id, required this.isFavorite});
@@ -75,30 +74,34 @@ class _CollectActionState extends State<CollectAction>
     final colors = _isFavorite
         ? MiuixButtonDefaults.buttonColorsPrimary(context)
         : MiuixButtonDefaults.buttonColors(context);
-    final foreground = colors.contentColor;
     return MiuixButton(
       onPressed: _handlePress,
       colors: colors,
-      minHeight: 36,
+      minHeight: 52,
       cornerRadius: 16,
-      insideMargin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      insideMargin: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           ScaleTransition(
             scale: _animation,
-            child: Icon(
-              _isFavorite ? Icons.star : Icons.star_outline,
-              size: 18,
-              color: foreground,
+            // MiuixIcons: starred = outlined star, unstar = filled star.
+            child: MiuixIcon(
+              vector: _isFavorite
+                  ? MiuixIcons.os4.unstar
+                  : MiuixIcons.os4.starred,
+              size: 19,
             ),
           ),
           const SizedBox(width: 5),
-          Text(
-            '收藏',
-            style: context.miuixText.body2.copyWith(
-              color: foreground,
-              fontWeight: FontWeight.w500,
+          Flexible(
+            child: MiuixText(
+              '收藏',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.miuixText.body2.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

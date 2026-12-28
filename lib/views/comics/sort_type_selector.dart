@@ -63,6 +63,9 @@ class _SortTypeSelectorState extends State<SortTypeSelector> {
       ),
       actions: MiuixButton(
         onPressed: () => Navigator.of(context).pop(),
+        cornerRadius: 16,
+        minHeight: 52,
+        insideMargin: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         child: const Text('关闭'),
       ),
     );

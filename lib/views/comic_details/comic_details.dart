@@ -8,6 +8,7 @@ import 'package:haka_comic/network/comic_likes.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/router/aware_page_wrapper.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/utils/ui.dart';
@@ -23,10 +24,8 @@ import 'package:haka_comic/views/comic_details/recommendation.dart';
 import 'package:haka_comic/views/comic_details/tag_group.dart';
 import 'package:haka_comic/views/comic_details/title_box.dart';
 import 'package:haka_comic/views/reader/state/comic_state.dart';
-import 'package:haka_comic/widgets/error_page.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 class ComicDetails extends StatefulWidget {
   const ComicDetails({super.key, required this.id});
@@ -95,8 +94,6 @@ class _ComicDetailsState extends State<ComicDetails> with RequestMixin {
     postTrackHandler,
   ];
 
-  final _scrollController = ScrollController();
-  final _scrollBehavior = miuixScrollBehavior();
   final _helper = ReadRecordHelper();
 
   // 阅读记录
@@ -121,9 +118,6 @@ class _ComicDetailsState extends State<ComicDetails> with RequestMixin {
 
   @override
   void dispose() {
-    _scrollController.dispose();
-    _scrollBehavior.state.dispose();
-
     _helper.removeListener(_updateReadRecord);
     _readRecordNotifier.dispose();
 
@@ -157,17 +151,9 @@ class _ComicDetailsState extends State<ComicDetails> with RequestMixin {
     final selected = await showMiuixActionSheet<String>(
       context: context,
       options: [
-        const MiuixMenuOption(
-          value: 'copy',
-          label: '复制标题',
-          icon: Icons.copy_outlined,
-        ),
+        const MiuixMenuOption(value: 'copy', label: '复制标题'),
         if (data != null)
-          const MiuixMenuOption(
-            value: 'favorites',
-            label: '放入收藏夹',
-            icon: Icons.bookmark_add_outlined,
-          ),
+          const MiuixMenuOption(value: 'favorites', label: '放入收藏夹'),
       ],
     );
     if (selected == null || !mounted) return;
@@ -194,130 +180,155 @@ class _ComicDetailsState extends State<ComicDetails> with RequestMixin {
 
     return RouteAwarePageWrapper(
       builder: (context, completed) {
-        return MiuixScaffold(
-          topBar: MiuixTopAppBar(
-            title: data?.title ?? '',
-            scrollBehavior: _scrollBehavior,
-            navigationIcon: Navigator.of(context).canPop()
-                ? MiuixIconButton(
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    child: const Icon(
-                      Icons.chevron_left_rounded,
-                      size: 26,
-                      semanticLabel: '返回',
-                    ),
-                  )
-                : null,
-            actions: [
-              MiuixIconButton(
-                onPressed: _showMoreMenu,
-                child: const Icon(
-                  Icons.more_horiz,
-                  size: 22,
-                  semanticLabel: '更多',
-                ),
-              ),
-            ],
-          ),
-          content: (padding) {
+        return MiuixPageScaffold(
+          title: '详情',
+          subtitle: data?.title ?? '',
+          actions: [
+            MiuixTopBarAction(
+              icon: AppIcons.more,
+              tooltip: '更多',
+              semanticLabel: '更多',
+              onPressed: _showMoreMenu,
+            ),
+          ],
+          content: (context, padding) {
             if (!completed) {
-              return const Center(child: MiuixCircularProgressIndicator());
+              return _loading(padding);
             }
 
             if (handler.state case Error(:final error)) {
-              return ErrorPage(
-                errorMessage: error.toString(),
-                onRetry: () {
-                  handler.refresh();
-                  chaptersHandler.refresh();
-                },
-              );
+              return _error(padding, error);
             }
 
             if (chaptersHandler.state case Error(:final error)) {
-              return ErrorPage(
-                errorMessage: error.toString(),
-                onRetry: () {
-                  handler.refresh();
-                  chaptersHandler.refresh();
-                },
-              );
+              return _error(padding, error);
             }
 
             return switch ((handler.state, chaptersHandler.state)) {
               (Success(:final data), Success(data: final chapters)) =>
-                MiuixScrollBehaviorListener(
-                  behavior: _scrollBehavior,
-                  child: SingleChildScrollView(
-                    controller: _scrollController,
-                    padding: EdgeInsets.fromLTRB(
-                      12,
-                      padding.top + 8,
-                      12,
-                      padding.bottom + 24,
-                    ),
-                    child: Column(
-                      spacing: 14,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ComicHeaderInfo(data: data.comic),
-                        if (data.comic.categories.isNotEmpty)
-                          ComicTagGroup(data: data.comic, type: '分类'),
-                        if (data.comic.tags.isNotEmpty)
-                          ComicTagGroup(data: data.comic, type: '标签'),
-
-                        ValueListenableBuilder(
-                          valueListenable: _readRecordNotifier,
-                          builder: (context, value, child) {
-                            return ComicActionBar(
-                              comicId: widget.id,
-                              data: data.comic,
-                              readRecord: value,
-                              onStartRead: _startRead,
-                              chapters: chapters,
-                            );
-                          },
-                        ),
-
-                        if (UiMode.m1(context))
-                          ValueListenableBuilder(
-                            valueListenable: _readRecordNotifier,
-                            builder: (context, value, child) {
-                              return ComicReadButtons(
-                                readRecord: value,
-                                onStartRead: _startRead,
-                              );
-                            },
-                          ),
-
-                        ValueListenableBuilder(
-                          valueListenable: _readRecordNotifier,
-                          builder: (context, value, child) {
-                            return ReadStatusBar(readRecord: value);
-                          },
-                        ),
-
-                        ComicCreator(
-                          creator: data.comic.creator,
-                          updatedAt: data.comic.updated_at,
-                        ),
-                        ChaptersList(chapters: chapters, startRead: _startRead),
-                        DescriptionBox(description: data.comic.description),
-                        TitleBox(
-                          title: '相关推荐',
-                          builder: (context) {
-                            return Recommendation(id: widget.id);
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              _ => const Center(child: MiuixCircularProgressIndicator()),
+                _buildContent(context, padding, data.comic, chapters),
+              _ => _loading(padding),
             };
           },
         );
       },
+    );
+  }
+
+  Widget _loading(EdgeInsets padding) {
+    return Padding(
+      padding: EdgeInsets.only(top: padding.top),
+      child: const MiuixLoadingView(),
+    );
+  }
+
+  Widget _error(EdgeInsets padding, Object error) {
+    return Padding(
+      padding: EdgeInsets.only(top: padding.top),
+      child: MiuixStatusView(
+        title: '加载失败',
+        message: error.toString(),
+        actionLabel: '重新加载',
+        onAction: () {
+          handler.refresh();
+          chaptersHandler.refresh();
+        },
+      ),
+    );
+  }
+
+  Widget _buildContent(
+    BuildContext context,
+    EdgeInsets padding,
+    Comic comic,
+    List<Chapter> chapters,
+  ) {
+    final hasTags = comic.categories.isNotEmpty || comic.tags.isNotEmpty;
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 840),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            padding.left + HkLayout.pageHorizontal,
+            padding.top + 8,
+            padding.right + HkLayout.pageHorizontal,
+            padding.bottom + 28,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ComicHeaderInfo(data: comic),
+              const SizedBox(height: 12),
+              ValueListenableBuilder(
+                valueListenable: _readRecordNotifier,
+                builder: (context, value, child) {
+                  return ComicActionBar(
+                    comicId: widget.id,
+                    data: comic,
+                    readRecord: value,
+                    onStartRead: _startRead,
+                    chapters: chapters,
+                  );
+                },
+              ),
+              if (UiMode.m1(context))
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: ValueListenableBuilder(
+                    valueListenable: _readRecordNotifier,
+                    builder: (context, value, child) {
+                      return ComicReadButtons(
+                        readRecord: value,
+                        onStartRead: _startRead,
+                      );
+                    },
+                  ),
+                ),
+              ValueListenableBuilder(
+                valueListenable: _readRecordNotifier,
+                builder: (context, value, child) {
+                  if (value == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: ReadStatusBar(readRecord: value),
+                  );
+                },
+              ),
+              if (hasTags) ...[
+                const SizedBox(height: 12),
+                MiuixCard(
+                  cornerRadius: HkLayout.cardRadius,
+                  insideMargin: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 14,
+                    children: [
+                      if (comic.categories.isNotEmpty)
+                        ComicTagGroup(data: comic, type: '分类'),
+                      if (comic.tags.isNotEmpty)
+                        ComicTagGroup(data: comic, type: '标签'),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              ComicCreator(creator: comic.creator, updatedAt: comic.updated_at),
+              const SizedBox(height: 8),
+              ChaptersList(chapters: chapters, startRead: _startRead),
+              const SizedBox(height: 8),
+              DescriptionBox(description: comic.description),
+              const SizedBox(height: 8),
+              TitleBox(
+                title: '相关推荐',
+                builder: (context) {
+                  return Recommendation(id: widget.id);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

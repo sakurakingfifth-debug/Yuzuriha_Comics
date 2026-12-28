@@ -1,8 +1,8 @@
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons;
 import 'package:haka_comic/router/route_observer.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/widgets/retry_for_image.dart';
 import 'package:pool/pool.dart';
@@ -87,9 +87,13 @@ class _UiImage extends StatelessWidget {
           if (status.isExhausted) {
             onFinally?.call();
             return Center(
-              child: MiuixIconButton(
-                onPressed: status.retry,
-                child: const Icon(Icons.refresh),
+              child: Semantics(
+                button: true,
+                label: '重新加载图片',
+                child: MiuixIconButton(
+                  onPressed: status.retry,
+                  child: MiuixIcon(vector: AppIcons.refresh, size: 22),
+                ),
               ),
             );
           }

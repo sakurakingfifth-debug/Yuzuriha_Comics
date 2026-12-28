@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:material_ui/material_ui.dart' show Icon, IconData, Icons;
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 
 /// A single choice shown in a Miuix action sheet / selection menu.
@@ -10,14 +10,37 @@ class MiuixMenuOption<T> {
     required this.label,
     this.summary,
     this.icon,
+    this.vectorIcon,
     this.enabled = true,
   });
 
   final T value;
   final String label;
   final String? summary;
+
+  /// Legacy Material icon data kept for source compatibility. Miuix callers
+  /// should prefer [vectorIcon] so the menu uses thin Miuix glyphs.
   final IconData? icon;
+
+  /// Miuix vector glyph shown before the label (takes precedence over [icon]).
+  final MiuixVectorIcon? vectorIcon;
   final bool enabled;
+}
+
+Widget? _menuOptionStart<T>(
+  MiuixMenuOption<T> option, {
+  double size = 22,
+  Color? color,
+}) {
+  final vector = option.vectorIcon;
+  if (vector != null) {
+    return MiuixIcon(vector: vector, size: size, tint: color);
+  }
+  final icon = option.icon;
+  if (icon != null) {
+    return Icon(icon, size: size, color: color);
+  }
+  return null;
 }
 
 /// Shows a Miuix-styled dialog using the root navigator overlay.
@@ -220,6 +243,11 @@ Future<T?> showMiuixBottomSheet<T>({
     transitionDuration: const Duration(milliseconds: 260),
     pageBuilder: (sheetContext, animation, secondaryAnimation) {
       final keyboard = MediaQuery.viewInsetsOf(sheetContext).bottom;
+      // Resolve theme tokens from the route context so an open sheet (notably
+      // the theme-mode sheet) re-colours itself immediately when the user
+      // switches between light and dark mode.
+      final colors = sheetContext.miuixColors;
+      final text = sheetContext.miuixText;
       return Align(
         alignment: Alignment.bottomCenter,
         child: Padding(
@@ -265,7 +293,7 @@ Future<T?> showMiuixBottomSheet<T>({
                         child: MiuixText(
                           title,
                           textAlign: TextAlign.center,
-                          style: context.miuixText.title4.copyWith(
+                          style: text.title4.copyWith(
                             fontWeight: FontWeight.w600,
                             color: colors.onSurfaceContainer,
                           ),
@@ -322,20 +350,17 @@ Future<T?> showMiuixActionSheet<T>({
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (var i = 0; i < options.length; i++) ...[
-                    if (i > 0) const MiuixHorizontalDivider(),
                     MiuixBasicComponent(
                       title: options[i].label,
                       summary: options[i].summary,
                       enabled: options[i].enabled,
-                      startAction: options[i].icon == null
-                          ? null
-                          : Icon(options[i].icon, size: 22),
+                      startAction: _menuOptionStart(options[i]),
                       endActions: [
                         if (selected == options[i].value)
-                          Icon(
-                            Icons.check_rounded,
+                          MiuixIcon(
+                            vector: AppIcons.check,
                             size: 20,
-                            color: sheetContext.miuixColors.primary,
+                            tint: sheetContext.miuixColors.primary,
                           ),
                       ],
                       insideMargin: const EdgeInsets.symmetric(
@@ -422,24 +447,15 @@ Future<T?> showMiuixContextMenu<T>({
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       for (var i = 0; i < options.length; i++) ...[
-                        if (i > 0)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            child: MiuixHorizontalDivider(
-                              color: colors.dividerLine,
-                            ),
-                          ),
                         MiuixBasicComponent(
                           title: options[i].label,
                           summary: options[i].summary,
                           enabled: options[i].enabled,
-                          startAction: options[i].icon == null
-                              ? null
-                              : Icon(
-                                  options[i].icon,
-                                  size: 20,
-                                  color: colors.onSurface,
-                                ),
+                          startAction: _menuOptionStart(
+                            options[i],
+                            size: 20,
+                            color: colors.onSurface,
+                          ),
                           insideMargin: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 10,

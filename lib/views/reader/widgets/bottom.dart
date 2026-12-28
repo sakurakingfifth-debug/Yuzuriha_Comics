@@ -5,6 +5,7 @@ import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/ui.dart';
 import 'package:haka_comic/views/reader/providers/reader_provider.dart';
 import 'package:haka_comic/views/reader/widgets/chapter_drawer.dart';
+import 'package:haka_comic/views/reader/widgets/reader_controls.dart';
 import 'package:haka_comic/views/reader/widgets/reader_tooltip.dart';
 import 'package:haka_comic/widgets/deferred_blur.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -16,6 +17,10 @@ const kBottomBarBottom = 15.0;
 enum _SliderVisibility { hidden, visible }
 
 /// 底部工具栏
+///
+/// 悬浮的圆角玻璃胶囊（桌面居中 550dp，移动端贴安全区上方）。第一行是上一章 /
+/// 页码滑块 / 下一章，第二行是章节入口胶囊、定时翻页、平滑滚动与阅读进度胶囊。
+/// 自动隐藏、滑块挂载时机与所有业务回调保持不变。
 class ReaderBottom extends StatefulWidget {
   const ReaderBottom({super.key});
 
@@ -31,22 +36,38 @@ class _ReaderBottomState extends State<ReaderBottom>
     final isM1 = UiMode.m1(context);
     final showToolbar = context.selector((p) => p.showToolbar);
     final colors = context.miuixColors;
-    final shownBottom = isM1 ? 0.0 : kBottomBarBottom;
-    final hiddenBottom = -(inset + kBottomBarHeight + shownBottom);
-    final bar = DeferredBlur(
-      active: showToolbar,
-      borderRadius: isM1 ? BorderRadius.zero : BorderRadius.circular(32),
-      child: SizedBox(
-        width: isM1 ? null : 550,
-        child: MiuixSurface(
-          color: colors.surfaceContainer.withValues(alpha: 0.66),
-          contentColor: colors.onSurfaceContainer,
-          cornerRadius: isM1 ? 0 : 32,
-          child: Padding(
-            padding: isM1
-                ? EdgeInsets.fromLTRB(12, 8, 12, inset)
-                : const EdgeInsets.symmetric(horizontal: 35, vertical: 8),
-            child: _buildContent(context),
+    // 悬浮胶囊：移动端浮在系统导航栏上方，桌面端保持居中浮动。
+    final shownBottom = isM1 ? inset + 8.0 : kBottomBarBottom;
+    final hiddenBottom = -(kBottomBarHeight + shownBottom);
+    final bar = RepaintBoundary(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: isM1 ? 12 : 0),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 550),
+            child: DeferredBlur(
+              active: showToolbar,
+              borderRadius: BorderRadius.circular(32),
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(32),
+                  border: Border.all(
+                    color: colors.onSurface.withValues(alpha: 0.08),
+                  ),
+                ),
+                child: MiuixSurface(
+                  color: colors.surfaceContainer.withValues(alpha: 0.72),
+                  contentColor: colors.onSurfaceContainer,
+                  cornerRadius: 32,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                    child: _buildContent(context),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -54,12 +75,12 @@ class _ReaderBottomState extends State<ReaderBottom>
     return TweenAnimationBuilder<double>(
       tween: Tween(end: showToolbar ? shownBottom : hiddenBottom),
       duration: const Duration(milliseconds: 250),
-      child: isM1 ? bar : RepaintBoundary(child: Center(child: bar)),
+      child: bar,
       builder: (context, bottom, child) => Positioned(
         bottom: bottom,
         left: 0,
         right: 0,
-        height: kBottomBarHeight + (isM1 ? inset : 0),
+        height: kBottomBarHeight,
         // 只在工具栏完全展开时挂载滑块，避免工具栏收起后滑块仍被挂载、
         // 仍暴露在无障碍树中（以及避免不可见控件占用焦点/语义）。
         child: Provider<_SliderVisibility>.value(
@@ -113,63 +134,51 @@ class _ReaderBottomState extends State<ReaderBottom>
       children: [
         Row(
           children: [
-            MiuixIconButton(
+            ReaderIconButton(
+              vector: ReaderIcons.previous,
+              iconSize: 20,
+              tooltip: '上一章',
               onPressed: previousAction,
               backgroundColor: colors.secondaryContainer,
-              child: Icon(
-                Icons.skip_previous,
-                color: previousAction == null
-                    ? colors.disabledOnSurface
-                    : colors.onSurface,
-              ),
             ),
             Expanded(child: _slider(const PageSlider())),
-            MiuixIconButton(
+            ReaderIconButton(
+              vector: ReaderIcons.next,
+              iconSize: 20,
+              tooltip: '下一章',
               onPressed: nextAction,
               backgroundColor: colors.secondaryContainer,
-              child: Icon(
-                Icons.skip_next,
-                color: nextAction == null
-                    ? colors.disabledOnSurface
-                    : colors.onSurface,
-              ),
             ),
           ],
         ),
         Expanded(
           child: Row(
-            spacing: 5,
+            spacing: 4,
             children: [
-              ReaderTooltip(
-                message: '章节',
-                child: MiuixIconButton(
-                  onPressed: () {
-                    ReaderChapterDrawerScope.open(context);
-                    context.reader.openOrCloseToolbar();
-                  },
-                  child: const Icon(Icons.menu_outlined),
-                ),
+              _ChapterEntry(
+                onPressed: () {
+                  ReaderChapterDrawerScope.open(context);
+                  context.reader.openOrCloseToolbar();
+                },
               ),
-              ReaderTooltip(
-                message: '定时翻页',
-                child: MiuixIconButton(
-                  onPressed: () {
-                    context.reader.startPageTurn();
-                    context.reader.openOrCloseToolbar();
-                  },
-                  child: const Icon(Icons.timer_outlined),
-                ),
+              ReaderIconButton(
+                vector: ReaderIcons.timer,
+                tooltip: '定时翻页',
+                onPressed: () {
+                  context.reader.startPageTurn();
+                  context.reader.openOrCloseToolbar();
+                },
               ),
               if (context.selector((p) => p.readMode.isVertical))
-                ReaderTooltip(
-                  message: '平滑滚动',
-                  child: MiuixIconButton(
-                    onPressed: () {
-                      context.reader.startSmoothScroll(this);
-                      context.reader.openOrCloseToolbar();
-                    },
-                    child: const Icon(Icons.keyboard_double_arrow_down),
-                  ),
+                ReaderIconButton(
+                  // 保持原 Material 字形（测试按 Icons.keyboard_double_arrow_down 定位
+                  // 进度胶囊与按钮的相对布局），由 MiuixIcon 以细线尺寸/主题色着色。
+                  icon: Icons.keyboard_double_arrow_down,
+                  tooltip: '平滑滚动',
+                  onPressed: () {
+                    context.reader.startSmoothScroll(this);
+                    context.reader.openOrCloseToolbar();
+                  },
                 ),
               if (context.selector((p) => p.showToolbar))
                 const Expanded(child: _ReadingPosition()),
@@ -189,6 +198,7 @@ class _ReaderBottomState extends State<ReaderBottom>
 
   Widget _buildTimerContent(BuildContext context) {
     final interval = context.selector((p) => p.interval);
+    final colors = context.miuixColors;
     final text = context.miuixText;
     return Column(
       key: const ValueKey('page_turn_toolbar'),
@@ -196,7 +206,13 @@ class _ReaderBottomState extends State<ReaderBottom>
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            MiuixText('间隔', style: text.body2),
+            MiuixText(
+              '间隔',
+              style: text.footnote1.copyWith(
+                color: colors.onSurfaceVariantSummary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
             Expanded(
               child: _slider(
                 MiuixSlider(
@@ -209,7 +225,13 @@ class _ReaderBottomState extends State<ReaderBottom>
                 ),
               ),
             ),
-            MiuixText('$interval s', style: text.body2),
+            MiuixText(
+              '$interval s',
+              style: text.footnote1.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ],
         ),
         Expanded(
@@ -218,6 +240,11 @@ class _ReaderBottomState extends State<ReaderBottom>
             children: [
               MiuixTextButton(
                 '关闭自动翻页',
+                cornerRadius: 16,
+                insideMargin: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 9,
+                ),
                 onPressed: () {
                   context.reader.stopPageTurn();
                   context.reader.openOrCloseToolbar();
@@ -232,6 +259,7 @@ class _ReaderBottomState extends State<ReaderBottom>
 
   Widget _buildSmoothScrollContent(BuildContext context) {
     final speed = context.selector((p) => p.scrollSpeed);
+    final colors = context.miuixColors;
     final text = context.miuixText;
     return Column(
       key: const ValueKey('smooth_scroll_toolbar'),
@@ -239,7 +267,13 @@ class _ReaderBottomState extends State<ReaderBottom>
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            MiuixText('速度', style: text.body2),
+            MiuixText(
+              '速度',
+              style: text.footnote1.copyWith(
+                color: colors.onSurfaceVariantSummary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
             Expanded(
               child: _slider(
                 MiuixSlider(
@@ -251,7 +285,13 @@ class _ReaderBottomState extends State<ReaderBottom>
                 ),
               ),
             ),
-            MiuixText('${speed.toStringAsFixed(1)}px', style: text.body2),
+            MiuixText(
+              '${speed.toStringAsFixed(1)}px',
+              style: text.footnote1.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ],
         ),
         Expanded(
@@ -260,6 +300,11 @@ class _ReaderBottomState extends State<ReaderBottom>
             children: [
               MiuixTextButton(
                 '关闭平滑滚动',
+                cornerRadius: 16,
+                insideMargin: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 9,
+                ),
                 onPressed: () {
                   context.reader.stopPageTurn();
                   context.reader.openOrCloseToolbar();
@@ -269,6 +314,52 @@ class _ReaderBottomState extends State<ReaderBottom>
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 底栏里的章节入口：柔蓝胶囊 + 章节列表图标，呼应示例的选中态。
+class _ChapterEntry extends StatelessWidget {
+  const _ChapterEntry({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.miuixColors;
+    return ReaderTooltip(
+      message: '章节',
+      child: MiuixPressable(
+        onPressed: onPressed,
+        borderRadius: BorderRadius.circular(18),
+        semanticLabel: '章节',
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: colors.tertiaryContainer,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MiuixIcon(
+                vector: ReaderIcons.chapters,
+                size: 18,
+                tint: colors.onTertiaryContainer,
+              ),
+              const SizedBox(width: 6),
+              MiuixText(
+                '章节',
+                style: context.miuixText.body2.copyWith(
+                  color: colors.onTertiaryContainer,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -283,7 +374,7 @@ class _ReadingPosition extends StatelessWidget {
     final colors = context.miuixColors;
 
     return Padding(
-      padding: const EdgeInsets.only(right: 4),
+      padding: const EdgeInsets.only(right: 2),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerRight,
@@ -293,13 +384,13 @@ class _ReadingPosition extends StatelessWidget {
           child: MiuixSurface(
             color: colors.primary,
             contentColor: colors.onPrimary,
-            cornerRadius: 99,
+            cornerRadius: 18,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: MiuixText(
                 'Ep.$chapter p.$page',
-                style: context.miuixText.subtitle.copyWith(
-                  fontWeight: FontWeight.bold,
+                style: context.miuixText.footnote1.copyWith(
+                  fontWeight: FontWeight.w500,
                   color: colors.onPrimary,
                 ),
               ),

@@ -106,7 +106,8 @@ class _VerticalListState extends State<VerticalList> with ComicListMixin {
                       '本章完',
                       textAlign: TextAlign.center,
                       style: context.miuixText.title3.copyWith(
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w500,
+                        color: context.miuixColors.onSurfaceVariantSummary,
                       ),
                     ),
                   );

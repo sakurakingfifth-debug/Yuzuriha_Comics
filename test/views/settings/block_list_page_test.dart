@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/views/settings/block_list_page.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../../helpers/miuix_test_host.dart';
 
@@ -31,7 +31,7 @@ void main() {
     expect(find.byType(MiuixCard), findsNWidgets(items.length));
     expect(find.text('标签一'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.delete_outline).first);
+    await tester.tap(_vectorIcon(AppIcons.delete).first);
     await tester.pump();
 
     expect(deleted, ['标签一']);
@@ -60,7 +60,7 @@ void main() {
     );
 
     final grid = find.byType(GridView);
-    final addIcon = find.byIcon(Icons.add);
+    final addIcon = _vectorIcon(AppIcons.add);
     final addIconPosition = tester.getTopLeft(addIcon);
     expect(tester.getRect(grid).overlaps(tester.getRect(addIcon)), isFalse);
 
@@ -69,10 +69,7 @@ void main() {
 
     expect(tester.getTopLeft(addIcon), addIconPosition);
     await tester.tap(
-      find.descendant(
-        of: lastCard,
-        matching: find.byIcon(Icons.delete_outline),
-      ),
+      find.descendant(of: lastCard, matching: _vectorIcon(AppIcons.delete)),
     );
     await tester.pump();
 
@@ -104,4 +101,10 @@ void main() {
 
     expect(inserted, ['关键词']);
   });
+}
+
+Finder _vectorIcon(MiuixVectorIcon vector) {
+  return find.byWidgetPredicate(
+    (widget) => widget is MiuixIcon && widget.vector == vector,
+  );
 }

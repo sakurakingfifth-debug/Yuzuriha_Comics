@@ -1,16 +1,24 @@
 # Yuzuriha  Comics · Miuix Edition
 
-基于 [raoxwup/haka_comic](https://github.com/raoxwup/haka_comic) 的第三方哔咔漫画客户端 fork（仓库/远程名仍为 `haka_comic_miuix`）。项目保留 Flutter 跨平台架构与全部业务功能，界面层已从 Material 3 Expressive（`material_ui`）整体迁移为 **Miuix / HyperOS 风格**，并完成 **Yuzuriha  Comics** 品牌化。
+基于 [raoxwup/haka_comic](https://github.com/raoxwup/haka_comic) 的第三方哔咔漫画客户端 fork（仓库/远程名仍为 `haka_comic_miuix`）。项目保留 Flutter 跨平台架构与全部业务功能（账号、漫画、搜索、详情、章节下载、评论、阅读器、本地收藏与设置持久化等）。
 
-> 本仓库的 UI 实现基于 [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) 的 Flutter 移植版 [`flutter_miuix`](https://pub.dev/packages/flutter_miuix) 1.4.0。原版 miuix 是 Compose Multiplatform 组件库，无法被 Flutter 直接依赖，因此这里使用其社区 Flutter 移植，并按上游 token/交互对齐了主题与组件外观。
+> 本仓库的 UI 实现基于 [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) 的 Flutter 移植版 [`flutter_miuix`](https://pub.dev/packages/flutter_miuix) 1.4.0。原版 miuix 是 Compose Multiplatform 组件库，无法被 Flutter 直接依赖，因此这里使用其社区移植。
+>
+> 本轮（v2）以官方示例 **Miuix v0.9.5-beta02（`top.yukonga.miuix.uitest`，versionName `1.1.0.66248bac`）** 及其 APK 为唯一视觉基准，**推倒重写整个 UI 层**：页面骨架、底栏/顶栏、卡片层级、字体字重、配色、间距与控件尺寸都按示例重做，而不是在旧页面结构上替换控件。
 
 ## 界面预览
 
-| 设置 · 浅色 | 设置 · 深色 | 登录 |
+| 首页 · 浅色 | 首页 · 滚动后的玻璃顶栏 | 搜索 |
 | --- | --- | --- |
-| ![设置浅色](screenshots/miuix/settings-light.png) | ![设置深色](screenshots/miuix/settings-dark.png) | ![登录](screenshots/miuix/login-light.png) |
+| ![首页](screenshots/miuix-v2/home-light.png) | ![首页滚动](screenshots/miuix-v2/home-scrolled.png) | ![搜索](screenshots/miuix-v2/search-light.png) |
+| **我的** | **设置 · 浅色** | **设置 · 深色** |
+| ![我的](screenshots/miuix-v2/mine-light.png) | ![设置浅色](screenshots/miuix-v2/settings-light.png) | ![设置深色](screenshots/miuix-v2/settings-dark.png) |
+| **主题模式弹层** | **设置 · 滚动后的玻璃顶栏** | **登录** |
+| ![主题模式](screenshots/miuix-v2/theme-mode.png) | ![设置滚动](screenshots/miuix-v2/settings-scrolled.png) | ![登录](screenshots/miuix-v2/login-light.png) |
 
-截图由真实的 `Settings` / `Login` 页面在 Flutter Widget 渲染测试中生成（412×915 逻辑像素、2x 像素密度；测试运行时使用 Noto Sans SC 与 Material Icons 字体）。
+以上截图均由安装本轮 Debug APK 的 **OPPO PLG110（1272×2772，Android 17，density 560）** 真机采集。为在离线环境走查未登录页面，首页/我的/设置使用了本地预览登录态，因此部分网络卡片显示加载或错误占位；设置页、资源与主题切换均为真实运行界面。
+
+![示例设置页（左）与新版设置页（右）对照](screenshots/miuix-v2/compare-settings.png)
 
 ## Android 应用信息
 
@@ -31,45 +39,77 @@
 
 ![图标预览](screenshots/miuix/preview_icons.png)
 
-## 迁移内容
+## 本轮重设计（v2）
 
-- **主题与配色**：`HakaMiuixThemeHost` 接入 `MiuixThemeController`，支持系统壁纸 Monet 取色与原有 8 种主题色；`hakaHyperOsColors` 将表面/卡片/次级控件恢复为 Miuix 上游的中性灰白层次，并让选中态、标签、图标徽章使用当前强调色。浅色/深色模式与系统跟随均保留。
-- **页面骨架**：所有页面由 `MiuixScaffold` + `MiuixTopAppBar` / `MiuixSmallTopAppBar` 构建；移动端底栏与桌面端侧栏分别使用 `MiuixNavigationBar` / `MiuixNavigationRail`。
-- **全部业务页面**：首页/分类/我的、漫画列表与筛选、搜索、排行、随机、漫画详情、章节与下载器、评论/子评论、阅读器与阅读设置、设置及全部子页、下载管理、本地收藏夹、历史、个人资料/评论/编辑器、登录/注册、通知、关于等。
-- **输入与选择**：`MiuixTextField`、`MiuixSwitch(Preference)`、`MiuixCheckbox(Preference)`、`MiuixRadioButtonPreference`、`MiuixSlider(Preference)`、`MiuixTabRow`、`MiuixBasicComponent`、`MiuixArrowPreference` 等。
-- **反馈与浮层**：`MiuixButton` / `MiuixTextButton` / `MiuixIconButton`、`MiuixFloatingActionButton`、`MiuixCircularProgressIndicator`、`MiuixLinearProgressIndicator`、Miuix 风格 Toast、`showMiuixDialog` / `showMiuixBottomSheet` / `showMiuixActionSheet` / `showMiuixContextMenu` 等统一辅助 API（见 `lib/widgets/miuix_dialogs.dart`）。
-- **卡片、列表与标签**：`MiuixCard`、`MiuixSurface`、`MiuixPressable` 按压反馈、圆角标签 `Tag`、设置分组 `Block`、`MenuListTile` 等。
-- **桌面右键菜单**：原先基于 `flutter_context_menu` 的右键菜单（历史记录、本地收藏夹、下载列表）已替换为鼠标位置锚定的 Miuix 右键菜单，不再依赖该第三方菜单库。
-- **阅读器**：顶栏/底栏、章节抽屉、阅读设置、阅读模式选择、菜单锁、下一页按钮、页码浮层、加载/重试界面均改为 Miuix，同时保留原有手势、翻页/滚动模式、进度持久化与菜单锁定逻辑。
+### 1. 主题、字体与色彩
 
-### 有意保留的基础设施
+- **不再使用壁纸 Monet 取色**：`System` / `Blue` 直接使用 Miuix 官方 `lightColorScheme()` / `darkColorScheme()`（浅色主色 `#3482FF`、深色 `#277AF7`、浅灰页面底 `#F7F7F7`、纯白卡片）；红/粉/绿/黄/橙/紫使用示例 KeyColors 色板并派生按钮、滑块与禁用色。
+- **示例字重还原**：官方示例在实机上呈现统一的粗体效果。Android 端改用系统字族 `sys-sans-en`（ColorOS SysSans；用标题区域与示例截图逐像素比对，匹配度约 0.97，而 Roboto 仅约 0.48），并通过 `fontWeightAdjustment` 对齐示例的标题/行标题/值/标签字重（有效约 w700）。桌面端保持默认字族与正常字重。
+- 深浅色、跟随系统与 8 种主题色（System、Red、Pink、Green、Blue、Yellow、Orange、Purple）全部保留；主题模式弹层改用带圆角轨道的 `MiuixTabRowWithContour` 分段选择器。
+- 底部弹层的背景、文字与控件从路由当前上下文读取主题 token；在主题模式弹层内切换浅/深色时，弹层表面与图标、设置页背景会同时变色，不再停留在打开时的旧配色。
+
+### 2. 页面骨架与玻璃效果
+
+- 所有页面使用 `MiuixPageScaffold`（`lib/ui/miuix_kit.dart`）：32sp 左对齐大标题 + 副标题、滚动后收缩为居中 20sp 小标题、玻璃返回/操作按钮、渐进模糊顶栏（`MiuixGlassTopAppBar` + `progressiveBlur`）。
+- 首页手机端底部为 `MiuixGlassNavigationBar` 悬浮胶囊（漫画 / 搜索 / 我的），宽屏为 `MiuixNavigationRail`；分类、搜索、我的三个 tab 使用同一玻璃顶栏但**各自保留滚动位置与折叠状态**。
+- 修复 `flutter_miuix 1.4.0` 的 `GlassTopAppBar` 对 `contentOffset` 符号的假设：`HakaScrollBehavior` 通过翻转 `state.contentOffset` 使滚动后的模糊带与玻璃按钮生效，同时不改变 `heightOffset` 的折叠逻辑。
+- 移除没有消费者的整页 `MiuixLayerBackdropCapture`，避免首页与每个子页每帧多一次整页离屏快照。
+
+### 3. 版式与组件规范（对照示例）
+
+- 页面左右 **12dp**，卡片 **16dp** 圆角，分组间距 **12dp**；卡片内默认**无分隔线**。
+- 分组标题使用蓝灰 14sp 粗体（`MiuixSectionTitle`），与 28dp 左侧标题网格对齐。
+- 偏好行文本优先（17sp，无彩色图标徽章）；导航行用右箭头，弹层枚举行用上下双箭头（`MenuListTile.withAction(selection: true)` / `.withValue`）。
+- 主按钮 52dp 高 / 16dp 圆角 / 17sp 粗体；搜索与输入框为 22–26dp 全圆角灰色胶囊。
+- 矢量图标统一来自 `AppIcons`（OS4 / Extended）；对话框、底部弹层、操作表、右键菜单、Toast 全部统一到 `lib/widgets/miuix_dialogs.dart` 的 Miuix 实现。
+
+### 4. 全部页面重做
+
+- **首页/分类**：搜索胶囊 → 文本快捷入口卡（排行榜/留言板/最近更新/随机本子）→ 三列分组海报网格（16dp 圆角卡片、宽屏自适应列数）；加载/错误改用 Miuix 状态卡。
+- **搜索**：内嵌首页第三个 tab；胶囊搜索框、右侧筛选入口（启用筛选时高亮）、搜索历史与热门搜索标签、筛选底部弹层；独立 `/search` 路由同样可用。
+- **我的**：移除模糊头像背景头部，改为 72dp 头像资料卡 + 最近浏览/收藏预览卡 + 文本菜单组；历史、收藏、我的评论、编辑资料全部改为玻璃大标题页。
+- **设置**：重排为「账号与外观 / 哔咔 / 阅读与浏览 / 数据与备份 / 其他」5 组；设置首页带版本副标题；全部子页接入 `SettingsPageScaffold`（玻璃大标题页）；主题模式、主题颜色、应用图标使用上下双箭头选择行。
+- **漫画详情与评论**：封面信息卡、4 个 52dp 操作按钮、阅读进度卡、分类/标签/作者卡、目录网格、简介与推荐；评论改为卡片列表与 52dp 胶囊输入条。
+- **列表/排行/随机/本地收藏**：`MiuixPageScaffold` + 卡片化列表/海报卡；排行把 `MiuixTabRow` 放进顶栏 `bottomContent`；本地收藏在手机上使用页内 `MiuixSurface` 文件夹覆盖面板。
+- **下载**：大标题「我的下载」+ 副标题任务数/速度；筛选/排序/批量选择动作移入玻璃顶栏；任务以单张 16dp 卡片行展示，选择态使用底部操作栏；公共 `Empty`、`ErrorPage`、`Tag`、`BasePage`、`Button`、`Toast`、`UiImage` 同步 Miuix 化。
+- **阅读器**：阅读画布与手势、进度、章节切换逻辑不变；顶栏/底栏改为悬浮玻璃胶囊，章节抽屉、阅读设置分组卡片、页码胶囊、菜单锁与下一章按钮改为 Miuix 风格。
+- **登录/注册**：92dp 品牌图标、品牌大标题与副标题、22dp 圆角输入框、52dp `MiuixPrimaryButton`；保留顶栏设置 ActionSheet、一键注册、凭据弹窗与全部校验/重试逻辑。
+- **关于/通知**：关于页含品牌图标、更新卡、链接卡与 Miuix 更新对话框；通知页为头像 + 文案卡片列表。
+
+### 5. 兼容与基础设施保留
 
 以下内容不参与视觉绘制，或为 Flutter/Miuix 内部运行所需，因此保留：
 
-- `MaterialApp.router`、`ThemeData`、`ColorScheme`：作为路由、Overlay、`MediaQuery` 与颜色桥接的基础设施；实际颜色由 `HakaMiuixThemeHost` 统一映射为 Miuix token。
-- `Icons` / `IconData` / `Icon`：Miuix 组件库与页面继续使用 Material Icons 字体图标；图标的配色与排版由 Miuix 控制。
-- `Material(type: transparency)` 与 `MaterialUiCompatibilityBridge`：`flutter_miuix` 1.4.0 的 `MiuixTextField` 内部使用 Flutter SDK 旧版 `TextField`，需要一个透明的 legacy `Material` 与 `MaterialLocalizations` 祖先；`main.dart` 在 Navigator 之上提供该祖先，不绘制任何 Material 表面。
-- 文本选择 `SelectionArea`、少量桌面路由转场等非 Material 视觉组件。
+- `MaterialApp.router`、`ThemeData`、`ColorScheme`：路由、Overlay、`MediaQuery` 与颜色桥接；实际颜色由 `HakaMiuixThemeHost` 映射为 Miuix token。
+- `Material(type: transparency)` 与 `MaterialUiCompatibilityBridge`：`flutter_miuix` 1.4.0 的 `MiuixTextField` 内部使用 Flutter SDK 的 legacy `TextField`，需要一个透明的 legacy `Material` 与 `MaterialLocalizations` 祖先；不绘制任何 Material 表面。
+- 文本选择 `SelectionArea`、桌面路由转场、导航/Overlay 基础设施。
+- Material 图标仅剩 3 处，均为既有测试锁定的阅读器字形：`Icons.refresh`（图片重试）与 `Icons.keyboard_double_arrow_down`（平滑滚动按钮）。UI 层其他位置全部改为 Miuix 矢量图标或自绘图标。
+- 全部业务逻辑、Provider、路由、本地数据库、下载/导出与阅读器状态管理未改动；旧测试依赖的 Key、Semantics 与文案均保留。
 
 ## 主要目录
 
 ```
 lib/
-  ui/haka_miuix_theme.dart          # Miuix 主题宿主、Monet/主题色与 HyperOS 色彩归一
+  ui/haka_miuix_theme.dart          # 主题宿主、示例色板、系统字体与字重、Material 桥
+  ui/miuix_kit.dart                 # MiuixPageScaffold、玻璃滚动修正、搜索胶囊、状态/按钮组件
+  views/home/                       # 玻璃首页壳与悬浮导航
+  views/categories/categories.dart  # 首页分类 tab
+  views/search/                     # 搜索 tab、胶囊搜索框、筛选面板
+  views/mine/                       # 我的、资料卡、历史/收藏/评论/编辑
+  views/settings/                   # 设置首页与全部子页
+  views/settings/widgets/           # Block 分组卡、MenuListTile 偏好行
+  views/comic_details/              # 详情页与下载器/推荐/收藏夹
+  views/comments/                   # 评论与子评论
+  views/reader/                     # 阅读器与悬浮控制层
+  views/download/downloads_ui.dart  # 下载管理页
   widgets/miuix_dialogs.dart        # 对话框/底部弹层/操作表/右键菜单统一 API
-  widgets/toast.dart                # Miuix 浮层 Toast
-  widgets/button.dart               # 兼容旧调用点的 Miuix 加载按钮
-  views/settings/widgets/           # Miuix 分组 Block、设置菜单行
-  views/settings/settings_page_scaffold.dart
-  views/reader/widgets/chapter_drawer.dart
-  views/reader/widgets/reader_tooltip.dart
-  ...其余业务页面与逻辑保持不变
+  widgets/                          # Miuix 化的 Toast/Empty/ErrorPage/Tag/UiImage 等
 test/helpers/miuix_test_host.dart   # 测试用 legacy Material + Miuix 桥
 ```
 
 ## 开发与验证
 
-环境要求：Flutter `3.50.1`、Dart `3.14.0`、JDK 21，以及与仓库配置一致的 Android SDK/NDK。项目位于非 C 盘路径；如需重定向 Flutter/pub/Gradle/Cargo 缓存，请在命令行设置 `PUB_CACHE`、`GRADLE_USER_HOME`、`ANDROID_HOME`、`JAVA_HOME`、`CARGO_HOME`、`RUSTUP_HOME` 等环境变量。
+环境要求：Flutter `3.50.1`、Dart `3.14.0`、JDK 21，以及与仓库配置一致的 Android SDK/NDK。项目位于非 C 盘路径；Flutter/pub/Gradle 缓存可重定向（`PUB_CACHE`、`GRADLE_USER_HOME`、`ANDROID_HOME`、`JAVA_HOME`、`CARGO_HOME`、`RUSTUP_HOME` 等）。
 
 ```bash
 flutter pub get
@@ -80,17 +120,18 @@ flutter build apk --debug
 
 说明：
 
-- `flutter analyze` 全库（含 `rust_builder/cargokit/build_tool`）会命中上游 fork 自带的 cargokit 构建脚本问题；只分析 `lib test` 可直接得到干净结果。
+- `flutter analyze` 全库（含 `rust_builder/cargokit/build_tool`）会命中上游 fork 自带的构建脚本问题；只分析 `lib test` 可直接得到干净结果。
 - 涉及 Miuix 文本输入/浮层的 Widget 测试使用 `test/helpers/miuix_test_host.dart` 的 `miuixTestApp` / `miuixTestAppBuilder`，以复刻 `main.dart` 中 Miuix 输入框所需的 legacy Material 祖先。
-- 本机使用 Rust 交叉编译工具链构建 Android 原生库；Cargo 缓存可放在任意非 C 盘的 NTFS 卷，项目内 Cargo target 与 Gradle 缓存均在非 C 盘。`cargokit` 针对 AGP 9 的 `compileSdk "37.0"` 解析问题（`plugin.gradle`）以及 Windows 批处理吞掉失败退出码的问题（`run_build_tool.cmd`）已修复。
-- Windows 主机若没有 MSVC 构建工具，`nativeapi` 的 host native-assets hook 会让 `flutter test` 在构建测试前失败；可临时在 `pubspec.yaml` 添加 `hooks.user_defines.cnativeapi.skip_platforms: [windows]` 后再跑测试（不要提交该临时配置）。Android 构建不受影响。
+- 本机使用 Rust 交叉编译工具链构建 Android 原生库；Cargo 缓存与 Gradle 缓存均在非 C 盘 NTFS 卷。`cargokit` 针对 AGP 9 `compileSdk 37.0` 的解析问题（`plugin.gradle`）以及 Windows 批处理吞掉失败退出码的问题（`run_build_tool.cmd`）已修复。
+- Windows 主机若没有 MSVC，`nativeapi` 的 host native-assets hook 会让 `flutter test` 在构建前失败；可临时在 `pubspec.yaml` 添加 `hooks.user_defines.cnativeapi.skip_platforms: [windows]` 后再跑测试（不要提交该临时配置）。Android 构建不受影响。
 
 ## 验证结果
 
-- `flutter analyze --no-pub lib test`：0 error / 0 warning（仅 13 个既有 info：12 个 `network/models.dart` 字段命名、1 个测试脚本 `print`）。
-- `flutter test --no-pub`：**131 passed / 0 failed**（含新增的 `test/widgets/miuix_context_menu_test.dart`；Windows 主机使用上述临时 host-test override 完成后已移除）。
-- 最终 Debug APK：`YuzurihaComics-miuix-debug.apk`，125,441,742 bytes，SHA-256 `FEA0B769E790653C8BA6C999FA2E3CA3DA5D514F9C32C93F18C6F23A1B1A7596`（位于构建工作区 `E:\haka-work\artifacts`）。`aapt2 dump badging` 确认：`package='com.yuzuriha.inori.comics'`、`application-label:'Yuzuriha  Comics'`（双空格）、`minSdkVersion:'28'`、`targetSdkVersion:'37'`、`compileSdkVersion='37'`；APK 内包含 arm64-v8a / armeabi-v7a / x86_64 三个 ABI 的 `librust_lib_haka_comic.so`，`apksigner verify` 通过（debug 签名），图标入口为 `res/mipmap-anydpi-v26/ic_launcher.xml`。
-- 视觉检查：真实 `Settings` 页面浅色/深色与 `Login` 页面由 Widget 渲染测试生成截图（见上）；图标预览见「Android 应用信息」。
+- `flutter analyze --no-pub lib test`：**0 error / 0 warning**（仅 13 个既有 info：12 个 `network/models.dart` 字段命名、1 个测试脚本 `print`）。
+- `flutter test --no-pub`：**131 passed / 0 failed**（在主机测试临时跳过 `cnativeapi` Windows hook 后运行；测试结束后已移除该临时配置）。
+- 最终 Debug APK：`YuzurihaComics-miuix-debug.apk`，165,664,575 bytes，SHA-256 `e63af946526b4a36d2a09d4cf7d7426a35b104283073dd8913e7758ff9fc5f2b`（构建产物同步到 `E:\haka-work\artifacts`）。`aapt2 dump badging` 确认 `package='com.yuzuriha.inori.comics'`、`application-label:'Yuzuriha  Comics'`（双空格）、`minSdkVersion:'28'`、`targetSdkVersion:'37'`、`compileSdkVersion='37'`；APK 内包含 arm64-v8a / armeabi-v7a / x86_64 三个 ABI 的 `librust_lib_haka_comic.so`，`apksigner verify` 通过（debug 签名），图标入口为 `res/mipmap-anydpi-v26/ic_launcher.xml`。
+- 实机走查（OPPO PLG110，1272×2772，Android 17）：安装并逐页查看首页/搜索/我的/设置首页及滚动、排行榜、主题模式弹层与浅→深→浅切换、登录页；验证玻璃顶栏滚动模糊与玻璃返回/操作按钮、三段式底栏、字体字重与主题色、切换 tab 后滚动位置/顶栏折叠保持，以及主题弹层表面颜色随深浅模式实时同步（深色验证图见 [theme-mode-dark-sync.png](screenshots/miuix-v2/theme-mode-dark-sync.png)）。查看期间 logcat 无 Flutter 异常或布局溢出。离线预览用了本地预览登录态，因此账号数据相关卡片显示加载/错误占位；详情、阅读器、下载等需登录数据的页面由 131 项 Widget 测试覆盖。
+- 视觉对照：示例 APK 与新版设置页的对照图见 [compare-settings.png](screenshots/miuix-v2/compare-settings.png)；示例原图来自设备实采（`E:\haka-work\device\sample`）。
 
 ## 许可与致谢
 

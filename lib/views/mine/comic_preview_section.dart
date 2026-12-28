@@ -1,33 +1,40 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/widgets/base_page.dart';
 import 'package:haka_comic/widgets/empty.dart';
-import 'package:haka_comic/widgets/tag.dart';
 import 'package:haka_comic/widgets/ui_image.dart';
-import 'package:material_ui/material_ui.dart' show Icon, IconData, Icons;
 
 const double _kPreviewHeight = 135;
 const double _kComicItemWidth = 100;
 
+/// Showcase-style preview section used by the Mine page for "最近浏览" and
+/// "收藏漫画".
+///
+/// The blue-grey section title row is tappable and opens [route]; below it a
+/// rounded card holds the horizontally scrolling poster preview.
 class ComicSection extends StatelessWidget {
   const ComicSection({
     super.key,
     required this.title,
-    required this.icon,
     required this.route,
     required this.isEmpty,
     required this.itemCount,
     required this.itemBuilder,
     required this.onRetry,
+    this.icon,
     this.isLoading = false,
     this.error,
     this.count,
   });
 
   final String title;
-  final IconData icon;
+
+  /// Kept for source compatibility with the old Material preview row; the
+  /// redesigned text-first section does not render a leading icon.
+  final IconData? icon;
   final String route;
   final bool isEmpty;
   final bool isLoading;
@@ -40,54 +47,73 @@ class ComicSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.miuixColors;
-    return MiuixPressable(
-      onPressed: () => context.push(route),
-      borderRadius: BorderRadius.circular(20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          MiuixArrowPreference(
-            title: title,
-            startAction: Icon(
-              icon,
-              size: 22,
-              color: colors.onSurfaceVariantSummary,
-            ),
-            endActions: [if (count != null) Tag(tag: count.toString())],
-            insideMargin: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 10,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 13),
-            child: SizedBox(
-              height: _kPreviewHeight,
-              child: BasePage(
-                isLoading: isLoading,
-                onRetry: onRetry,
-                error: error,
-                errorBuilder: (_) => Center(
-                  child: Semantics(
-                    label: '重新加载',
-                    button: true,
-                    child: MiuixIconButton(
-                      onPressed: onRetry,
-                      child: const Icon(Icons.refresh, size: 22),
-                    ),
+    final text = context.miuixText;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MiuixPressable(
+          onPressed: () => context.push(route),
+          borderRadius: BorderRadius.circular(12),
+          child: Row(
+            children: [
+              Expanded(child: MiuixSectionTitle(title)),
+              if (count != null)
+                MiuixText(
+                  '$count',
+                  style: text.headline1.copyWith(
+                    color: colors.onSurfaceVariantSummary,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                child: isEmpty
-                    ? const Empty(
-                        imageWidth: _kComicItemWidth,
-                        height: double.infinity,
-                      )
-                    : _buildList(),
+              const SizedBox(width: 2),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: MiuixIcon(
+                  vector: AppIcons.forward,
+                  size: 20,
+                  tint: colors.onSurfaceVariantActions,
+                ),
+              ),
+            ],
+          ),
+        ),
+        MiuixCard(
+          cornerRadius: 16,
+          onPressed: () => context.push(route),
+          feedbackType: MiuixPressFeedbackType.sink,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: SizedBox(
+                height: _kPreviewHeight,
+                child: BasePage(
+                  isLoading: isLoading,
+                  onRetry: onRetry,
+                  error: error,
+                  errorBuilder: (_) => Center(
+                    child: Semantics(
+                      label: '重新加载',
+                      button: true,
+                      child: MiuixIconButton(
+                        onPressed: onRetry,
+                        child: MiuixIcon(vector: AppIcons.refresh, size: 22),
+                      ),
+                    ),
+                  ),
+                  child: isEmpty
+                      ? const Empty(
+                          imageWidth: _kComicItemWidth,
+                          height: double.infinity,
+                        )
+                      : _buildList(),
+                ),
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -95,7 +121,7 @@ class ComicSection extends StatelessWidget {
     return ListView.separated(
       scrollDirection: Axis.horizontal,
       itemBuilder: itemBuilder,
-      separatorBuilder: (_, _) => const SizedBox(width: 5),
+      separatorBuilder: (_, _) => const SizedBox(width: 8),
       itemCount: itemCount,
     );
   }
@@ -117,7 +143,7 @@ class ComicItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return MiuixPressable(
       onPressed: () => context.push('/details/$uid'),
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       child: SizedBox(
         width: _kComicItemWidth,
         child: UiImage(
@@ -125,7 +151,7 @@ class ComicItem extends StatelessWidget {
           cacheKey: cacheKey,
           cacheWidth: 150,
           shape: .rectangle,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
         ),
       ),
     );

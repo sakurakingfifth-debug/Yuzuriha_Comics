@@ -1,17 +1,15 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/mixin/pagination.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comments/comment_input.dart';
 import 'package:haka_comic/views/comments/comment_list.dart';
-import 'package:haka_comic/widgets/error_page.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 class CommentsPage extends StatefulWidget {
   const CommentsPage({super.key, required this.id});
@@ -63,51 +61,51 @@ class _CommentsPageState extends State<CommentsPage>
 
   @override
   Widget build(BuildContext context) {
-    return MiuixScaffold(
-      topBar: MiuixSmallTopAppBar(
-        title: '评论',
-        navigationIcon: MiuixIconButton(
-          onPressed: () =>
-              Navigator.of(context, rootNavigator: true).maybePop(),
-          child: const Icon(
-            Icons.chevron_left_rounded,
-            size: 26,
-            semanticLabel: '返回',
-          ),
+    final stateData = handler.state.data;
+    final subtitle = stateData == null
+        ? ''
+        : '共 ${stateData.comments.total} 条评论';
+
+    return MiuixPageScaffold(
+      title: '评论',
+      subtitle: subtitle,
+      content: (context, padding) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 840),
+          child: switch (handler.state) {
+            RequestState(:final data) when data != null => CommentList(
+              padding: padding,
+              scrollController: scrollController,
+              data: data.comments.docs
+                  .map(
+                    (e) => SourceItem(
+                      createdAt: e.created_at,
+                      content: e.content,
+                      user: e.user,
+                      id: e.uid,
+                      isLiked: e.isLiked,
+                      likesCount: e.likesCount,
+                      commentsCount: e.totalComments ?? e.commentsCount,
+                    ),
+                  )
+                  .toList(),
+              loading: handler.state.loading,
+              onBottomBoxTap: _showCommentInput,
+              onCommentIconTap: (index) => context.push(
+                '/comments/${widget.id}/sub_comments',
+                extra: data.comments.docs[index],
+              ),
+            ),
+            Error(:final error) => MiuixStatusView(
+              title: '评论加载失败',
+              message: error.toString(),
+              actionLabel: '重新加载',
+              onAction: _refresh,
+            ),
+            _ => const MiuixLoadingView(),
+          },
         ),
       ),
-      content: (padding) => switch (handler.state) {
-        RequestState(:final data) when data != null => CommentList(
-          padding: padding,
-          scrollController: scrollController,
-          data: data.comments.docs
-              .map(
-                (e) => SourceItem(
-                  createdAt: e.created_at,
-                  content: e.content,
-                  user: e.user,
-                  id: e.uid,
-                  isLiked: e.isLiked,
-                  likesCount: e.likesCount,
-                  commentsCount: e.totalComments ?? e.commentsCount,
-                ),
-              )
-              .toList(),
-          loading: handler.state.loading,
-          onBottomBoxTap: _showCommentInput,
-          onCommentIconTap: (index) => context.push(
-            '/comments/${widget.id}/sub_comments',
-            extra: data.comments.docs[index],
-          ),
-        ),
-        Error(:final error) => ErrorPage(
-          errorMessage: error.toString(),
-          onRetry: _refresh,
-        ),
-        _ => const Center(
-          child: MiuixCircularProgressIndicator(size: 28, strokeWidth: 3),
-        ),
-      },
     );
   }
 

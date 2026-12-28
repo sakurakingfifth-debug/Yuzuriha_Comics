@@ -1,11 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/network/http.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/widgets/toast.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 class LikedAction extends StatefulWidget {
   const LikedAction({super.key, required this.id, required this.isLiked});
@@ -74,30 +74,31 @@ class _LikedActionState extends State<LikedAction>
     final colors = _isLiked
         ? MiuixButtonDefaults.buttonColorsPrimary(context)
         : MiuixButtonDefaults.buttonColors(context);
-    final foreground = colors.contentColor;
     return MiuixButton(
       onPressed: _handlePress,
       colors: colors,
-      minHeight: 36,
+      minHeight: 52,
       cornerRadius: 16,
-      insideMargin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      insideMargin: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           ScaleTransition(
             scale: _animation,
-            child: Icon(
-              _isLiked ? Icons.favorite : Icons.favorite_border,
-              size: 18,
-              color: foreground,
+            child: MiuixIcon(
+              vector: _isLiked ? AppIcons.favoritesFill : AppIcons.favorites,
+              size: 19,
             ),
           ),
           const SizedBox(width: 5),
-          Text(
-            '点赞',
-            style: context.miuixText.body2.copyWith(
-              color: foreground,
-              fontWeight: FontWeight.w500,
+          Flexible(
+            child: MiuixText(
+              '点赞',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.miuixText.body2.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

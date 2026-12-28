@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons;
 import 'package:haka_comic/config/app_config.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/settings/settings_page_scaffold.dart';
 
@@ -72,12 +72,7 @@ class _BlacklistState extends State<Blacklist> {
         final crossAxisCount = (constraints.maxWidth / 180).floor().clamp(2, 6);
 
         return GridView.builder(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            padding.top + 12,
-            16,
-            padding.bottom + 24,
-          ),
+          padding: settingsPagePadding(padding),
           itemCount: categories.length,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
@@ -128,7 +123,7 @@ class _CategoryTile extends StatelessWidget {
     final colors = context.miuixColors;
 
     return MiuixCard(
-      cornerRadius: 14,
+      cornerRadius: HkLayout.cardRadius,
       onPressed: onTap,
       colors: MiuixCardColors(
         color: selected
@@ -137,7 +132,7 @@ class _CategoryTile extends StatelessWidget {
         contentColor: selected ? colors.onTertiaryContainer : colors.onSurface,
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
         child: Row(
           children: [
             Expanded(
@@ -153,14 +148,8 @@ class _CategoryTile extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            Icon(
-              selected
-                  ? Icons.check_circle_rounded
-                  : Icons.radio_button_unchecked_rounded,
-              color: selected ? colors.primary : colors.outline,
-              size: 22,
-            ),
+            const SizedBox(width: 8),
+            MiuixCheckbox(value: selected, onChanged: (_) => onTap()),
           ],
         ),
       ),

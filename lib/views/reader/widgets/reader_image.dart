@@ -132,7 +132,12 @@ class _ReaderImageState extends State<ReaderImage> {
           return _buildPlaceholder(
             MiuixIconButton(
               onPressed: status.retry,
-              child: const Icon(Icons.refresh),
+              backgroundColor: context.miuixColors.secondaryContainer,
+              child: MiuixIcon(
+                icon: Icons.refresh,
+                size: 22,
+                tint: context.miuixColors.primary,
+              ),
             ),
           );
         }

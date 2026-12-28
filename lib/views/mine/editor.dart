@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/providers/user_provider.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
@@ -12,7 +13,6 @@ import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
 import 'package:haka_comic/widgets/ui_avatar.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons;
 
 class Editor extends StatefulWidget {
   const Editor({super.key});
@@ -95,6 +95,11 @@ class _EditorState extends State<Editor> with RequestMixin {
               minLines: 3,
               maxLines: 8,
               autofocus: true,
+              cornerRadius: HkLayout.fieldRadius,
+              insideMargin: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 14,
+              ),
               onSubmitted: (s) => Navigator.of(dialogContext).pop(s),
             ),
             actions: Row(
@@ -103,16 +108,15 @@ class _EditorState extends State<Editor> with RequestMixin {
                   child: MiuixTextButton(
                     '取消',
                     onPressed: () => Navigator.of(dialogContext).pop(),
+                    minHeight: 48,
+                    cornerRadius: 14,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: MiuixButton(
+                  child: MiuixPrimaryButton(
                     onPressed: () =>
                         Navigator.of(dialogContext).pop(controller.text),
-                    colors: MiuixButtonDefaults.buttonColorsPrimary(
-                      dialogContext,
-                    ),
                     child: const Text('确定'),
                   ),
                 ),
@@ -140,121 +144,126 @@ class _EditorState extends State<Editor> with RequestMixin {
 
     Widget valueText(String value) {
       return ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: context.width * 0.5),
-        child: Text(
+        constraints: const BoxConstraints(maxWidth: 240),
+        child: MiuixText(
           value,
           textAlign: TextAlign.end,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: text.body2.copyWith(color: colors.onSurfaceVariantSummary),
+          style: text.headline1.copyWith(
+            color: colors.onSurfaceVariantSummary,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       );
     }
 
-    return MiuixScaffold(
-      topBar: MiuixSmallTopAppBar(
-        title: '编辑',
-        navigationIcon: Navigator.of(context).canPop()
-            ? Semantics(
-                label: '返回',
-                button: true,
-                child: MiuixIconButton(
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  child: const Icon(Icons.chevron_left_rounded, size: 26),
-                ),
-              )
-            : null,
-      ),
-      content: (padding) {
-        return Padding(
-          padding: padding,
-          child: Stack(
-            children: [
-              if (loading)
-                const Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: MiuixLinearProgressIndicator(),
-                ),
-              ListView(
-                children: [
-                  ListItem(
-                    onTap: _pickImage,
-                    title: Text('头像', style: text.headline2),
-                    trailing: UiAvatar(size: 64, source: value.avatar),
-                  ),
-                  ListItem(
-                    title: Text('昵称', style: text.headline2),
-                    trailing: valueText(value.name),
-                  ),
-                  ListItem(
-                    title: Text('哔咔账号', style: text.headline2),
-                    trailing: valueText(value.email),
-                  ),
-                  ListItem(
-                    title: Text('出生日期', style: text.headline2),
-                    trailing: valueText(getFormattedDate(value.birthday)),
-                  ),
-                  ListItem(
-                    title: Text('类别', style: text.headline2),
-                    trailing: valueText(
-                      (value.characters.isNotEmpty)
-                          ? value.characters.join(', ')
-                          : '--',
-                    ),
-                  ),
-                  ListItem(
-                    title: Text('自我介绍', style: text.headline2),
-                    subtitle: Text(
-                      value.slogan,
-                      style: text.body2.copyWith(
-                        color: colors.onSurfaceVariantSummary,
+    return MiuixPageScaffold(
+      title: '编辑',
+      content: (context, padding) {
+        final listPadding = EdgeInsets.fromLTRB(
+          padding.left + HkLayout.pageHorizontal,
+          padding.top + 8,
+          padding.right + HkLayout.pageHorizontal,
+          padding.bottom + 24,
+        );
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Stack(
+              children: [
+                ListView(
+                  padding: listPadding,
+                  children: [
+                    const MiuixSectionTitle('个人资料'),
+                    MiuixCard(
+                      cornerRadius: 16,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            MiuixBasicComponent(
+                              title: '头像',
+                              endActions: [
+                                UiAvatar(size: 52, source: value.avatar),
+                              ],
+                              onClick: _pickImage,
+                              insideMargin: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                            ),
+                            MiuixBasicComponent(
+                              title: '昵称',
+                              endActions: [valueText(value.name)],
+                              insideMargin: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
+                            ),
+                            MiuixBasicComponent(
+                              title: '哔咔账号',
+                              endActions: [valueText(value.email)],
+                              insideMargin: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
+                            ),
+                            MiuixBasicComponent(
+                              title: '出生日期',
+                              endActions: [
+                                valueText(getFormattedDate(value.birthday)),
+                              ],
+                              insideMargin: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
+                            ),
+                            MiuixBasicComponent(
+                              title: '类别',
+                              endActions: [
+                                valueText(
+                                  value.characters.isNotEmpty
+                                      ? value.characters.join(', ')
+                                      : '--',
+                                ),
+                              ],
+                              insideMargin: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
+                            ),
+                            MiuixArrowPreference(
+                              title: '自我介绍',
+                              summary: value.slogan.isEmpty
+                                  ? null
+                                  : value.slogan,
+                              insideMargin: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              onClick: showSloganEditor,
+                            ),
+                          ],
+                        ),
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                     ),
-                    trailing: Icon(
-                      Icons.edit_outlined,
-                      size: 22,
-                      color: colors.onSurfaceVariantSummary,
-                    ),
-                    onTap: showSloganEditor,
+                  ],
+                ),
+                if (loading)
+                  Positioned(
+                    top: padding.top,
+                    left: HkLayout.pageHorizontal,
+                    right: HkLayout.pageHorizontal,
+                    child: const MiuixLinearProgressIndicator(),
                   ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
-    );
-  }
-}
-
-class ListItem extends StatelessWidget {
-  const ListItem({
-    super.key,
-    required this.title,
-    required this.trailing,
-    this.onTap,
-    this.subtitle,
-  });
-
-  final Widget title;
-
-  final Widget trailing;
-
-  final Widget? subtitle;
-
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return MiuixBasicComponent(
-      content: [title, ?subtitle],
-      endActions: [trailing],
-      onClick: onTap,
-      insideMargin: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     );
   }
 }

@@ -8,6 +8,7 @@ import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/providers/block_provider.dart';
 import 'package:haka_comic/router/aware_page_wrapper.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
@@ -53,43 +54,49 @@ class _RankState extends State<Rank> {
   Widget build(BuildContext context) {
     return RouteAwarePageWrapper(
       builder: (context, completed) {
-        return MiuixScaffold(
-          topBar: MiuixSmallTopAppBar(
-            title: '排行榜',
-            bottomContent: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
-              child: MiuixTabRow(
-                tabs: _tabs,
-                selectedTabIndex: _tabIndex,
-                onTabSelected: _onTabSelected,
+        return MiuixPageScaffold(
+          title: '排行榜',
+          subtitle: '日榜 / 周榜 / 月榜 / 骑士榜',
+          bottomContent: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              HkLayout.pageHorizontal,
+              0,
+              HkLayout.pageHorizontal,
+              10,
+            ),
+            child: MiuixTabRow(
+              tabs: _tabs,
+              selectedTabIndex: _tabIndex,
+              onTabSelected: _onTabSelected,
+              colors: MiuixTabRowColors(
+                backgroundColor: const Color(0x00000000),
+                contentColor: context.miuixColors.onSurfaceVariantSummary,
+                selectedBackgroundColor: context.miuixColors.surfaceContainer,
+                selectedContentColor: context.miuixColors.onBackground,
               ),
             ),
           ),
-          content: (padding) => Padding(
-            padding: EdgeInsets.only(top: padding.top),
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: PageView(
-                controller: _pageController,
-                onPageChanged: _onPageChanged,
-                children: [
-                  ComicRank(
-                    type: ComicRankType.H24,
-                    isRouteAnimationCompleted: completed,
-                  ),
-                  ComicRank(
-                    type: ComicRankType.D7,
-                    isRouteAnimationCompleted: completed,
-                  ),
-                  ComicRank(
-                    type: ComicRankType.D30,
-                    isRouteAnimationCompleted: completed,
-                  ),
-                  const KnightRank(),
-                ],
+          content: (context, padding) => PageView(
+            controller: _pageController,
+            onPageChanged: _onPageChanged,
+            children: [
+              ComicRank(
+                type: ComicRankType.H24,
+                isRouteAnimationCompleted: completed,
+                padding: padding,
               ),
-            ),
+              ComicRank(
+                type: ComicRankType.D7,
+                isRouteAnimationCompleted: completed,
+                padding: padding,
+              ),
+              ComicRank(
+                type: ComicRankType.D30,
+                isRouteAnimationCompleted: completed,
+                padding: padding,
+              ),
+              KnightRank(padding: padding),
+            ],
           ),
         );
       },
@@ -97,16 +104,29 @@ class _RankState extends State<Rank> {
   }
 }
 
+EdgeInsets _rankListPadding(EdgeInsets padding) {
+  return EdgeInsets.fromLTRB(
+    padding.left + HkLayout.pageHorizontal,
+    padding.top + 8,
+    padding.right + HkLayout.pageHorizontal,
+    padding.bottom + 24,
+  );
+}
+
 class ComicRank extends StatefulWidget {
   const ComicRank({
     super.key,
     required this.type,
     required this.isRouteAnimationCompleted,
+    this.padding = EdgeInsets.zero,
   });
 
   final ComicRankType type;
 
   final bool isRouteAnimationCompleted;
+
+  /// Insets supplied by [MiuixPageScaffold].
+  final EdgeInsets padding;
 
   @override
   State<ComicRank> createState() => _ComicRankState();
@@ -158,18 +178,32 @@ class _ComicRankState extends State<ComicRank>
   Widget build(BuildContext context) {
     super.build(context);
 
+    final listPadding = _rankListPadding(widget.padding);
     return switch (_handler.state) {
       Success(:final data) => CommonTMIList(
+        safeArea: false,
+        padding: listPadding,
         comics: context.filtered(data.comics).map((comic) {
           final likes = ComicLikes.get(comic.uid);
           return likes == null ? comic : comic.copyWith(totalLikes: likes);
         }).toList(),
       ),
-      Error(:final error) => ErrorPage(
-        errorMessage: error.toString(),
-        onRetry: _handler.refresh,
+      Error(:final error) => ListView(
+        padding: listPadding,
+        children: [
+          SizedBox(
+            height: 280,
+            child: ErrorPage(
+              errorMessage: error.toString(),
+              onRetry: _handler.refresh,
+            ),
+          ),
+        ],
       ),
-      _ => const Center(child: MiuixCircularProgressIndicator()),
+      _ => ListView(
+        padding: listPadding,
+        children: const [SizedBox(height: 280, child: MiuixLoadingView())],
+      ),
     };
   }
 
@@ -178,7 +212,10 @@ class _ComicRankState extends State<ComicRank>
 }
 
 class KnightRank extends StatefulWidget {
-  const KnightRank({super.key});
+  const KnightRank({super.key, this.padding = EdgeInsets.zero});
+
+  /// Insets supplied by [MiuixPageScaffold].
+  final EdgeInsets padding;
 
   @override
   State<KnightRank> createState() => _KnightRankState();
@@ -199,9 +236,10 @@ class _KnightRankState extends State<KnightRank> with RequestMixin {
 
   @override
   Widget build(BuildContext context) {
+    final listPadding = _rankListPadding(widget.padding);
     return switch (_handler.state) {
       Success(:final data) => ListView.separated(
-        padding: EdgeInsets.fromLTRB(12, 10, 12, context.bottom + 24),
+        padding: listPadding,
         itemBuilder: (context, index) {
           final user = data.users[index];
           return _KnightRankCard(
@@ -210,14 +248,25 @@ class _KnightRankState extends State<KnightRank> with RequestMixin {
             onTap: () => context.push('/comics?ca=${user.id}'),
           );
         },
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemCount: data.users.length,
       ),
-      Error(:final error) => ErrorPage(
-        errorMessage: error.toString(),
-        onRetry: _handler.refresh,
+      Error(:final error) => ListView(
+        padding: listPadding,
+        children: [
+          SizedBox(
+            height: 280,
+            child: ErrorPage(
+              errorMessage: error.toString(),
+              onRetry: _handler.refresh,
+            ),
+          ),
+        ],
       ),
-      _ => const Center(child: MiuixCircularProgressIndicator()),
+      _ => ListView(
+        padding: listPadding,
+        children: const [SizedBox(height: 280, child: MiuixLoadingView())],
+      ),
     };
   }
 }
@@ -233,12 +282,12 @@ class _KnightRankCard extends StatelessWidget {
     final colors = context.miuixColors;
     final text = context.miuixText;
     return MiuixCard(
-      cornerRadius: 16,
+      cornerRadius: HkLayout.cardRadius,
       feedbackType: MiuixPressFeedbackType.sink,
       onPressed: onTap,
       insideMargin: const EdgeInsets.all(12),
       child: Row(
-        spacing: 10,
+        spacing: 12,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _KnightAvatar(source: user.avatar, size: 48),
@@ -254,7 +303,7 @@ class _KnightRankCard extends StatelessWidget {
                         user.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: text.headline2.copyWith(
+                        style: text.headline1.copyWith(
                           fontWeight: FontWeight.w600,
                           color: colors.onSurface,
                         ),
@@ -263,7 +312,7 @@ class _KnightRankCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     MiuixText(
                       '${user.comicsUploaded}本',
-                      style: text.headline2.copyWith(
+                      style: text.footnote1.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colors.primary,
                       ),

@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:haka_comic/router/app_router.dart';
 import 'package:haka_comic/views/settings/widgets/menu_list_tile.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
@@ -15,7 +14,6 @@ class _LogoutState extends State<Logout> {
   @override
   Widget build(BuildContext context) {
     return MenuListTile.withAction(
-      icon: Icons.logout_outlined,
       title: '退出登录',
       onTap: () async {
         final confirmed = await showMiuixConfirmDialog(

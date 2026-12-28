@@ -1,21 +1,31 @@
-import 'dart:ui';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
+import 'package:haka_comic/database/history_helper.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/providers/user_provider.dart';
-import 'package:haka_comic/utils/extension.dart';
-import 'package:haka_comic/database/history_helper.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/mine/comic_preview_section.dart';
 import 'package:haka_comic/views/mine/profile.dart';
-import 'package:material_ui/material_ui.dart' show Icon, IconData, Icons;
 
+/// The account tab ("我的").
+///
+/// When [embedded] is true the page is rendered inside the home shell without
+/// its own scaffold; [padding] then carries the shell's top/bottom insets and
+/// is applied to the scroll list. Otherwise a full [MiuixPageScaffold] with the
+/// glass large-title "我的" bar is used.
 class Mine extends StatefulWidget {
-  const Mine({super.key});
+  const Mine({
+    super.key,
+    this.embedded = false,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final bool embedded;
+  final EdgeInsets padding;
 
   @override
   State<Mine> createState() => _MineState();
@@ -28,32 +38,41 @@ class _MineState extends State<Mine> {
     context.userReader.userHandler.run();
   }
 
+  Widget _buildContent(BuildContext context, EdgeInsets padding) {
+    final state = context.userSelector((p) => p.userHandler.state);
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 840),
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            padding.left + HkLayout.pageHorizontal,
+            padding.top + 8,
+            padding.right + HkLayout.pageHorizontal,
+            padding.bottom + 24,
+          ),
+          children: [
+            _ProfileHeader(state: state),
+            const SizedBox(height: HkLayout.cardGap),
+            const HistoryComics(),
+            const SizedBox(height: HkLayout.cardGap),
+            const Favorites(),
+            const SizedBox(height: HkLayout.cardGap),
+            const _MineMenu(),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final state = context.userSelector((p) => p.userHandler.state);
-    return ListView(
-      // Home 的导航栏/系统栏内边距通过 MediaQuery 传入，保留底部滚动余量。
-      padding: EdgeInsets.fromLTRB(0, 0, 0, 20 + context.bottom),
-      children: [
-        _ProfileHeader(state: state),
-        const HistoryComics(),
-        const Favorites(),
-        const _MenuItem(
-          icon: Icons.download,
-          title: '我的下载',
-          route: '/downloads',
-        ),
-        const _MenuItem(
-          icon: Icons.comment,
-          title: '我的评论',
-          route: '/personal_comments',
-        ),
-        const _MenuItem(
-          icon: Icons.bookmark,
-          title: '本地收藏夹',
-          route: '/local_favorites',
-        ),
-      ],
+    if (widget.embedded) {
+      return _buildContent(context, widget.padding);
+    }
+    return MiuixPageScaffold(
+      title: '我的',
+      subtitle: '账号、收藏与浏览记录',
+      content: _buildContent,
     );
   }
 }
@@ -67,118 +86,61 @@ class _ProfileHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (state) {
       Success(:final data) => ProFile(user: data.user),
-      Error() => _ProfileErrorHeader(
-        onRetry: context.userReader.userHandler.refresh,
+      Error() => MiuixCard(
+        cornerRadius: 16,
+        child: MiuixStatusView(
+          compact: true,
+          title: '加载失败',
+          message: '无法获取账号信息，请稍后重试',
+          icon: AppIcons.contacts,
+          actionLabel: '重新加载',
+          onAction: context.userReader.userHandler.refresh,
+        ),
       ),
-      _ => const _ProfileLoadingHeader(),
+      _ => const MiuixCard(
+        cornerRadius: 16,
+        child: SizedBox(height: 104, child: MiuixLoadingView()),
+      ),
     };
   }
 }
 
-class _ProfileLoadingHeader extends StatelessWidget {
-  const _ProfileLoadingHeader();
+class _MineMenu extends StatelessWidget {
+  const _MineMenu();
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 200 + context.top,
-      child: Padding(
-        padding: .only(top: context.top),
-        child: const Center(child: MiuixCircularProgressIndicator()),
-      ),
-    );
-  }
-}
-
-class _ProfileErrorHeader extends StatelessWidget {
-  const _ProfileErrorHeader({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.miuixColors;
-    return SizedBox(
-      height: 200 + context.top,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: ClipRect(
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(
-                  sigmaX: 8,
-                  sigmaY: 8,
-                  tileMode: TileMode.mirror,
-                ),
-                child: ShaderMask(
-                  shaderCallback: (Rect bounds) {
-                    return LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                        const Color(0x00000000),
-                        colors.surface,
-                        colors.surface.withValues(alpha: 0.3),
-                      ],
-                      stops: const [0.02, 0.5, 0.85],
-                    ).createShader(bounds);
-                  },
-                  blendMode: BlendMode.dstIn,
-                  child: Image.asset(
-                    'assets/images/default_avatar.jpg',
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: .only(top: context.top),
+    return const Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MiuixSectionTitle('更多'),
+        MiuixCard(
+          cornerRadius: 16,
+          child: ClipRRect(
+            borderRadius: BorderRadius.all(Radius.circular(16)),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ClipOval(
-                  child: Image.asset(
-                    'assets/images/default_avatar.jpg',
-                    width: 80,
-                    height: 80,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('加载失败', style: context.miuixText.headline2),
-                    const SizedBox(width: 4),
-                    Semantics(
-                      label: '重新加载',
-                      button: true,
-                      child: MiuixIconButton(
-                        onPressed: onRetry,
-                        child: const Icon(Icons.refresh, size: 22),
-                      ),
-                    ),
-                  ],
-                ),
+                _MenuRow(title: '我的下载', route: '/downloads'),
+                _MenuRow(title: '我的评论', route: '/personal_comments'),
+                _MenuRow(title: '本地收藏夹', route: '/local_favorites'),
+                _MenuRow(title: '通知', route: '/notifications'),
+                _MenuRow(title: '设置', route: '/settings'),
+                _MenuRow(title: '关于', route: '/about'),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _MenuItem extends StatelessWidget {
-  const _MenuItem({
-    required this.icon,
-    required this.title,
-    required this.route,
-  });
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({required this.title, required this.route});
 
-  final IconData icon;
   final String title;
   final String route;
 
@@ -186,12 +148,7 @@ class _MenuItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return MiuixArrowPreference(
       title: title,
-      startAction: Icon(
-        icon,
-        size: 22,
-        color: context.miuixColors.onSurfaceVariantSummary,
-      ),
-      insideMargin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      insideMargin: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       onClick: () => context.push(route),
     );
   }
@@ -235,7 +192,6 @@ class _HistoryComicsState extends State<HistoryComics> {
   Widget build(BuildContext context) {
     return ComicSection(
       title: '最近浏览',
-      icon: Icons.history,
       route: '/history',
       isEmpty: _comics.isEmpty,
       itemCount: _comics.length,
@@ -276,7 +232,6 @@ class _FavoritesState extends State<Favorites> with RequestMixin {
     final comics = _handler.state.data?.comics.docs ?? [];
     return ComicSection(
       title: '收藏漫画',
-      icon: Icons.star,
       route: '/favorites',
       isEmpty: comics.isEmpty,
       isLoading: _handler.state.loading,

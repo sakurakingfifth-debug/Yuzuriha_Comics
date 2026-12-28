@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons;
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/settings/widgets/menu_list_tile.dart';
@@ -47,9 +47,9 @@ class _AppIconState extends State<AppIcon> {
   @override
   Widget build(BuildContext context) {
     return MenuListTile.withAction(
-      icon: Icons.apps_outlined,
       title: '应用图标',
       value: _icon == null ? '经典' : '现代',
+      selection: true,
       onTap: () {
         showMiuixBottomSheet<void>(
           context: context,
@@ -179,6 +179,7 @@ class _AppIconOption extends StatelessWidget {
                       child: Container(
                         width: 22,
                         height: 22,
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: colors.primary,
                           shape: BoxShape.circle,
@@ -187,10 +188,10 @@ class _AppIconOption extends StatelessWidget {
                             width: 2,
                           ),
                         ),
-                        child: Icon(
-                          Icons.check,
-                          color: colors.onPrimary,
+                        child: MiuixIcon(
+                          vector: AppIcons.check,
                           size: 14,
+                          tint: colors.onPrimary,
                         ),
                       ),
                     ),

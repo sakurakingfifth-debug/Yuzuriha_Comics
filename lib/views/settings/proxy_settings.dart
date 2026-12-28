@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:haka_comic/network/proxy_config.dart';
 import 'package:haka_comic/network/proxy_controller.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/settings/settings_page_scaffold.dart';
 import 'package:haka_comic/views/settings/widgets/block.dart';
@@ -59,75 +59,73 @@ class _ProxySettingsState extends State<ProxySettings> {
     final colors = context.miuixColors;
     return SettingsPageScaffold(
       title: '代理设置',
-      content: (padding) => ListView(
-        padding: EdgeInsets.fromLTRB(
-          12,
-          padding.top + 8,
-          12,
-          padding.bottom + 20,
-        ),
-        children: [
-          Block(
-            title: '网络代理',
-            showDividers: false,
-            children: [
-              _ProxyTextField(
-                controller: _hostController,
-                labelText: '主机',
-                hintText: '127.0.0.1',
-                enabled: !_enabled,
-              ),
-              _ProxyTextField(
-                controller: _portController,
-                labelText: '端口',
-                hintText: '1080',
-                keyboardType: TextInputType.number,
-                enabled: !_enabled,
-              ),
-              _ProxyTextField(
-                controller: _usernameController,
-                labelText: '用户名',
-                hintText: '可选',
-                enabled: !_enabled,
-              ),
-              _ProxyTextField(
-                controller: _passwordController,
-                labelText: '密码',
-                hintText: '可选',
-                obscureText: true,
-                enabled: !_enabled,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: MiuixText(
-              'SOCKS5 会让代理服务器解析目标域名',
-              style: context.miuixText.body2.copyWith(
-                color: colors.onSurfaceVariantSummary,
-                height: 1.45,
-              ),
+      // Short form page: keep every field mounted while the keyboard scrolls
+      // the page, so the enable switch and validation state stay in sync.
+      content: (padding) => SingleChildScrollView(
+        padding: settingsPagePadding(padding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Block(
+              title: '网络代理',
+              children: [
+                _ProxyTextField(
+                  controller: _hostController,
+                  labelText: '主机',
+                  hintText: '127.0.0.1',
+                  enabled: !_enabled,
+                ),
+                _ProxyTextField(
+                  controller: _portController,
+                  labelText: '端口',
+                  hintText: '1080',
+                  keyboardType: TextInputType.number,
+                  enabled: !_enabled,
+                ),
+                _ProxyTextField(
+                  controller: _usernameController,
+                  labelText: '用户名',
+                  hintText: '可选',
+                  enabled: !_enabled,
+                ),
+                _ProxyTextField(
+                  controller: _passwordController,
+                  labelText: '密码',
+                  hintText: '可选',
+                  obscureText: true,
+                  enabled: !_enabled,
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 12),
-          Block(
-            children: [
-              MiuixSwitchPreference(
-                value: _enabled,
-                enabled: _canEnable,
-                onChanged: _setEnabled,
-                title: '启用 SOCKS5 代理',
-                summary: _canEnable ? '关闭后所有请求直连' : '填写主机和端口后可启用',
-                startAction: const SettingsIconBadge(Icons.hub_outlined),
-                insideMargin: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 13,
+            const SizedBox(height: HkLayout.cardGap),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: MiuixText(
+                'SOCKS5 会让代理服务器解析目标域名',
+                style: context.miuixText.body2.copyWith(
+                  color: colors.onSurfaceVariantSummary,
+                  height: 1.45,
                 ),
               ),
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(height: HkLayout.cardGap),
+            Block(
+              children: [
+                MiuixSwitchPreference(
+                  value: _enabled,
+                  enabled: _canEnable,
+                  onChanged: _setEnabled,
+                  title: '启用 SOCKS5 代理',
+                  summary: _canEnable ? '关闭后所有请求直连' : '填写主机和端口后可启用',
+                  insideMargin: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

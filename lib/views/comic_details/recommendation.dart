@@ -5,12 +5,12 @@ import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/widgets/empty.dart';
 import 'package:haka_comic/widgets/ui_image.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:pool/pool.dart';
 
 const _extraRecommendComicLimit = 10;
@@ -144,25 +144,24 @@ class _RecommendationState extends State<Recommendation> with RequestMixin {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 190,
+      height: 192,
       width: double.infinity,
       child: Builder(
         builder: (context) {
           if (handler.state case Loading()) {
-            return const Center(
-              child: MiuixCircularProgressIndicator(size: 26, strokeWidth: 3),
-            );
+            return const MiuixLoadingView();
           }
 
           if (handler.state case Error()) {
+            final colors = context.miuixColors;
             return Center(
               child: MiuixIconButton(
                 onPressed: handler.refresh,
-                child: Icon(
-                  Icons.refresh,
+                child: MiuixIcon(
+                  vector: AppIcons.refresh,
                   size: 22,
-                  color: context.miuixColors.onSurface,
-                  semanticLabel: '刷新推荐',
+                  tint: colors.onSurface,
+                  contentDescription: '刷新推荐',
                 ),
               ),
             );
@@ -175,37 +174,45 @@ class _RecommendationState extends State<Recommendation> with RequestMixin {
   }
 
   Widget _buildRecommendations(BuildContext context) {
-    if (_comics.isEmpty) return const Empty(height: 190);
+    if (_comics.isEmpty) return const Empty(height: 192);
 
     final text = context.miuixText;
     final colors = context.miuixColors;
     return ListView.separated(
       scrollDirection: Axis.horizontal,
       itemCount: _comics.length,
-      separatorBuilder: (context, index) => const SizedBox(width: 8),
+      separatorBuilder: (context, index) => const SizedBox(width: 10),
       itemBuilder: (context, index) {
         final item = _comics[index];
-        return MiuixPressable(
-          borderRadius: BorderRadius.circular(12),
+        return MiuixCard(
+          cornerRadius: HkLayout.cardRadius,
           onPressed: () => context.push('/details/${item.id}'),
+          feedbackType: MiuixPressFeedbackType.sink,
+          insideMargin: EdgeInsets.zero,
           child: SizedBox(
-            width: 100,
+            width: 108,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 UiImage(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(HkLayout.cardRadius),
                   shape: BoxShape.rectangle,
                   url: item.pic,
                   cacheKey: item.cacheKey,
-                  width: 100,
-                  height: 135,
+                  width: 108,
+                  height: 136,
                 ),
-                const SizedBox(height: 4),
-                MiuixText(
-                  item.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.footnote2.copyWith(color: colors.onSurface),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(9, 7, 9, 9),
+                  child: MiuixText(
+                    item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.footnote1.copyWith(
+                      color: colors.onSurface,
+                      height: 1.25,
+                    ),
+                  ),
                 ),
               ],
             ),

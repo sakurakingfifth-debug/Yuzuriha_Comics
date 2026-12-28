@@ -10,12 +10,14 @@ class Tag extends StatelessWidget {
     required this.tag,
     this.size = TagSize.small,
     this.color,
+    this.foregroundColor,
     this.onPressed,
   });
 
   final String tag;
   final TagSize size;
   final Color? color;
+  final Color? foregroundColor;
   final Function()? onPressed;
 
   @override
@@ -34,21 +36,20 @@ class Tag extends StatelessWidget {
     };
 
     final background = color ?? colors.tertiaryContainer;
-    final foreground = color == null
-        ? colors.onTertiaryContainer
-        : colors.onSurface;
+    final foreground =
+        foregroundColor ??
+        (color == null ? colors.onTertiaryContainer : colors.onSurface);
     final chip = Container(
       padding: padding,
       decoration: BoxDecoration(
         borderRadius: const BorderRadius.all(Radius.circular(10)),
         color: background,
       ),
-      child: Text(
+      child: MiuixText(
         tag,
-        style: textStyle.copyWith(
-          color: foreground,
-          fontWeight: FontWeight.w500,
-        ),
+        color: foreground,
+        maxLines: 1,
+        style: textStyle.copyWith(fontWeight: FontWeight.w600),
       ),
     );
     if (onPressed == null) return chip;

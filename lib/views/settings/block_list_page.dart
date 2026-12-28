@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons;
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/widgets/empty.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
@@ -50,7 +50,12 @@ class BlockListPage extends StatelessWidget {
                         .toInt();
 
                     return GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(
+                        HkLayout.pageHorizontal,
+                        12,
+                        HkLayout.pageHorizontal,
+                        24,
+                      ),
                       itemCount: items.length,
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: crossAxisCount,
@@ -73,17 +78,26 @@ class BlockListPage extends StatelessWidget {
                 ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          padding: const EdgeInsets.fromLTRB(
+            HkLayout.pageHorizontal,
+            8,
+            HkLayout.pageHorizontal,
+            12,
+          ),
           child: Align(
             alignment: AlignmentDirectional.centerEnd,
             heightFactor: 1,
-            child: MiuixButton(
+            child: MiuixPrimaryButton(
+              expanded: false,
               onPressed: () => _promptAndInsert(context),
-              colors: MiuixButtonDefaults.buttonColorsPrimary(context),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.add, size: 20, color: colors.onPrimary),
+                  MiuixIcon(
+                    vector: AppIcons.add,
+                    size: 18,
+                    tint: colors.onPrimary,
+                  ),
                   const SizedBox(width: 6),
                   Text(addDialogTitle),
                 ],
@@ -161,14 +175,14 @@ class _BlockInputDialogState extends State<_BlockInputDialog> {
           Expanded(
             child: MiuixTextButton(
               '取消',
+              minHeight: 52,
               onPressed: () => Navigator.of(context).pop(),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: MiuixButton(
+            child: MiuixPrimaryButton(
               onPressed: () => Navigator.of(context).pop(_controller.text),
-              colors: MiuixButtonDefaults.buttonColorsPrimary(context),
               child: const Text('添加'),
             ),
           ),
@@ -193,7 +207,7 @@ class _BlockItemCard extends StatelessWidget {
     final colors = context.miuixColors;
 
     return MiuixCard(
-      cornerRadius: 14,
+      cornerRadius: HkLayout.cardRadius,
       colors: MiuixCardColors(
         color: colors.surfaceContainer,
         contentColor: colors.onSurfaceContainer,
@@ -219,10 +233,10 @@ class _BlockItemCard extends StatelessWidget {
               button: true,
               child: MiuixIconButton(
                 onPressed: onDelete,
-                child: Icon(
-                  Icons.delete_outline,
+                child: MiuixIcon(
+                  vector: AppIcons.delete,
                   size: 22,
-                  color: colors.onSurfaceVariantSummary,
+                  tint: colors.onSurfaceVariantSummary,
                 ),
               ),
             ),

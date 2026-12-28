@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:pool/pool.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:material_ui/material_ui.dart' show Icon, Icons;
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/network/client.dart';
 import 'package:haka_comic/network/utils.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/ui.dart';
 import 'package:haka_comic/views/settings/settings_page_scaffold.dart';
@@ -111,21 +111,19 @@ class _ApiSettingsState extends State<ApiSettings> {
     return SettingsPageScaffold(
       title: '线路切换',
       actions: [
-        Semantics(
-          label: _testing ? '测速中' : '重新测速',
-          button: true,
-          child: MiuixIconButton(
-            onPressed: _testing ? null : _testApis,
-            child: _testing
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: MiuixCircularProgressIndicator(
-                      size: 20,
-                      strokeWidth: 2,
-                    ),
-                  )
-                : const Icon(Icons.bolt_rounded, size: 28),
-          ),
+        MiuixGlassIconButton(
+          onPressed: _testing ? null : _testApis,
+          tooltip: _testing ? '测速中' : '重新测速',
+          semanticLabel: _testing ? '测速中' : '重新测速',
+          child: _testing
+              ? const SizedBox.square(
+                  dimension: 20,
+                  child: MiuixCircularProgressIndicator(
+                    size: 20,
+                    strokeWidth: 2,
+                  ),
+                )
+              : MiuixIcon(vector: AppIcons.refresh, size: 22),
         ),
       ],
       content: (padding) => Center(
@@ -133,14 +131,14 @@ class _ApiSettingsState extends State<ApiSettings> {
           constraints: const BoxConstraints(maxWidth: 1128),
           child: ListView(
             padding: EdgeInsets.fromLTRB(
-              inset,
+              inset + padding.left,
               padding.top + 8,
-              inset,
-              padding.bottom + 20,
+              inset + padding.right,
+              padding.bottom + 28,
             ),
             children: [
               _buildGroup(context, '直连', ApiType.direct, 1),
-              const SizedBox(height: 20),
+              const SizedBox(height: HkLayout.cardGap),
               _buildGroup(context, 'CDN分流', ApiType.proxy, columns),
             ],
           ),
@@ -214,12 +212,6 @@ class _ApiTile extends StatelessWidget {
         ? null
         : (isDark ? latency!.tone.dark : latency!.tone.light);
 
-    final cloud = Icon(
-      selected ? Icons.cloud_done_outlined : Icons.cloud_queue_outlined,
-      size: 22,
-      color: selected ? colors.primary : colors.onSurfaceVariantSummary,
-    );
-
     return MiuixBasicComponent(
       title: api.title,
       titleColor: MiuixBasicComponentColors(
@@ -233,30 +225,27 @@ class _ApiTile extends StatelessWidget {
               color: latencyColor,
               disabledColor: latencyColor,
             ),
-      startAction: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: selected
-                  ? colors.primary.withValues(alpha: 0.14)
-                  : colors.onSurfaceVariantSummary.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
+      startAction: SizedBox(
+        width: 30,
+        height: 30,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            MiuixIcon(
+              vector: MiuixIcons.os4.cloudFill,
+              size: 20,
+              tint: selected ? colors.primary : colors.onSurfaceVariantSummary,
             ),
-            child: cloud,
-          ),
-          if (testing && !MediaQuery.disableAnimationsOf(context))
-            const Positioned.fill(child: _SignalRipple()),
-        ],
-      ),
-      endActions: [
-        Icon(
-          selected ? Icons.check_circle : Icons.radio_button_unchecked,
-          color: selected ? colors.primary : colors.onSurfaceVariantSummary,
+            if (testing && !MediaQuery.disableAnimationsOf(context))
+              const Positioned.fill(child: _SignalRipple()),
+          ],
         ),
-      ],
-      insideMargin: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      ),
+      endActions: selected
+          ? [MiuixIcon(vector: AppIcons.check, size: 22, tint: colors.primary)]
+          : null,
+      insideMargin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       onClick: onTap,
     );
   }

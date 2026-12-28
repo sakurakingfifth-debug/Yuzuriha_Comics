@@ -6,7 +6,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
@@ -51,13 +50,11 @@ class _DownloadPathSettingState extends State<DownloadPathSetting> {
         const MiuixMenuOption(
           value: _DownloadPathAction.choose,
           label: '选择文件夹',
-          icon: Icons.create_new_folder_outlined,
         ),
         if (hasCustomLocation)
           const MiuixMenuOption(
             value: _DownloadPathAction.reset,
             label: '恢复默认位置',
-            icon: Icons.settings_backup_restore,
           ),
       ],
     );
@@ -526,7 +523,6 @@ class _DownloadPathSettingState extends State<DownloadPathSetting> {
   @override
   Widget build(BuildContext context) {
     return MenuListTile.withAction(
-      icon: Icons.folder_outlined,
       title: '下载位置',
       value: _isChanging ? '迁移中...' : _displayValue,
       subtitle: const Text('更改后会迁移现有下载内容'),

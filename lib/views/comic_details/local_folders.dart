@@ -2,13 +2,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/database/local_favorites_helper.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
-import 'package:haka_comic/widgets/error_page.dart';
 import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 class LocalFolders extends StatefulWidget {
   const LocalFolders({super.key, required this.comic});
@@ -110,16 +109,14 @@ class _LocalFoldersState extends State<LocalFolders> with RequestMixin {
               Expanded(
                 child: MiuixTextButton(
                   '取消',
+                  minHeight: 52,
                   onPressed: () => Navigator.of(dialogContext).pop(),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: MiuixButton(
+                child: MiuixPrimaryButton(
                   onPressed: () => Navigator.of(dialogContext).pop(name),
-                  colors: MiuixButtonDefaults.buttonColorsPrimary(
-                    dialogContext,
-                  ),
                   child: const Text('新建'),
                 ),
               ),
@@ -144,35 +141,34 @@ class _LocalFoldersState extends State<LocalFolders> with RequestMixin {
     final iconColor = busy ? colors.disabledOnSurface : colors.onSurface;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.fromLTRB(16, 4, 10, 4),
       child: Row(
         children: [
-          const SizedBox(width: 8),
-          MiuixText(
-            '收藏夹',
-            style: context.miuixText.title4.copyWith(
-              color: colors.onSurface,
-              fontWeight: FontWeight.w600,
+          Expanded(
+            child: MiuixText(
+              '收藏夹',
+              style: context.miuixText.title4.copyWith(
+                color: colors.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-          const Spacer(),
           MiuixIconButton(
             onPressed: busy ? null : _retry,
-            child: Icon(
-              Icons.refresh,
+            child: MiuixIcon(
+              vector: AppIcons.refresh,
               size: 22,
-              color: iconColor,
-              semanticLabel: '刷新',
+              tint: iconColor,
+              contentDescription: '刷新',
             ),
           ),
-          const SizedBox(width: 4),
           MiuixIconButton(
             onPressed: busy ? null : _createFolder,
-            child: Icon(
-              Icons.add,
+            child: MiuixIcon(
+              vector: AppIcons.add,
               size: 22,
-              color: iconColor,
-              semanticLabel: '新建收藏夹',
+              tint: iconColor,
+              contentDescription: '新建收藏夹',
             ),
           ),
         ],
@@ -190,17 +186,24 @@ class _LocalFoldersState extends State<LocalFolders> with RequestMixin {
       tooltip: (context, scope) =>
           MiuixPlainTooltip(scope: scope, child: Text(folder.name)),
       child: MiuixCard(
-        cornerRadius: 16,
+        cornerRadius: HkLayout.cardRadius,
         child: MiuixBasicComponent(
           title: folder.name,
           summary: '漫画：${folder.comicCount}',
-          startAction: Icon(Icons.folder, size: 36, color: colors.primary),
+          startAction: Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: MiuixIcon(
+              vector: AppIcons.folder,
+              size: 26,
+              tint: colors.onSurfaceVariantSummary,
+            ),
+          ),
           endActions: [
             MiuixCheckbox(value: folder.favorited, onChanged: (_) => onTap()),
           ],
           insideMargin: const EdgeInsets.symmetric(
             horizontal: 16,
-            vertical: 10,
+            vertical: 12,
           ),
           onClick: enabled ? onTap : null,
           enabled: enabled,
@@ -211,31 +214,22 @@ class _LocalFoldersState extends State<LocalFolders> with RequestMixin {
 
   Widget _buildFolders(List<LocalFolderWithFavorited> folders) {
     if (folders.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 12,
-          children: [
-            MiuixText(
-              '没有收藏夹，新建一个？',
-              style: context.miuixText.body1.copyWith(
-                color: context.miuixColors.onSurfaceVariantSummary,
-              ),
-            ),
-            MiuixButton(
-              onPressed: _createFolderHandler.state.loading
-                  ? null
-                  : _createFolder,
-              colors: MiuixButtonDefaults.buttonColorsPrimary(context),
-              child: const Text('新建'),
-            ),
-          ],
-        ),
+      return MiuixStatusView(
+        compact: true,
+        icon: AppIcons.folder,
+        message: '没有收藏夹，新建一个？',
+        actionLabel: '新建',
+        onAction: _createFolderHandler.state.loading ? null : _createFolder,
       );
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.fromLTRB(
+        HkLayout.pageHorizontal,
+        8,
+        HkLayout.pageHorizontal,
+        8,
+      ),
       itemCount: folders.length,
       separatorBuilder: (context, index) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
@@ -261,7 +255,6 @@ class _LocalFoldersState extends State<LocalFolders> with RequestMixin {
       Success(:final data) => Column(
         children: [
           _header(context),
-          MiuixHorizontalDivider(color: context.miuixColors.dividerLine),
           Expanded(child: _buildFolders(data)),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -277,15 +270,17 @@ class _LocalFoldersState extends State<LocalFolders> with RequestMixin {
         ],
       ),
       Error(:final error) => SizedBox(
-        height: 280,
-        child: ErrorPage(errorMessage: error.toString(), onRetry: _retry),
-      ),
-      _ => const SizedBox(
-        height: 200,
-        child: Center(
-          child: MiuixCircularProgressIndicator(size: 26, strokeWidth: 3),
+        height: 300,
+        child: MiuixStatusView(
+          compact: true,
+          icon: AppIcons.infoCircle,
+          title: '加载失败',
+          message: error.toString(),
+          actionLabel: '重新加载',
+          onAction: _retry,
         ),
       ),
+      _ => const SizedBox(height: 220, child: MiuixLoadingView()),
     };
   }
 }
