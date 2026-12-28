@@ -83,6 +83,16 @@ android {
     }
 }
 
+// The slim release APK targets 64-bit ARM only. Some plugins still bundle tiny
+// JNI helpers for the other ABIs; exclude them from release so the APK does not
+// advertise ABIs for which no Flutter engine is packaged. Debug stays universal.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.add("lib/armeabi-v7a/**")
+        variant.packaging.jniLibs.excludes.add("lib/x86_64/**")
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)

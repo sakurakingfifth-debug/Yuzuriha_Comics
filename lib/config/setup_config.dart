@@ -10,6 +10,9 @@ class SetupConf {
   static late String dataPath;
   static late String appVersion;
 
+  /// Display version without Flutter's `+build` suffix, e.g. `1.2.21+3` → `1.2.21`.
+  static String get appVersionName => appVersion.split('+').first;
+
   static Future<void> initialize() async {
     await initPath();
     final manifest = loadYaml(await rootBundle.loadString('pubspec.yaml'));

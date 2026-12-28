@@ -87,7 +87,7 @@ class _AboutState extends State<About> with RequestMixin {
                 const SizedBox(height: 4),
                 Center(
                   child: MiuixText(
-                    'Version ${SetupConf.appVersion}',
+                    'Version ${SetupConf.appVersionName}',
                     style: text.body2.copyWith(
                       color: colors.onSurfaceVariantSummary,
                       fontWeight: FontWeight.w500,

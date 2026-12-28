@@ -25,7 +25,7 @@ class Settings extends StatelessWidget {
   Widget build(BuildContext context) {
     return MiuixPageScaffold(
       title: '设置',
-      subtitle: 'v${SetupConf.appVersion}',
+      subtitle: 'v${SetupConf.appVersionName}',
       content: (context, padding) => ListView(
         padding: EdgeInsets.fromLTRB(
           HkLayout.pageHorizontal + padding.left,

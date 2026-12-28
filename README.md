@@ -25,6 +25,7 @@
 | 项目 | 值 |
 | --- | --- |
 | 应用名称 | `Yuzuriha  Comics`（按要求保留 `Yuzuriha` 与 `Comics` 之间的两个空格） |
+| 当前版本 | `1.2.21`（`pubspec.yaml` 为 `1.2.21+3`，Android `versionCode` 3；关于页与设置页显示 `1.2.21`） |
 | Android 包名 / namespace | `com.yuzuriha.inori.comics` |
 | targetSdk | 37（Android 17） |
 | minSdk | 28（Android 9） |
@@ -38,6 +39,12 @@
 - 旧版 `mipmap-*/ic_launcher.png`、应用内图标选择预览、登录页圆形 Logo、各平台 `assets/icons/*` 及 Fastlane 图标均已同步为新头像。
 
 ![图标预览](screenshots/miuix/preview_icons.png)
+
+## 版本迭代约定
+
+- 每次迭代将版本号增加 `0.0.01`：版本名最后一段按两位小数加一，例如 `1.2.21` → `1.2.22` → `1.2.23`。
+- 同时把 `pubspec.yaml` 中 `+` 后面的 Flutter 构建号加一（当前 `1.2.21+3`，下一次为 `1.2.22+4`），保证 Android `versionCode` 单调递增。
+- 关于页的 `Version` 与设置页标题副标题只展示版本名（`1.2.21`），不显示构建号；提交前同步更新本节与「验证结果」中的 APK 信息。
 
 ## 本轮重设计（v2）
 
@@ -119,6 +126,8 @@ flutter pub get
 flutter analyze --no-pub lib test
 flutter test --no-pub
 flutter build apk --debug
+# 精简 Release（仅 arm64，R8/资源压缩 + Dart 混淆，符号表另存）
+flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols
 ```
 
 说明：
@@ -127,14 +136,17 @@ flutter build apk --debug
 - 涉及 Miuix 文本输入/浮层的 Widget 测试使用 `test/helpers/miuix_test_host.dart` 的 `miuixTestApp` / `miuixTestAppBuilder`，以复刻 `main.dart` 中 Miuix 输入框所需的 legacy Material 祖先。
 - 本机使用 Rust 交叉编译工具链构建 Android 原生库；Cargo 缓存与 Gradle 缓存均在非 C 盘 NTFS 卷。`cargokit` 针对 AGP 9 `compileSdk 37.0` 的解析问题（`plugin.gradle`）以及 Windows 批处理吞掉失败退出码的问题（`run_build_tool.cmd`）已修复。
 - Windows 主机若没有 MSVC，`nativeapi` 的 host native-assets hook 会让 `flutter test` 在构建前失败；可临时在 `pubspec.yaml` 添加 `hooks.user_defines.cnativeapi.skip_platforms: [windows]` 后再跑测试（不要提交该临时配置）。Android 构建不受影响。
+- Debug 包保留全部 ABI（arm64-v8a / armeabi-v7a / x86_64）；Release 包只打包 arm64-v8a，`androidComponents` 会剔除插件残留的其他 ABI 库，避免 APK 宣称不支持的 ABI。`--split-debug-info` 生成的符号表不随 APK 发布，需与构建产物一起归档用于还原崩溃堆栈。
 
 ## 验证结果
 
 - `flutter analyze --no-pub lib test`：**0 error / 0 warning**（仅 13 个既有 info：12 个 `network/models.dart` 字段命名、1 个测试脚本 `print`）。
-- `flutter test --no-pub`：**131 passed / 0 failed**（在主机测试临时跳过 `cnativeapi` Windows hook 后运行；测试结束后已移除该临时配置）。
-- 最终 Debug APK：`YuzurihaComics-miuix-debug.apk`，165,659,456 bytes，SHA-256 `93f5cca803b6ecf5500d746a35b17f5115f14f2757e6f5b1b8d16c0b6606d9bb`（构建产物同步到 `E:\haka-work\artifacts`）。`aapt2 dump badging` 确认 `package='com.yuzuriha.inori.comics'`、`application-label:'Yuzuriha  Comics'`（双空格）、`minSdkVersion:'28'`、`targetSdkVersion:'37'`、`compileSdkVersion:'37'`；APK 内包含 arm64-v8a / armeabi-v7a / x86_64 三个 ABI 的 `librust_lib_haka_comic.so`，`apksigner verify` 通过（debug 签名），图标入口为 `res/mipmap-anydpi-v26/ic_launcher.xml`。
-- 实机走查（OPPO PLG110，1272×2772，Android 17）：安装并逐页查看首页/搜索/我的/设置首页及滚动、排行榜、主题模式/图片质量等锚定下拉菜单的浅/深色表现与选择、登录页；验证玻璃顶栏滚动后的磨砂模糊与玻璃操作按钮、三段式底栏、字体字重与主题色、切换 tab 后滚动位置/顶栏折叠保持。查看期间 logcat 无 Flutter 异常或布局溢出。离线预览用了本地预览登录态，因此账号数据相关卡片显示加载/错误占位；详情、阅读器、下载等需登录数据的页面由 131 项 Widget 测试覆盖。
-- 关于页实机验证（见 [about.png](screenshots/miuix-v2/about.png)）：标题、简介已改为 `Yuzuriha  Comics`，GitHub 入口指向 `sakurakingfifth-debug/Yuzuriha_Comics`；联网点击「检查更新」成功读取本项目 `main` 分支版本清单并提示「当前已是最新版本」。
+- `flutter test --no-pub`：**132 passed / 0 failed**（在主机测试临时跳过 `cnativeapi` Windows hook 后运行；测试结束后已移除该临时配置）。
+- 最终 Debug APK（保留）：`YuzurihaComics-miuix-debug.apk`，124,444,140 bytes，SHA-256 `27ce8ccac39aa78ac7d6fc3e0d75f9c42e22d46890f8b1b45239e4939134529d`（构建产物同步到 `E:\haka-work\artifacts`）。`aapt2 dump badging` 确认 `package='com.yuzuriha.inori.comics'`、`versionCode='3'`、`versionName='1.2.21'`、`application-label:'Yuzuriha  Comics'`（双空格）、`minSdkVersion:'28'`、`targetSdkVersion:'37'`、`compileSdkVersion:'37'`；APK 内包含 arm64-v8a / armeabi-v7a / x86_64 三个 ABI 的 `librust_lib_haka_comic.so`，`apksigner verify` 通过（debug 签名），图标入口为 `res/mipmap-anydpi-v26/ic_launcher.xml`。
+- 实机走查（OPPO PLG110，1272×2772，Android 17）：安装并逐页查看首页/搜索/我的/设置首页及滚动、排行榜、主题模式/图片质量等锚定下拉菜单的浅/深色表现与选择、登录页；验证玻璃顶栏滚动后的磨砂模糊与玻璃操作按钮、三段式底栏、字体字重与主题色、切换 tab 后滚动位置/顶栏折叠保持。查看期间 logcat 无 Flutter 异常或布局溢出。离线预览用了本地预览登录态，因此账号数据相关卡片显示加载/错误占位；详情、阅读器、下载等需登录数据的页面由 132 项测试覆盖。
+- 关于页与版本实机验证（见 [about.png](screenshots/miuix-v2/about.png)）：标题、简介为 `Yuzuriha  Comics`，版本行显示 `Version 1.2.21`；设置页标题下显示 `v1.2.21`；GitHub 入口指向 `sakurakingfifth-debug/Yuzuriha_Comics`；联网点击「检查更新」成功读取本项目 `main` 分支版本清单并提示「当前已是最新版本」。
+- 精简 Release APK：`YuzurihaComics-1.2.21-arm64-release.apk`，**15,881,445 bytes（约 15.15 MB）**，SHA-256 `4ba94fd8f689e0f890f408e4320d687ed7e2a52516b73af54294e9cac1561bfe`，相比 Debug 包（124,444,140 bytes）减少约 **87.2%**。`aapt2` 确认 `versionCode='3'`、`versionName='1.2.21'`、`native-code: 'arm64-v8a'`、`minSdk 28 / targetSdk 37`；`apksigner` 确认为 debug 证书的 v2 签名（与 Debug 包同一证书，可相互覆盖安装）；APK 内无 `kernel_blob.bin`（AOT `libapp.so` 替代），`classes.dex` 约 0.66 MB，已开启 R8 minify + `shrinkResources`，Rust 库为 release 构建（约 3.3 MB 未压缩）。混淆符号表：`artifacts/symbols/1.2.21-arm64-final/app.android-arm64.symbols`（4,776,432 bytes）。
+- Release 实机回归（OPPO PLG110）：安装精简 Release 包后验证首页、设置、主题模式锚定下拉（System/Light/Dark）、切换 Light 后杀进程重启仍保持、关于页版本与联网检查更新；logcat 无 Flutter 异常、`ClassNotFoundException`/`NoSuchMethodError`。随后 `pm clear` 清除预览数据，设备恢复联网并停在干净登录页。Release 包当前复用 Debug 签名证书，正式发布前应配置 `android/key.properties` 使用独立发布密钥；Debug 包 `YuzurihaComics-miuix-debug.apk` 已保留。
 - 视觉对照：示例 APK 与新版设置页的对照图见 [compare-settings.png](screenshots/miuix-v2/compare-settings.png)；示例原图来自设备实采（`E:\haka-work\device\sample`）。
 
 ## 许可与致谢
