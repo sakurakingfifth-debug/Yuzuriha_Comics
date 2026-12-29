@@ -9,6 +9,8 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +70,7 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RegisterScreen(
     onBack: () -> Unit,
@@ -89,6 +93,13 @@ fun RegisterScreen(
     val random = remember { SecureRandom() }
     val birthday = remember { "${LocalDate.now().year - 18}-01-01" }
     val loading = manualLoading || quickLoading
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
+    val textFieldInsideMargin = if (compactLayout) {
+        DpSize(16.dp, 12.dp)
+    } else {
+        DpSize(20.dp, 16.dp)
+    }
+    val fieldCornerRadius = if (compactLayout) 18.dp else 22.dp
 
     fun showMessage(message: String) {
         scope.launch { snackbarHostState.showSnackbar(message) }
@@ -256,43 +267,77 @@ fun RegisterScreen(
                 .padding(innerPadding)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = if (compactLayout) 12.dp else 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(if (compactLayout) 6.dp else 8.dp))
             Image(
                 painter = painterResource(R.drawable.foreground),
                 contentDescription = "应用图标",
-                modifier = Modifier.size(88.dp).clip(RoundedCornerShape(24.dp)),
+                modifier = Modifier
+                    .size(if (compactLayout) 72.dp else 88.dp)
+                    .clip(RoundedCornerShape(if (compactLayout) 20.dp else 24.dp)),
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(if (compactLayout) 16.dp else 24.dp))
             Column(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
-                RegisterField(nickname, { nickname = it }, "昵称")
-                Spacer(Modifier.height(14.dp))
-                RegisterField(username, { username = it }, "用户名")
-                Spacer(Modifier.height(14.dp))
-                RegisterField(password, { password = it }, "密码", isPassword = true)
-                Spacer(Modifier.height(14.dp))
+                RegisterField(
+                    nickname,
+                    { nickname = it },
+                    "昵称",
+                    insideMargin = textFieldInsideMargin,
+                    cornerRadius = fieldCornerRadius,
+                )
+                Spacer(Modifier.height(if (compactLayout) 10.dp else 14.dp))
+                RegisterField(
+                    username,
+                    { username = it },
+                    "用户名",
+                    insideMargin = textFieldInsideMargin,
+                    cornerRadius = fieldCornerRadius,
+                )
+                Spacer(Modifier.height(if (compactLayout) 10.dp else 14.dp))
+                RegisterField(
+                    password,
+                    { password = it },
+                    "密码",
+                    isPassword = true,
+                    insideMargin = textFieldInsideMargin,
+                    cornerRadius = fieldCornerRadius,
+                )
+                Spacer(Modifier.height(if (compactLayout) 10.dp else 14.dp))
                 RegisterField(
                     confirmPassword,
                     { confirmPassword = it },
                     "确认密码",
                     isPassword = true,
                     imeAction = ImeAction.Done,
+                    insideMargin = textFieldInsideMargin,
+                    cornerRadius = fieldCornerRadius,
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(if (compactLayout) 16.dp else 20.dp))
                 Text(
                     text = "性别：",
                     style = MiuixTheme.textStyles.headline1,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    GenderOption("m", "男", gender) { gender = it }
-                    GenderOption("f", "女", gender) { gender = it }
-                    GenderOption("bot", "机器人", gender) { gender = it }
+                Spacer(Modifier.height(if (compactLayout) 6.dp else 8.dp))
+                if (compactLayout) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        GenderOption("m", "男", gender) { gender = it }
+                        GenderOption("f", "女", gender) { gender = it }
+                        GenderOption("bot", "机器人", gender) { gender = it }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        GenderOption("m", "男", gender) { gender = it }
+                        GenderOption("f", "女", gender) { gender = it }
+                        GenderOption("bot", "机器人", gender) { gender = it }
+                    }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(if (compactLayout) 18.dp else 24.dp))
                 Button(
                     onClick = { submit() },
                     modifier = Modifier.fillMaxWidth(),
@@ -305,7 +350,7 @@ fun RegisterScreen(
                         style = MiuixTheme.textStyles.button,
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(if (compactLayout) 8.dp else 12.dp))
                 val seconds = retrySeconds
                 if (seconds != null) {
                     Text(
@@ -339,7 +384,7 @@ fun RegisterScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(if (compactLayout) 16.dp else 24.dp))
         }
     }
 }
@@ -351,13 +396,15 @@ private fun RegisterField(
     label: String,
     isPassword: Boolean = false,
     imeAction: ImeAction = ImeAction.Next,
+    insideMargin: DpSize,
+    cornerRadius: androidx.compose.ui.unit.Dp,
 ) {
     TextField(
         value = value,
         onValueChange = onValueChange,
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 22.dp,
-        insideMargin = DpSize(20.dp, 16.dp),
+        cornerRadius = cornerRadius,
+        insideMargin = insideMargin,
         label = label,
         useLabelAsPlaceholder = true,
         singleLine = true,

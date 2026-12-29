@@ -4,6 +4,7 @@ package com.yuzuriha.inori.comics.ui.login
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
@@ -85,6 +87,13 @@ fun LoginScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val scrollBehavior = MiuixScrollBehavior()
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
+    val textFieldInsideMargin = if (compactLayout) {
+        DpSize(16.dp, 12.dp)
+    } else {
+        DpSize(20.dp, 16.dp)
+    }
+    val fieldCornerRadius = if (compactLayout) 18.dp else 22.dp
     val enabled = email.isNotEmpty() && password.isNotEmpty() && !loading
 
     fun submit() {
@@ -130,23 +139,25 @@ fun LoginScreen(
                 .padding(innerPadding)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = if (compactLayout) 12.dp else 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (compactLayout) 8.dp else 12.dp))
             Image(
                 painter = painterResource(R.drawable.foreground),
                 contentDescription = "应用图标",
-                modifier = Modifier.size(92.dp).clip(RoundedCornerShape(24.dp)),
+                modifier = Modifier
+                    .size(if (compactLayout) 72.dp else 92.dp)
+                    .clip(RoundedCornerShape(if (compactLayout) 20.dp else 24.dp)),
             )
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(if (compactLayout) 16.dp else 28.dp))
             Column(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
                 TextField(
                     value = email,
                     onValueChange = { email = it },
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 22.dp,
-                    insideMargin = DpSize(20.dp, 16.dp),
+                    cornerRadius = fieldCornerRadius,
+                    insideMargin = textFieldInsideMargin,
                     label = "账号",
                     useLabelAsPlaceholder = true,
                     singleLine = true,
@@ -158,13 +169,13 @@ fun LoginScreen(
                         onNext = { passwordFocus.requestFocus() },
                     ),
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(if (compactLayout) 10.dp else 14.dp))
                 TextField(
                     value = password,
                     onValueChange = { password = it },
                     modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus),
-                    cornerRadius = 22.dp,
-                    insideMargin = DpSize(20.dp, 16.dp),
+                    cornerRadius = fieldCornerRadius,
+                    insideMargin = textFieldInsideMargin,
                     label = "密码",
                     useLabelAsPlaceholder = true,
                     singleLine = true,
@@ -195,7 +206,7 @@ fun LoginScreen(
                         null
                     },
                 )
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(if (compactLayout) 18.dp else 24.dp))
                 Button(
                     onClick = { submit() },
                     modifier = Modifier.fillMaxWidth(),
@@ -208,7 +219,7 @@ fun LoginScreen(
                         style = MiuixTheme.textStyles.button,
                     )
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(if (compactLayout) 6.dp else 10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -261,6 +272,11 @@ fun LoginScreen(
                     onClick = {
                         onApiChange(host.name)
                         showApiDialog = false
+                    },
+                    insideMargin = if (compactLayout) {
+                        PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+                    } else {
+                        PaddingValues(16.dp)
                     },
                 )
             }
