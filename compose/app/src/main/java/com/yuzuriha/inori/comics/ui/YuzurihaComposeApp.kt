@@ -1,9 +1,14 @@
 package com.yuzuriha.inori.comics.ui
 
 import android.content.ActivityNotFoundException
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
+import android.os.Build
+import android.os.CancellationSignal
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuzuriha.inori.comics.AppContainer
 import com.yuzuriha.inori.comics.AppInfo
+import com.yuzuriha.inori.comics.data.AppLockPolicy
+import com.yuzuriha.inori.comics.data.AppLog
 import com.yuzuriha.inori.comics.data.ComicSortType
 import com.yuzuriha.inori.comics.data.Chapter
 import com.yuzuriha.inori.comics.data.Comment
@@ -113,6 +120,73 @@ fun YuzurihaComposeApp(container: AppContainer) {
         var updateVersion by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
+        val activity = context as? Activity
+        val deviceSecure = remember { isDeviceSecure(context) }
+        val lockRequired = remember { current.needAuth }
+        var authorized by remember { mutableStateOf(false) }
+        var verifying by remember { mutableStateOf(false) }
+        val locked = AppLockPolicy.isLocked(lockRequired, deviceSecure, authorized)
+
+        fun requestAuth() {
+            if (verifying) return
+            val host = activity
+            if (host == null) {
+                AppLog.w("App lock skipped", "activity unavailable")
+                authorized = true
+                return
+            }
+            verifying = true
+            try {
+                val callback = object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(
+                        result: BiometricPrompt.AuthenticationResult?,
+                    ) {
+                        verifying = false
+                        authorized = true
+                        AppLog.i("App unlocked")
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        verifying = false
+                        authorized = false
+                        AppLog.w("App unlock failed", "code=$errorCode ${errString ?: ""}")
+                    }
+
+                    override fun onAuthenticationFailed() {
+                        // The prompt stays visible so the user can retry.
+                    }
+                }
+                val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    BiometricPrompt.Builder(host)
+                        .setTitle("身份验证")
+                        .setSubtitle("验证身份以访问应用")
+                        .setAllowedAuthenticators(
+                            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                                BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+                        )
+                        .build()
+                } else {
+                    @Suppress("DEPRECATION")
+                    BiometricPrompt.Builder(host)
+                        .setTitle("身份验证")
+                        .setSubtitle("验证身份以访问应用")
+                        .setDeviceCredentialAllowed(true)
+                        .build()
+                }
+                builder.authenticate(CancellationSignal(), host.mainExecutor, callback)
+            } catch (failure: Exception) {
+                verifying = false
+                AppLog.e("App lock prompt failed", failure.toString())
+            }
+        }
+
+        LaunchedEffect(lockRequired, deviceSecure) {
+            if (lockRequired && !deviceSecure) {
+                AppLog.w("App lock skipped", "device has no secure lock screen")
+            } else if (lockRequired && deviceSecure && !authorized) {
+                requestAuth()
+            }
+        }
 
         LaunchedEffect(current.isLoggedIn) {
             if (!current.isLoggedIn) {
@@ -180,6 +254,9 @@ fun YuzurihaComposeApp(container: AppContainer) {
             }
         }
 
+        BackHandler(enabled = locked) { }
+
+        Box(modifier = Modifier.fillMaxSize()) {
         when {
             !current.isLoggedIn -> {
                 if (route == ROUTE_REGISTER) {
@@ -216,6 +293,9 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 },
                 onPrimaryColorChange = { title ->
                     scope.launch { container.preferences.setPrimaryColor(title) }
+                },
+                onNeedAuthChange = { enabled ->
+                    scope.launch { container.preferences.setNeedAuth(enabled) }
                 },
                 onApiChange = { name ->
                     scope.launch { container.preferences.setApi(name) }
@@ -566,9 +646,14 @@ fun YuzurihaComposeApp(container: AppContainer) {
             )
         }
 
+            if (locked) {
+                AppLockScreen(verifying = verifying, onVerify = { requestAuth() })
+            }
+        }
+
         val version = updateVersion
         WindowDialog(
-            show = version != null,
+            show = !locked && version != null,
             title = "更新",
             summary = "有新版本可用，是否前往下载？",
             onDismissRequest = { updateVersion = null },

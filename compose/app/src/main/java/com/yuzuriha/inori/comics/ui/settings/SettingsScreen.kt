@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.BuildConfig
 import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.AppIconManager
 import com.yuzuriha.inori.comics.data.AppPreferences
 import com.yuzuriha.inori.comics.data.CacheUtils
 import com.yuzuriha.inori.comics.data.ComicBlockMode
@@ -65,6 +66,7 @@ import top.yukonga.miuix.kmp.icon.extended.Notes
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
@@ -76,6 +78,7 @@ fun SettingsScreen(
     onOpenWebDav: () -> Unit,
     onThemeModeChange: (String) -> Unit,
     onPrimaryColorChange: (String) -> Unit,
+    onNeedAuthChange: (Boolean) -> Unit,
     onApiChange: (String) -> Unit,
     onReadModeChange: (String) -> Unit,
     onImageQualityChange: (String) -> Unit,
@@ -113,6 +116,8 @@ fun SettingsScreen(
     }
     val backdrop = rememberMiuixBackdrop()
     val context = LocalContext.current
+    val iconManager = remember { AppIconManager(context) }
+    var modernIcon by remember { mutableStateOf(iconManager.isModern()) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val cacheDir = remember { context.cacheDir }
@@ -188,6 +193,26 @@ fun SettingsScreen(
                         onSelectedIndexChange = { index ->
                             onPrimaryColorChange(themeColors[index])
                         },
+                    )
+                    GlassDropdownPreference(
+                        items = listOf("经典", "现代"),
+                        selectedIndex = if (modernIcon) 1 else 0,
+                        title = "应用图标",
+                        backdrop = backdrop,
+                        summary = "选择启动器图标样式（经典 / 现代）",
+                        onSelectedIndexChange = { index ->
+                            val target = index == 1
+                            if (target != modernIcon) {
+                                iconManager.setModern(target)
+                                modernIcon = iconManager.isModern()
+                            }
+                        },
+                    )
+                    SwitchPreference(
+                        checked = preferences.needAuth,
+                        onCheckedChange = onNeedAuthChange,
+                        title = "身份验证",
+                        summary = "开启后需要验证才能访问应用",
                     )
                 }
 
