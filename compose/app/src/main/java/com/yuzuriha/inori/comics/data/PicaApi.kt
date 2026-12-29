@@ -99,7 +99,11 @@ class PicaApi(
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
-    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+    // PICACG answers 429 "too many requests" for POST/PUT/DELETE requests whose
+    // charset token is lowercase ("charset=utf-8"); OkHttp replaces the request's
+    // Content-Type header with the body's media type, so keep the working uppercase
+    // spelling here (verified against the live API, 2026-12-29).
+    private val jsonMediaType = "application/json; charset=UTF-8".toMediaType()
 
     suspend fun login(email: String, password: String): String {
         val body = json.encodeToString(LoginRequest(email = email, password = password))
