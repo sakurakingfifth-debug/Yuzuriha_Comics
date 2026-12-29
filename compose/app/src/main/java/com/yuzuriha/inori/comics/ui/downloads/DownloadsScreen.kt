@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -129,6 +130,7 @@ fun DownloadsScreen(
     onBack: () -> Unit,
     onOpenReader: (DownloadTask) -> Unit,
     onOpenDetails: (String) -> Unit,
+    onCheckDownloadStorage: suspend () -> String?,
 ) {
     val tasks by downloads.tasks.collectAsStateWithLifecycle()
     val sortOrder = DownloadTaskSortOrder.fromName(sortOrderName)
@@ -145,11 +147,15 @@ fun DownloadsScreen(
     var contextAnchor by remember { mutableStateOf(Offset.Zero) }
     var contextMenuAlign by remember { mutableStateOf(PopupPositionProvider.Align.TopEnd) }
     var contextOrigin by remember { mutableStateOf(Offset.Zero) }
+    var storageError by remember { mutableStateOf<String?>(null) }
     val scrollBehavior = MiuixScrollBehavior()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    LaunchedEffect(Unit) {
+        storageError = runCatching { onCheckDownloadStorage() }.getOrNull()
+    }
     var importing by remember { mutableStateOf(false) }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
@@ -525,6 +531,29 @@ fun DownloadsScreen(
                         }
                     },
                 )
+            }
+            if (storageError != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MiuixTheme.colorScheme.errorContainer.copy(alpha = 0.6f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = "下载位置访问权限已失效",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onErrorContainer,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "请到设置 → 下载路径重新选择同一文件夹，或恢复默认位置",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onErrorContainer,
+                    )
+                }
             }
             Box(modifier = Modifier.fillMaxSize()) {
                 when {

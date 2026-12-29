@@ -91,6 +91,7 @@ fun SettingsScreen(
     downloadTreeName: String,
     onChangeDownloadStorage: suspend (String, String, (StorageMigrationProgress) -> Unit) -> String,
     onResetDownloadStorage: suspend ((StorageMigrationProgress) -> Unit) -> String,
+    onCheckDownloadStorage: suspend () -> String?,
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenWebDav: () -> Unit,
@@ -150,7 +151,14 @@ fun SettingsScreen(
     var pendingReset by remember { mutableStateOf(false) }
     var migratingStorage by remember { mutableStateOf(false) }
     var storageProgress by remember { mutableStateOf<StorageMigrationProgress?>(null) }
+    var downloadStorageError by remember { mutableStateOf<String?>(null) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+
+    LaunchedEffect(downloadTreeName, migratingStorage) {
+        if (!migratingStorage) {
+            downloadStorageError = runCatching { onCheckDownloadStorage() }.getOrNull()
+        }
+    }
 
     fun runStorageChange(block: suspend ((StorageMigrationProgress) -> Unit) -> String) {
         if (migratingStorage) return
@@ -179,6 +187,7 @@ fun SettingsScreen(
         ActivityResultContracts.OpenDocumentTree(),
     ) { uri ->
         if (uri != null) {
+            val sameAsCurrent = uri.toString() == preferences.androidDownloadTreeUri
             val granted = runCatching {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
@@ -187,7 +196,18 @@ fun SettingsScreen(
             }.isSuccess
             if (!granted) {
                 scope.launch {
-                    snackbarHostState.showSnackbar("无法获取所选文件夹的访问权限，请重试")
+                    snackbarHostState.showSnackbar(
+                        if (sameAsCurrent) {
+                            "无法恢复下载位置访问权限"
+                        } else {
+                            "无法获取所选文件夹的访问权限，请重试"
+                        },
+                    )
+                }
+            } else if (sameAsCurrent) {
+                val name = SafDownloadStorage.displayName(context, uri)
+                runStorageChange { onProgress ->
+                    onChangeDownloadStorage(uri.toString(), name, onProgress)
                 }
             } else {
                 pendingTree = uri to SafDownloadStorage.displayName(context, uri)
@@ -464,7 +484,11 @@ fun SettingsScreen(
                 ) {
                     BasicComponent(
                         title = "下载路径",
-                        summary = "当前：${downloadTreeName.ifBlank { "默认位置" }} · 更改会迁移已有下载",
+                        summary = if (downloadStorageError != null) {
+                            "当前：${downloadTreeName.ifBlank { "默认位置" }} · 访问权限已失效，点击重新选择或恢复默认"
+                        } else {
+                            "当前：${downloadTreeName.ifBlank { "默认位置" }} · 更改会迁移已有下载"
+                        },
                         startAction = {
                             Icon(
                                 imageVector = MiuixIcons.Folder,
@@ -654,7 +678,9 @@ fun SettingsScreen(
     WindowDialog(
         show = showDownloadPathDialog,
         title = "下载路径",
-        summary = "漫画会保存到所选文件夹；更改位置时会迁移现有下载内容。",
+        summary = downloadStorageError?.let { error ->
+            "当前下载位置访问权限已失效（$error）。请重新选择同一文件夹恢复授权，或恢复默认位置。"
+        } ?: "漫画会保存到所选文件夹；更改位置时会迁移现有下载内容。",
         onDismissRequest = { showDownloadPathDialog = false },
     ) {
         Column {

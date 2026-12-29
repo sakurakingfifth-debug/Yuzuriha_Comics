@@ -242,6 +242,22 @@ class DownloadManager(
     }
 
     /**
+     * Checks whether the active download storage is still usable (for a SAF
+     * tree this verifies the persisted read/write grant and that the root
+     * document is still a directory). Returns null when available, otherwise
+     * the user-facing error message.
+     */
+    suspend fun checkStorageAccess(): String? = withContext(Dispatchers.IO) {
+        try {
+            _storage.value.ensureReady()
+            null
+        } catch (failure: Exception) {
+            AppLog.w("Current download storage unavailable", failure.message ?: "")
+            failure.message ?: "下载位置不可用"
+        }
+    }
+
+    /**
      * Switches the download root, copying all existing images and directories
      * into the new storage, verifying file count/byte sizes, persisting the
      * Flutter-compatible tree keys, and finally removing the migrated source
@@ -254,7 +270,22 @@ class DownloadManager(
     ): String = withContext(Dispatchers.IO) {
         val current = _storage.value
         if (current.locationId == newStorage.locationId) {
-            return@withContext "当前已使用该下载目录"
+            if (newStorage !is SafDownloadStorage) {
+                return@withContext "当前已使用该下载目录"
+            }
+            // Mirrors Flutter's _reauthorizeCurrentLocation: re-selecting the
+            // same SAF folder refreshes the persisted grant (done by the
+            // folder picker callback) and verifies the tree again.
+            return@withContext try {
+                newStorage.ensureReady()
+                _storage.value = newStorage
+                preferences.saveDownloadTree(newStorage.treeUri.toString(), newStorage.description)
+                AppLog.i("Download storage reauthorized", newStorage.description)
+                "下载位置访问权限已恢复"
+            } catch (failure: Exception) {
+                AppLog.w("Download storage reauthorization failed", failure.message ?: "")
+                "无法恢复下载位置访问权限：${failure.message ?: "未知错误"}"
+            }
         }
         if (current.conflictsWith(newStorage)) {
             return@withContext "请选择与当前下载目录不同、且互不包含的文件夹"

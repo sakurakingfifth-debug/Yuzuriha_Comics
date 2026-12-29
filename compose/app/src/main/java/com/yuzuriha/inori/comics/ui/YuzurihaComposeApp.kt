@@ -300,6 +300,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                         onProgress,
                     )
                 },
+                onCheckDownloadStorage = { container.downloads.checkStorageAccess() },
                 onBack = { route = ROUTE_MAIN },
                 onOpenAbout = { route = ROUTE_ABOUT },
                 onOpenWebDav = { route = ROUTE_WEBDAV },
@@ -570,6 +571,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     detailReturnRoute = ROUTE_DOWNLOADS
                     route = ROUTE_DETAIL
                 },
+                onCheckDownloadStorage = { container.downloads.checkStorageAccess() },
             )
 
             route == ROUTE_LOCAL_FAVORITES -> LocalFavoritesScreen(
