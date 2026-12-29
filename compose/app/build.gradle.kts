@@ -33,7 +33,7 @@ val hasReleaseSigning = releaseSigningPropertiesFile.exists() &&
 // Release rehearsals and the final package switch can override these without
 // editing this file, e.g.:
 //   -PcomposeApplicationId=com.yuzuriha.inori.comics
-//   -PcomposeVersionCode=5 -PcomposeVersionName=1.2.23
+//   -PcomposeVersionCode=6 -PcomposeVersionName=1.2.24
 val composeApplicationId = providers.gradleProperty("composeApplicationId").orNull
     ?.trim()
     .orEmpty()
@@ -41,11 +41,11 @@ val composeApplicationId = providers.gradleProperty("composeApplicationId").orNu
 val composeVersionCode = providers.gradleProperty("composeVersionCode").orNull
     ?.trim()
     ?.toIntOrNull()
-    ?: 4
+    ?: 5
 val composeVersionName = providers.gradleProperty("composeVersionName").orNull
     ?.trim()
     .orEmpty()
-    .ifEmpty { "1.2.22" }
+    .ifEmpty { "1.2.23" }
 require(composeVersionCode > 0) { "composeVersionCode must be a positive integer" }
 require(
     Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$").matches(composeApplicationId),

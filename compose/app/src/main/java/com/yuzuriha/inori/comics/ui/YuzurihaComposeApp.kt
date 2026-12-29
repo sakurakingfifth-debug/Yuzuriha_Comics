@@ -29,6 +29,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuzuriha.inori.comics.AppContainer
@@ -82,6 +84,7 @@ import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
+import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
@@ -232,6 +235,15 @@ fun YuzurihaComposeApp(container: AppContainer) {
         // MiuixDefault slide + leading corner clip + 0.5 scrim, or the AOSP
         // "CrossActivity" card style (all-corner clip, platform scrim amounts);
         // the platform predictive back gesture drives the active transition.
+        // In-app interactive swipe-to-dismiss (same idea as the sample's "Enable Swipe Back"):
+        // ColorOS does not forward predictive-back progress events to TYPE_CALLBACK apps, so
+        // the finger-following transition is driven by Miuix nav's own swipe recognizer.
+        // Directions are physical and follow the layout direction.
+        val swipeBackDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
+            NavSwipeDirection.RightToLeft
+        } else {
+            NavSwipeDirection.LeftToRight
+        }
         val navCornerRadius = rememberNavSystemCornerRadius()
         val navBackdrop = MiuixTheme.colorScheme.surface
         val isCrossActivityStyle = current.navTransitionStyleOption == NavTransitionStyle.Aosp
@@ -268,7 +280,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 },
                 effects = navEffects,
             ) {
-                entry<AppRoute.Login> {
+                entry<AppRoute.Login>(swipeDismiss = swipeBackDirection) {
                     key(prefillEmail, prefillPassword) {
                         LoginScreen(
                             initialEmail = prefillEmail ?: current.email,
@@ -283,7 +295,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     }
                 }
 
-                entry<AppRoute.Register> {
+                entry<AppRoute.Register>(swipeDismiss = swipeBackDirection) {
                     RegisterScreen(
                         onBack = { navigator.pop() },
                         onRegister = { payload -> container.auth.register(payload) },
@@ -295,7 +307,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.Main> {
+                entry<AppRoute.Main>(swipeDismiss = swipeBackDirection) {
                     MainScaffold(
                         email = current.email,
                         picaApi = container.picaApi,
@@ -336,7 +348,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.Settings> {
+                entry<AppRoute.Settings>(swipeDismiss = swipeBackDirection) {
                     SettingsScreen(
                         preferences = current,
                         downloadTreeName = current.androidDownloadTreeName,
@@ -402,7 +414,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.VisibleCategories> {
+                entry<AppRoute.VisibleCategories>(swipeDismiss = swipeBackDirection) {
                     VisibleCategoriesScreen(
                         visibleCategories = current.visibleCategories,
                         onChange = { list ->
@@ -412,14 +424,14 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.BlockSettings> {
+                entry<AppRoute.BlockSettings>(swipeDismiss = swipeBackDirection) {
                     BlockSettingsScreen(
                         repository = container.contentBlocks,
                         onBack = { navigator.pop() },
                     )
                 }
 
-                entry<AppRoute.ProxySettings> {
+                entry<AppRoute.ProxySettings>(swipeDismiss = swipeBackDirection) {
                     ProxySettingsScreen(
                         preferences = current,
                         onSave = { settings ->
@@ -429,13 +441,13 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.Logs> {
+                entry<AppRoute.Logs>(swipeDismiss = swipeBackDirection) {
                     LogsScreen(
                         onBack = { navigator.pop() },
                     )
                 }
 
-                entry<AppRoute.About> {
+                entry<AppRoute.About>(swipeDismiss = swipeBackDirection) {
                     AboutScreen(
                         onBack = { navigator.pop() },
                         checkUpdate = current.checkUpdate,
@@ -446,7 +458,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.WebDav> {
+                entry<AppRoute.WebDav>(swipeDismiss = swipeBackDirection) {
                     WebDavScreen(
                         preferences = current,
                         backups = container.backupManager,
@@ -457,7 +469,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.Comics> { route ->
+                entry<AppRoute.Comics>(swipeDismiss = swipeBackDirection) { route ->
                     ComicsScreen(
                         title = route.category ?: "最近更新",
                         category = route.category,
@@ -472,7 +484,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.Rank> {
+                entry<AppRoute.Rank>(swipeDismiss = swipeBackDirection) {
                     RankScreen(
                         api = container.picaApi,
                         apiHost = current.apiHost,
@@ -484,7 +496,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.SearchResults> { route ->
+                entry<AppRoute.SearchResults>(swipeDismiss = swipeBackDirection) { route ->
                     SearchResultsScreen(
                         keyword = route.keyword,
                         initialSortName = route.sortName,
@@ -500,7 +512,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.Detail> { route ->
+                entry<AppRoute.Detail>(swipeDismiss = swipeBackDirection) { route ->
                     ComicDetailScreen(
                         comicId = route.comicId,
                         api = container.picaApi,
@@ -545,6 +557,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 }
 
                 entry<AppRoute.Reader>(
+                    swipeDismiss = NavSwipeDirection.None,
                     contentKey = { "reader:${it.comicId}:${it.chapterIndex}:${it.initialPage}" },
                 ) { route ->
                     ReaderScreen(
@@ -584,7 +597,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.History> {
+                entry<AppRoute.History>(swipeDismiss = swipeBackDirection) {
                     HistoryScreen(
                         store = container.readingHistory,
                         apiHost = current.apiHost,
@@ -593,7 +606,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.Favorites> {
+                entry<AppRoute.Favorites>(swipeDismiss = swipeBackDirection) {
                     FavoritesScreen(
                         api = container.picaApi,
                         apiHost = current.apiHost,
@@ -606,6 +619,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 }
 
                 entry<AppRoute.DownloadSelect>(
+                    swipeDismiss = swipeBackDirection,
                     contentKey = { "download_select:${it.comicId}" },
                 ) { route ->
                     DownloadSelectScreen(
@@ -619,7 +633,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.Downloads> {
+                entry<AppRoute.Downloads>(swipeDismiss = swipeBackDirection) {
                     DownloadsScreen(
                         downloads = container.downloads,
                         apiHost = current.apiHost,
@@ -650,7 +664,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.LocalFavorites> {
+                entry<AppRoute.LocalFavorites>(swipeDismiss = swipeBackDirection) {
                     LocalFavoritesScreen(
                         store = container.localFavorites,
                         apiHost = current.apiHost,
@@ -662,6 +676,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 }
 
                 entry<AppRoute.SubComments>(
+                    swipeDismiss = swipeBackDirection,
                     contentKey = { "sub_comments:${it.parent.uid.ifBlank { it.parent.id }}" },
                 ) { route ->
                     SubCommentsScreen(
@@ -672,7 +687,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.Random> {
+                entry<AppRoute.Random>(swipeDismiss = swipeBackDirection) {
                     RandomScreen(
                         api = container.picaApi,
                         apiHost = current.apiHost,
@@ -684,7 +699,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.BoardComments> {
+                entry<AppRoute.BoardComments>(swipeDismiss = swipeBackDirection) {
                     ComicCommentsScreen(
                         comicId = BOARD_COMIC_ID,
                         api = container.picaApi,
@@ -696,7 +711,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.Notifications> {
+                entry<AppRoute.Notifications>(swipeDismiss = swipeBackDirection) {
                     NotificationsScreen(
                         api = container.picaApi,
                         apiHost = current.apiHost,
@@ -704,7 +719,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.PersonalComments> {
+                entry<AppRoute.PersonalComments>(swipeDismiss = swipeBackDirection) {
                     PersonalCommentsScreen(
                         api = container.picaApi,
                         apiHost = current.apiHost,
@@ -716,7 +731,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 }
 
-                entry<AppRoute.ProfileEditor> {
+                entry<AppRoute.ProfileEditor>(swipeDismiss = swipeBackDirection) {
                     ProfileEditorScreen(
                         api = container.picaApi,
                         apiHost = current.apiHost,
