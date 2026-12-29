@@ -39,6 +39,7 @@ class PreferencesRepository(context: Context) {
         imageQuality = prefs[Keys.imageQuality] ?: "original",
         api = prefs[Keys.api] ?: "go2778",
         checkUpdate = prefs[Keys.checkUpdate] ?: true,
+        searchHistory = FlutterStringListCodec.decode(prefs[Keys.searchHistory]),
     )
 
     suspend fun saveLogin(email: String, password: String, token: String) {
@@ -73,6 +74,23 @@ class PreferencesRepository(context: Context) {
         dataStore.edit { prefs -> prefs[Keys.checkUpdate] = enabled }
     }
 
+    suspend fun addSearchHistory(keyword: String) {
+        if (keyword.isEmpty()) return
+        dataStore.edit { prefs ->
+            val history = FlutterStringListCodec.decode(prefs[Keys.searchHistory]).toMutableList()
+            history.remove(keyword)
+            history.add(0, keyword)
+            while (history.size > 20) history.removeAt(history.lastIndex)
+            prefs[Keys.searchHistory] = FlutterStringListCodec.encode(history)
+        }
+    }
+
+    suspend fun clearSearchHistory() {
+        dataStore.edit { prefs ->
+            prefs[Keys.searchHistory] = FlutterStringListCodec.encode(emptyList())
+        }
+    }
+
     private object Keys {
         val email = stringPreferencesKey("email")
         val password = stringPreferencesKey("password")
@@ -82,6 +100,7 @@ class PreferencesRepository(context: Context) {
         val imageQuality = stringPreferencesKey("imageQuality")
         val api = stringPreferencesKey("api")
         val checkUpdate = booleanPreferencesKey("checkUpdate")
+        val searchHistory = stringPreferencesKey("search_history")
     }
 
     companion object {

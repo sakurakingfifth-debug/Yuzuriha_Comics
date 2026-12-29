@@ -62,6 +62,13 @@ private data class RegisterRequest(
     val answer3: String = "6",
 )
 
+@Serializable
+private data class SearchRequest(
+    val keyword: String,
+    val sort: String,
+    val categories: List<String>? = null,
+)
+
 /**
  * Port of the Flutter client's PICACG request signing and login endpoint.
  * Only the calls needed by the current migration stage are implemented here.
@@ -123,6 +130,35 @@ class PicaApi(private val preferences: PreferencesRepository) {
         return envelope.data?.comics.orEmpty()
     }
 
+    suspend fun fetchHotSearchWords(): List<String> {
+        val raw = request("GET", "keywords")
+        val envelope = json.decodeFromString<ApiEnvelope<HotSearchWordsData>>(raw)
+        return envelope.data?.keywords.orEmpty()
+    }
+
+    suspend fun searchComics(
+        keyword: String,
+        page: Int,
+        sort: ComicSortType,
+        categories: Set<String> = emptySet(),
+    ): SearchComicsData {
+        val body = json.encodeToString(
+            SearchRequest(
+                keyword = keyword,
+                sort = sort.value,
+                categories = categories.takeIf { it.isNotEmpty() }?.toList(),
+            ),
+        )
+        val raw = request(
+            "POST",
+            "comics/advanced-search",
+            body = body,
+            query = mapOf("page" to page.toString()),
+        )
+        val envelope = json.decodeFromString<ApiEnvelope<SearchEnvelopeData>>(raw)
+        return envelope.data?.comics ?: throw ApiException("搜索结果响应为空")
+    }
+
     private suspend fun request(
         method: String,
         path: String,
@@ -138,7 +174,7 @@ class PicaApi(private val preferences: PreferencesRepository) {
                     code == 200 -> return@withContext raw.ifBlank { throw ApiException("Empty data") }
                     code == 400 -> throw ApiException(parseMessage(raw) ?: "请求失败")
                     code == 401 -> {
-                        if (path !in AUTH_PATHS) {
+                        if (path.substringBefore('?') !in AUTH_PATHS) {
                             unauthorizedEvents.tryEmit(Unit)
                         }
                         throw UnauthorizedException(parseMessage(raw) ?: "登录失效")
@@ -169,14 +205,16 @@ class PicaApi(private val preferences: PreferencesRepository) {
     ): Pair<Int, String> {
         val prefs = preferences.preferences.first()
         val base = prefs.apiHost.host.toHttpUrl()
-        val urlBuilder = base.newBuilder().encodedPath("/" + path.trimStart('/'))
+        val rawPath = path.substringBefore('?')
+        val inlineQuery = path.substringAfter('?', missingDelimiterValue = "")
+        val urlBuilder = base.newBuilder().encodedPath("/" + rawPath.trimStart('/'))
+        if (inlineQuery.isNotEmpty()) {
+            urlBuilder.encodedQuery(inlineQuery)
+        }
         query?.forEach { (key, value) -> urlBuilder.addQueryParameter(key, value) }
         val url = urlBuilder.build()
-        val signPath = if (method == "GET") {
-            url.encodedPath.removePrefix("/") + (url.encodedQuery?.let { "?$it" } ?: "")
-        } else {
-            path.trimStart('/')
-        }
+        val signPath = url.encodedPath.removePrefix("/") +
+            (url.encodedQuery?.let { "?$it" } ?: "")
         val time = (System.currentTimeMillis() / 1000).toString()
         val signature = sign(method, signPath, time, NONCE)
         val requestBuilder = Request.Builder()

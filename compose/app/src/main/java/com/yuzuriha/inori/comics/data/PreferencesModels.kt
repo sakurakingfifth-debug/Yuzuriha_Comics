@@ -68,6 +68,7 @@ data class AppPreferences(
     val imageQuality: String = "original",
     val api: String = "go2778",
     val checkUpdate: Boolean = true,
+    val searchHistory: List<String> = emptyList(),
 ) {
     val isLoggedIn: Boolean get() = token.isNotEmpty()
     val apiHost: ApiHost get() = ApiHost.fromName(api)

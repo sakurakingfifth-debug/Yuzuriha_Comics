@@ -84,6 +84,48 @@ data class RankEnvelopeData(
     val comics: List<Doc> = emptyList(),
 )
 
+@Serializable
+data class SearchComic(
+    @SerialName("_id") val uid: String = "",
+    val title: String = "",
+    val author: String = "",
+    val thumb: ImageDetail? = null,
+    val finished: Boolean = false,
+    val totalViews: Int? = null,
+    val categories: List<String> = emptyList(),
+    val tags: List<String> = emptyList(),
+) {
+    fun toDoc(): Doc = Doc(
+        uid = uid,
+        title = title,
+        author = author,
+        thumb = thumb,
+        finished = finished,
+        totalViews = totalViews,
+        categories = categories,
+        tags = tags,
+    )
+}
+
+@Serializable
+data class SearchComicsData(
+    val docs: List<SearchComic> = emptyList(),
+    val total: Int = 0,
+    val limit: Int = 0,
+    val page: Int = 0,
+    val pages: Int = 0,
+)
+
+@Serializable
+data class SearchEnvelopeData(
+    val comics: SearchComicsData = SearchComicsData(),
+)
+
+@Serializable
+data class HotSearchWordsData(
+    val keywords: List<String> = emptyList(),
+)
+
 enum class ComicSortType(val title: String, val value: String) {
     dd("新到旧", "dd"),
     da("旧到新", "da"),

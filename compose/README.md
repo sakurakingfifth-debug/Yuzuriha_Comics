@@ -13,8 +13,9 @@
 - **线路切换**：登录页右上角「更多」弹窗与设置页「哔咔」分组均可选择 7 条 API 线路（官方直连、分流 2–6、分流 1 备选），写回 Flutter 兼容的 `api` 键；登录请求实时读取当前线路。
 - **主框架**：miuix 大标题顶栏 + `NavigationBar` 三 tab（漫画/搜索/我的）；首页为搜索入口 + 快捷入口 + 真实分类网格；我的页展示登录邮箱并提供设置入口；搜索 tab 仍为占位，等待下一阶段接入。
 - **漫画目录（进行中）**：接入 `GET categories`（过滤 `isWeb`）、`GET comics`（分类/分页/排序）与 `GET comics/leaderboard`（日榜/周榜/月榜），使用 Coil 3 加载封面图；首页分类网格带加载/失败/重试状态，点击分类进入漫画列表；「最近更新」进入全部漫画列表，支持新到旧/旧到新/最多喜欢/最多观看排序与分页「加载更多」；「排行榜」页面可切换日/周/月榜并展示带名次的漫画卡片。漫画详情跳转仍为占位提示。
+- **搜索**：搜索 tab 提供搜索框、排序筛选弹窗（排序按钮在非默认排序时高亮）、`GET keywords` 热门搜索词（加载/失败重试）；搜索历史保存在 DataStore 的 `search_history` 键（与 Flutter 版相同的 `VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIGxpc3Qu!`+JSON 数组编码，最多 20 条、去重置顶、可确认清除）。提交后进入搜索结果页，调用 `POST comics/advanced-search?page=N`，支持排序切换、分页「加载更多」、加载/失败重试/空结果状态。分类筛选暂未接入。
 - **设置与关于**：主题模式/主题颜色使用 miuix `WindowDropdownPreference` 锚定下拉（选择 System/Light/Dark 与主题颜色即时生效并持久化）；关于页显示版本 `1.2.21`、项目简介、自有仓库 GitHub 链接、`SwitchPreference`「启动时检查更新」与手动检查更新（jsDelivr → GitHub raw，版本比较忽略 `+build`；离线/失败提示「获取版本信息失败」，最新提示「当前已是最新版本」）。启动时若开启开关且远端版本更新，会弹出 miuix `WindowDialog` 提供取消/前往 Releases。
-- **单元测试**：`PicaProtocolTest` 校验 POST/GET 签名测试向量及 SemVer 版本比较；`CatalogProtocolTest` 校验分类/漫画/排行 JSON 解析、宽松默认值、查询参数与图片线路重写。
+- **单元测试**：`PicaProtocolTest` 校验 POST/GET 签名测试向量及 SemVer 版本比较；`CatalogProtocolTest` 校验分类/漫画/排行 JSON 解析、宽松默认值、查询参数与图片线路重写；`SearchProtocolTest` 校验搜索响应解析（忽略字符串型 likesCount/totalLikes）与 Flutter 字符串列表编码。
 
 ## 验证记录
 
@@ -24,6 +25,7 @@
 - 登录接口：设备经 Clash 出口访问 `go2778` 及切换到官方直连 `picacomic` 时服务端均返回 HTTP 429 `too many requests`（App 已原样展示该消息，logcat 记录 `PicaApi : HTTP 429`）；同一签名请求从无代理主机直连返回 400 `invalid email or password`，签名测试向量与 Dart 实现一致。线路切换本身已实机验证生效，真实账号登录待用户凭据/可用出口验证。
 - 401 统一登出：用预览 token 注入会话后启动，首页请求 `GET categories` 返回 HTTP 401（logcat 记录 `PicaApi : HTTP 401`），应用自动清除 token 并回到登录页，原邮箱保持回填；未出现崩溃。
 - 目录页面离线验证：飞行模式下进入主页，分类区域显示「正在加载分类」（离线重试超时后切换失败卡片），可正常进入「排行榜」（日榜/周榜/月榜）与「最近更新」页面；请求失败后正确显示「排行榜加载失败 / 漫画加载失败」与「重新加载」按钮，漫画列表右上角排序弹窗可正常展开并显示当前选中项，返回键正常。真实分类/漫画/排行数据渲染与图片加载因缺少可用账号 token 尚未实机确认，协议解析由单元测试覆盖。
+- 搜索离线验证：飞行模式 + 预览 token 进入搜索 tab，搜索框、筛选按钮与热门搜索加载/失败重试卡片显示正常；输入 `test` 并通过搜索图标提交后进入「正在搜索 test」结果页，返回后搜索历史出现 `test` 标签；清除历史确认弹窗可用，确认后历史标签与「搜索历史」分组消失。真实搜索结果/热门词数据渲染与图片加载同样待有效 token 验证。
 - 调试阶段截图在 `E:\haka-work\device\final\`（`compose-login.png`、`compose-offline-home.png`、`compose-offline-settings2.png`、`compose-offline-dropdown2.png`、`compose-offline-about.png`、`compose-online-about-check.png` 等）。
 
 ## 构建
@@ -45,7 +47,7 @@ Set-Location E:\haka-work\project\compose
 ## 后续路线
 
 1. **核心补全**：代理设置、随机本子、留言板、搜索与筛选、真实账号登录成功验证。
-2. **漫画目录后续**：真实数据渲染实机确认、搜索页与搜索历史、详情跳转。
+2. **漫画目录后续**：真实数据渲染实机确认、搜索分类筛选、随机本子/留言板、详情跳转。
 3. **详情与阅读**：漫画详情、章节、评论与子评论、图片阅读器（翻页模式、进度保存、预加载）。
 4. **本地能力**：收藏/历史、下载任务、WebDAV、导入导出、通知与生物识别锁。
 5. **对等发布**：R8 精简 Release、版本迭代 0.0.01 规则、正式包名/签名与旧数据迁移、功能对等后替换 Flutter 版。

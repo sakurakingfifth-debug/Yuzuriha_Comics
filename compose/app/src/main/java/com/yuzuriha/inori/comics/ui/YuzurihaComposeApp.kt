@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuzuriha.inori.comics.AppContainer
 import com.yuzuriha.inori.comics.AppInfo
+import com.yuzuriha.inori.comics.data.ComicSortType
 import com.yuzuriha.inori.comics.data.UpdateCheckResult
 import com.yuzuriha.inori.comics.ui.about.AboutScreen
 import com.yuzuriha.inori.comics.ui.comics.ComicsScreen
@@ -34,6 +35,7 @@ import com.yuzuriha.inori.comics.ui.login.LoginScreen
 import com.yuzuriha.inori.comics.ui.main.MainScaffold
 import com.yuzuriha.inori.comics.ui.rank.RankScreen
 import com.yuzuriha.inori.comics.ui.register.RegisterScreen
+import com.yuzuriha.inori.comics.ui.search.SearchResultsScreen
 import com.yuzuriha.inori.comics.ui.settings.SettingsScreen
 import com.yuzuriha.inori.comics.ui.theme.YuzurihaTheme
 import kotlinx.coroutines.launch
@@ -69,6 +71,8 @@ fun YuzurihaComposeApp(container: AppContainer) {
         var prefillEmail by rememberSaveable { mutableStateOf<String?>(null) }
         var prefillPassword by rememberSaveable { mutableStateOf<String?>(null) }
         var comicsCategory by rememberSaveable { mutableStateOf<String?>(null) }
+        var searchKeyword by rememberSaveable { mutableStateOf("") }
+        var searchSortName by rememberSaveable { mutableStateOf(ComicSortType.dd.value) }
         var startupChecked by rememberSaveable { mutableStateOf(false) }
         var updateVersion by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
@@ -175,6 +179,14 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onBack = { route = ROUTE_MAIN },
             )
 
+            route == ROUTE_SEARCH_RESULTS -> SearchResultsScreen(
+                keyword = searchKeyword,
+                initialSortName = searchSortName,
+                api = container.picaApi,
+                apiHost = current.apiHost,
+                onBack = { route = ROUTE_MAIN },
+            )
+
             else -> MainScaffold(
                 selectedTab = selectedTab,
                 onSelectTab = { selectedTab = it },
@@ -187,6 +199,18 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     route = ROUTE_COMICS
                 },
                 onOpenRank = { route = ROUTE_RANK },
+                searchHistory = current.searchHistory,
+                onAddSearchHistory = { keyword ->
+                    scope.launch { container.preferences.addSearchHistory(keyword) }
+                },
+                onClearSearchHistory = {
+                    scope.launch { container.preferences.clearSearchHistory() }
+                },
+                onStartSearch = { keyword, sortName ->
+                    searchKeyword = keyword
+                    searchSortName = sortName
+                    route = ROUTE_SEARCH_RESULTS
+                },
             )
         }
 
@@ -245,3 +269,4 @@ private const val ROUTE_ABOUT = "about"
 private const val ROUTE_REGISTER = "register"
 private const val ROUTE_COMICS = "comics"
 private const val ROUTE_RANK = "rank"
+private const val ROUTE_SEARCH_RESULTS = "search_results"

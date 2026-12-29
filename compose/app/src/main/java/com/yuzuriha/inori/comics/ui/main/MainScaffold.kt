@@ -43,6 +43,7 @@ import com.yuzuriha.inori.comics.data.PicaApi
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
 import com.yuzuriha.inori.comics.ui.components.RemoteImage
+import com.yuzuriha.inori.comics.ui.search.SearchLanding
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
@@ -79,6 +80,10 @@ fun MainScaffold(
     onOpenSettings: () -> Unit,
     onOpenComics: (String?) -> Unit,
     onOpenRank: () -> Unit,
+    searchHistory: List<String>,
+    onAddSearchHistory: (String) -> Unit,
+    onClearSearchHistory: () -> Unit,
+    onStartSearch: (keyword: String, sortName: String) -> Unit,
 ) {
     val scrollBehaviors = listOf(
         MiuixScrollBehavior(),
@@ -171,9 +176,14 @@ fun MainScaffold(
                     api = picaApi,
                     apiHost = apiHost,
                 )
-                1 -> SearchTab(
+                1 -> SearchLanding(
                     scrollBehavior = scrollBehaviors[1],
-                    onPending = ::pending,
+                    api = picaApi,
+                    apiHost = apiHost,
+                    searchHistory = searchHistory,
+                    onAddHistory = onAddSearchHistory,
+                    onClearHistory = onClearSearchHistory,
+                    onSearch = onStartSearch,
                 )
                 else -> MineTab(
                     scrollBehavior = scrollBehaviors[2],
@@ -388,61 +398,6 @@ private fun QuickEntry(
         },
         onClick = onClick,
     )
-}
-
-@Composable
-private fun SearchTab(
-    scrollBehavior: ScrollBehavior,
-    onPending: (String) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(top = 8.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 24.dp,
-            insideMargin = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = MiuixIcons.Search,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = "搜索功能将在下一阶段接入",
-                    style = MiuixTheme.textStyles.body1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-        }
-        Card(
-            onClick = { onPending("搜索") },
-            modifier = Modifier.fillMaxWidth(),
-            insideMargin = PaddingValues(0.dp),
-        ) {
-            BasicComponent(
-                title = "搜索历史",
-                summary = "搜索接口、筛选与历史记录将随后迁移",
-                endActions = {
-                    Icon(
-                        imageVector = MiuixIcons.ChevronForward,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                    )
-                },
-            )
-        }
-    }
 }
 
 @Composable
