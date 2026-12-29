@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.AppInfo
@@ -112,6 +113,12 @@ fun SettingsScreen(
     onLogout: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
+    val preferenceInsideMargin = if (compactLayout) {
+        PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+    } else {
+        PaddingValues(16.dp)
+    }
     val themeModes = ThemeModeOption.entries.map { it.title }
     val themeColors = ThemeColorOption.entries.map { it.title }
     val modeIndex = themeModes.indexOf(preferences.themeMode).coerceAtLeast(0)
@@ -251,7 +258,7 @@ fun SettingsScreen(
                     .padding(innerPadding)
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
                     .padding(top = 8.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -266,6 +273,7 @@ fun SettingsScreen(
                     insideMargin = PaddingValues(0.dp),
                 ) {
                     GlassDropdownPreference(
+                        insideMargin = preferenceInsideMargin,
                         items = themeModes,
                         selectedIndex = modeIndex,
                         title = "主题模式",
@@ -276,6 +284,7 @@ fun SettingsScreen(
                         },
                     )
                     GlassDropdownPreference(
+                        insideMargin = preferenceInsideMargin,
                         items = themeColors,
                         selectedIndex = colorIndex,
                         title = "主题颜色",
@@ -286,6 +295,7 @@ fun SettingsScreen(
                         },
                     )
                     GlassDropdownPreference(
+                        insideMargin = preferenceInsideMargin,
                         items = listOf("经典", "现代"),
                         selectedIndex = if (modernIcon) 1 else 0,
                         title = "应用图标",
@@ -300,6 +310,7 @@ fun SettingsScreen(
                         },
                     )
                     SwitchPreference(
+                        insideMargin = preferenceInsideMargin,
                         checked = preferences.needAuth,
                         onCheckedChange = onNeedAuthChange,
                         title = "身份验证",
@@ -318,6 +329,7 @@ fun SettingsScreen(
                     insideMargin = PaddingValues(0.dp),
                 ) {
                     BasicComponent(
+                        insideMargin = preferenceInsideMargin,
                         title = "修改密码",
                         summary = "修改当前账号的登录密码",
                         startAction = {
@@ -331,6 +343,7 @@ fun SettingsScreen(
                         onClick = { showChangePasswordDialog = true },
                     )
                     GlassDropdownPreference(
+                        insideMargin = preferenceInsideMargin,
                         items = apiTitles,
                         selectedIndex = apiIndex,
                         title = "线路切换",
@@ -353,6 +366,7 @@ fun SettingsScreen(
                     insideMargin = PaddingValues(0.dp),
                 ) {
                     GlassDropdownPreference(
+                        insideMargin = preferenceInsideMargin,
                         items = readModeTitles,
                         selectedIndex = readModeIndex,
                         title = "翻页模式",
@@ -363,6 +377,7 @@ fun SettingsScreen(
                         },
                     )
                     GlassDropdownPreference(
+                        insideMargin = preferenceInsideMargin,
                         items = imageQualityTitles,
                         selectedIndex = imageQualityIndex,
                         title = "图片质量",
@@ -385,6 +400,7 @@ fun SettingsScreen(
                     insideMargin = PaddingValues(0.dp),
                 ) {
                     GlassDropdownPreference(
+                        insideMargin = preferenceInsideMargin,
                         items = blockModeTitles,
                         selectedIndex = blockModeIndex,
                         title = "漫画块",
@@ -395,6 +411,7 @@ fun SettingsScreen(
                         },
                     )
                     GlassDropdownPreference(
+                        insideMargin = preferenceInsideMargin,
                         items = listOf("分页", "连续"),
                         selectedIndex = if (preferences.pagination) 0 else 1,
                         title = "分页模式",
@@ -405,6 +422,7 @@ fun SettingsScreen(
                         },
                     )
                     SliderPreference(
+                        insideMargin = preferenceInsideMargin,
                         value = (scaleDraft * 10f).coerceIn(5f, 20f),
                         onValueChange = { raw ->
                             scaleDraft = normalizeComicBlockScale(raw / 10f)
@@ -429,6 +447,7 @@ fun SettingsScreen(
                     insideMargin = PaddingValues(0.dp),
                 ) {
                     BasicComponent(
+                        insideMargin = preferenceInsideMargin,
                         title = "显示的分类",
                         summary = "选择首页显示的分类与快捷入口",
                         startAction = {
@@ -450,6 +469,7 @@ fun SettingsScreen(
                         onClick = onOpenVisibleCategories,
                     )
                     BasicComponent(
+                        insideMargin = preferenceInsideMargin,
                         title = "屏蔽",
                         summary = "分类 / 标签 / 标题关键词",
                         startAction = {
@@ -483,6 +503,7 @@ fun SettingsScreen(
                     insideMargin = PaddingValues(0.dp),
                 ) {
                     BasicComponent(
+                        insideMargin = preferenceInsideMargin,
                         title = "下载路径",
                         summary = if (downloadStorageError != null) {
                             "当前：${downloadTreeName.ifBlank { "默认位置" }} · 访问权限已失效，点击重新选择或恢复默认"
@@ -508,6 +529,7 @@ fun SettingsScreen(
                         onClick = { if (!migratingStorage) showDownloadPathDialog = true },
                     )
                     BasicComponent(
+                        insideMargin = preferenceInsideMargin,
                         title = "清理缓存",
                         summary = if (clearingCache) {
                             "正在清理…"
@@ -526,6 +548,7 @@ fun SettingsScreen(
                         onClick = { if (!clearingCache) showClearCacheDialog = true },
                     )
                     BasicComponent(
+                        insideMargin = preferenceInsideMargin,
                         title = "WebDAV 备份",
                         summary = "备份与恢复阅读历史、进度与本地收藏夹",
                         startAction = {
@@ -547,6 +570,7 @@ fun SettingsScreen(
                         onClick = onOpenWebDav,
                     )
                     BasicComponent(
+                        insideMargin = preferenceInsideMargin,
                         title = "关于",
                         summary = "${AppInfo.APP_NAME} · 版本 ${BuildConfig.VERSION_NAME}",
                         startAction = {
@@ -568,6 +592,7 @@ fun SettingsScreen(
                         onClick = onOpenAbout,
                     )
                     BasicComponent(
+                        insideMargin = preferenceInsideMargin,
                         title = "日志",
                         summary = "查看运行日志与错误记录",
                         startAction = {
@@ -589,6 +614,7 @@ fun SettingsScreen(
                         onClick = onOpenLogs,
                     )
                     BasicComponent(
+                        insideMargin = preferenceInsideMargin,
                         title = "SOCKS5代理",
                         summary = "配置 SOCKS5 代理服务器",
                         startAction = {
@@ -610,6 +636,7 @@ fun SettingsScreen(
                         onClick = onOpenProxySettings,
                     )
                     BasicComponent(
+                        insideMargin = preferenceInsideMargin,
                         title = "退出登录",
                         summary = "保留账号与本地设置，仅清除登录令牌",
                         onClick = onLogout,
@@ -685,6 +712,7 @@ fun SettingsScreen(
     ) {
         Column {
             BasicComponent(
+                insideMargin = preferenceInsideMargin,
                 title = "选择文件夹",
                 summary = "通过系统文件夹选择器选择新的下载位置",
                 onClick = {
@@ -694,6 +722,7 @@ fun SettingsScreen(
             )
             if (downloadTreeName.isNotBlank()) {
                 BasicComponent(
+                    insideMargin = preferenceInsideMargin,
                     title = "恢复默认位置",
                     summary = "默认位置为应用专属的外部下载目录",
                     onClick = {
