@@ -539,6 +539,32 @@ fun ReaderScreen(
                         },
                     )
                 }
+                .pointerInput(pages.size) {
+                    val edgeWidthPx = 20.dp.toPx()
+                    val thresholdPx = 24.dp.toPx()
+                    val touchSlopPx = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        if (down.position.x > edgeWidthPx) return@awaitEachGesture
+                        var totalDx = 0f
+                        var activated = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            totalDx += (change.position - change.previousPosition).x
+                            if (!activated && totalDx > touchSlopPx) {
+                                activated = true
+                            }
+                            if (activated) {
+                                change.consume()
+                            }
+                        }
+                        if (activated && totalDx > thresholdPx) {
+                            showChapterDialog = true
+                        }
+                    }
+                }
                 .background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
