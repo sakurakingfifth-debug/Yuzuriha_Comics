@@ -101,11 +101,24 @@ data class AppPreferences(
     val proxyPassword: String = "",
     val needAuth: Boolean = false,
     val pagination: Boolean = true,
+    val showPageNumbers: Boolean = true,
+    val dimPagesInDarkMode: Boolean = true,
+    val verticalListWidthRatio: Float = 1.0f,
+    val enableVolume: Boolean = true,
+    val preloadImageCount: Int = 4,
 ) {
     val isLoggedIn: Boolean get() = token.isNotEmpty()
     val apiHost: ApiHost get() = ApiHost.fromName(api)
     val imageQualityOption: ImageQuality get() = ImageQuality.fromName(imageQuality)
     val comicBlockModeOption: ComicBlockMode get() = ComicBlockMode.fromTitle(comicBlockMode)
+    val readerSettings: ReaderSettings
+        get() = ReaderSettings(
+            showPageNumbers = showPageNumbers,
+            dimPagesInDarkMode = dimPagesInDarkMode,
+            verticalListWidthRatio = verticalListWidthRatio,
+            enableVolume = enableVolume,
+            preloadImageCount = preloadImageCount,
+        )
 }
 
 @Serializable

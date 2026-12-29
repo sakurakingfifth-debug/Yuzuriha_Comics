@@ -19,12 +19,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -41,20 +43,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
 import coil3.compose.SubcomposeAsyncImage
 import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.AppLog
 import com.yuzuriha.inori.comics.data.Chapter
 import com.yuzuriha.inori.comics.data.DownloadManager
 import com.yuzuriha.inori.comics.data.PicaApi
 import com.yuzuriha.inori.comics.data.ReadMode
+import com.yuzuriha.inori.comics.data.ReaderPreload
+import com.yuzuriha.inori.comics.data.ReaderSettings
+import com.yuzuriha.inori.comics.data.ReaderVolumeKeys
 import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -72,6 +83,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
@@ -84,6 +96,8 @@ fun ReaderScreen(
     initialChapterIndex: Int,
     initialPage: Int,
     readModeName: String,
+    readerSettings: ReaderSettings = ReaderSettings(),
+    onReaderSettingsChange: (ReaderSettings) -> Unit = {},
     api: PicaApi,
     apiHost: ApiHost,
     downloads: DownloadManager,
@@ -119,6 +133,7 @@ fun ReaderScreen(
     var chapterIndex by rememberSaveable { mutableIntStateOf(safeInitialIndex) }
     val chapter = chapters[chapterIndex.coerceIn(0, chapters.lastIndex)]
     val readMode = ReadMode.fromName(readModeName)
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     var pages by remember { mutableStateOf<List<ReaderPage>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -128,6 +143,10 @@ fun ReaderScreen(
     var pendingInitialPage by remember { mutableIntStateOf(initialPage.coerceAtLeast(0)) }
     var showModeDialog by remember { mutableStateOf(false) }
     var showChapterDialog by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var requestedPage by remember { mutableIntStateOf(-1) }
+    var requestNonce by remember { mutableIntStateOf(0) }
+    var previousPreloadAnchor by remember { mutableIntStateOf(0) }
     val view = LocalView.current
     val context = LocalContext.current
     val latestOrder by rememberUpdatedState(chapter.order)
@@ -205,9 +224,69 @@ fun ReaderScreen(
         pendingInitialPage = 0
         currentPage = 0
         pages = emptyList()
+        requestedPage = -1
+        requestNonce = 0
         chapterIndex = target
     }
 
+    fun turnPage(direction: Int) {
+        if (pages.isEmpty()) return
+        val step = if (!readMode.isVertical && readMode.isDoublePage) 2 else 1
+        val current = currentPage.coerceIn(0, pages.lastIndex)
+        val target = if (direction > 0) {
+            (current + step).coerceAtMost(pages.lastIndex)
+        } else {
+            (current - step).coerceAtLeast(0)
+        }
+        if (target != current) {
+            currentPage = target
+            requestedPage = target
+            requestNonce++
+        }
+    }
+
+    val volumeTurn by rememberUpdatedState<(Int) -> Unit> { direction -> turnPage(direction) }
+    val volumeEnabled by rememberUpdatedState(readerSettings.enableVolume)
+    val volumeHasPages by rememberUpdatedState(pages.isNotEmpty())
+    DisposableEffect(Unit) {
+        val handler: (Boolean) -> Boolean = { volumeUp ->
+            if (volumeEnabled && volumeHasPages) {
+                volumeTurn(if (volumeUp) -1 else 1)
+                true
+            } else {
+                false
+            }
+        }
+        ReaderVolumeKeys.handler = handler
+        onDispose {
+            if (ReaderVolumeKeys.handler === handler) ReaderVolumeKeys.handler = null
+        }
+    }
+
+    val preloadContext = LocalContext.current
+    LaunchedEffect(currentPage, pages, readerSettings.preloadImageCount) {
+        if (pages.isEmpty()) return@LaunchedEffect
+        val movingForward = currentPage >= previousPreloadAnchor
+        val targets = ReaderPreload.targets(
+            anchor = currentPage,
+            movingForward = movingForward,
+            count = readerSettings.preloadImageCount,
+            total = pages.size,
+        )
+        previousPreloadAnchor = currentPage
+        if (targets.isNotEmpty()) {
+            AppLog.d("Preload pages", targets.joinToString(",") { (it + 1).toString() })
+            val loader = SingletonImageLoader.get(preloadContext)
+            for (index in targets) {
+                val url = pages.getOrNull(index)?.url ?: continue
+                runCatching {
+                    loader.execute(ImageRequest.Builder(preloadContext).data(url).build())
+                }
+            }
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = Color.Black,
@@ -236,6 +315,14 @@ fun ReaderScreen(
                         Icon(
                             imageVector = MiuixIcons.ListView,
                             contentDescription = "章节列表",
+                            modifier = Modifier.size(24.dp),
+                            tint = Color.White,
+                        )
+                    }
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(
+                            imageVector = MiuixIcons.Settings,
+                            contentDescription = "阅读设置",
                             modifier = Modifier.size(24.dp),
                             tint = Color.White,
                         )
@@ -313,9 +400,55 @@ fun ReaderScreen(
                         readMode = readMode,
                         initialPage = currentPage,
                         onPageChanged = { currentPage = it },
+                        requestedPage = requestedPage,
+                        requestNonce = requestNonce,
+                        verticalWidthRatio = readerSettings.verticalListWidthRatio,
                     )
                 }
             }
+            if (readerSettings.showPageNumbers && pages.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(12.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = chapter.title.ifBlank { "第${chapter.order}话" },
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 160.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "${currentPage + 1} / ${pages.size}",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+            if (readerSettings.dimPagesInDarkMode && isDark && pages.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(Color(0x66000000)),
+                )
+            }
+        }
+    }
+        if (showSettings) {
+            ReaderSettingsPanel(
+                settings = readerSettings,
+                onChange = onReaderSettingsChange,
+                onClose = { showSettings = false },
+            )
         }
     }
 
@@ -454,11 +587,21 @@ private fun ReaderContent(
     readMode: ReadMode,
     initialPage: Int,
     onPageChanged: (Int) -> Unit,
+    requestedPage: Int,
+    requestNonce: Int,
+    verticalWidthRatio: Float,
 ) {
     if (readMode.isVertical) {
         val listState = rememberLazyListState(
             initialFirstVisibleItemIndex = initialPage.coerceIn(0, pages.lastIndex),
         )
+        LaunchedEffect(requestNonce) {
+            if (requestNonce > 0) {
+                runCatching {
+                    listState.animateScrollToItem(requestedPage.coerceIn(0, pages.lastIndex))
+                }
+            }
+        }
         LaunchedEffect(listState) {
             snapshotFlow { listState.firstVisibleItemIndex }.collect { index ->
                 onPageChanged(index.coerceIn(0, pages.lastIndex))
@@ -472,11 +615,18 @@ private fun ReaderContent(
                 pages,
                 key = { index, page -> "image-${page.uid}-$index" },
             ) { _, page ->
-                ReaderImage(
-                    page = page,
-                    fit = false,
+                Box(
                     modifier = Modifier.fillMaxWidth(),
-                )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ReaderImage(
+                        page = page,
+                        fit = false,
+                        modifier = Modifier.fillMaxWidth(
+                            verticalWidthRatio.coerceIn(0.2f, 1f),
+                        ),
+                    )
+                }
             }
         }
     } else {
@@ -494,6 +644,20 @@ private fun ReaderContent(
             snapshotFlow { pagerState.currentPage }.collect { pagerPage ->
                 val mapped = if (readMode.isDoublePage) pagerPage * 2 else pagerPage
                 onPageChanged(mapped.coerceIn(0, pages.lastIndex))
+            }
+        }
+        LaunchedEffect(requestNonce) {
+            if (requestNonce > 0) {
+                val target = if (readMode.isDoublePage) {
+                    requestedPage.coerceIn(0, pages.lastIndex) / 2
+                } else {
+                    requestedPage.coerceIn(0, pages.lastIndex)
+                }
+                runCatching {
+                    pagerState.animateScrollToPage(
+                        target.coerceIn(0, (pageCount - 1).coerceAtLeast(0)),
+                    )
+                }
             }
         }
         HorizontalPager(

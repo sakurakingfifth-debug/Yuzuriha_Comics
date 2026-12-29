@@ -461,9 +461,13 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 comicTitle = readerComicTitle,
                 chapters = readerChapters,
                 initialChapterIndex = readerChapterIndex,
-                initialPage = readerInitialPage,
-                readModeName = current.readMode,
-                api = container.picaApi,
+                  initialPage = readerInitialPage,
+                  readModeName = current.readMode,
+                  readerSettings = current.readerSettings,
+                  onReaderSettingsChange = { updated ->
+                      scope.launch { container.preferences.setReaderSettings(updated) }
+                  },
+                  api = container.picaApi,
                 apiHost = current.apiHost,
                 downloads = container.downloads,
                 onBack = { route = readerReturnRoute },

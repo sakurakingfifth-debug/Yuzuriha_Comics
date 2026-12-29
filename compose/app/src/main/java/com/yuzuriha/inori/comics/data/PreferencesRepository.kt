@@ -62,6 +62,12 @@ class PreferencesRepository(context: Context) {
         proxyPassword = prefs[Keys.proxyPassword] ?: "",
         needAuth = prefs[Keys.needAuth] ?: false,
         pagination = prefs[Keys.pagination] ?: true,
+        showPageNumbers = prefs[Keys.showPageNumbers] ?: true,
+        dimPagesInDarkMode = prefs[Keys.dimPagesInDarkMode] ?: true,
+        verticalListWidthRatio = (prefs[Keys.verticalListWidthRatio] ?: 1.0).toFloat()
+            .let(::normalizeReaderWidth),
+        enableVolume = prefs[Keys.enableVolume] ?: true,
+        preloadImageCount = normalizePreloadCount(prefs[Keys.preloadImageCount] ?: 4),
     )
 
     suspend fun saveLogin(email: String, password: String, token: String) {
@@ -165,6 +171,16 @@ class PreferencesRepository(context: Context) {
         dataStore.edit { prefs -> prefs[Keys.pagination] = enabled }
     }
 
+    suspend fun setReaderSettings(settings: ReaderSettings) {
+        dataStore.edit { prefs ->
+            prefs[Keys.showPageNumbers] = settings.showPageNumbers
+            prefs[Keys.dimPagesInDarkMode] = settings.dimPagesInDarkMode
+            prefs[Keys.verticalListWidthRatio] = normalizeReaderWidth(settings.verticalListWidthRatio).toDouble()
+            prefs[Keys.enableVolume] = settings.enableVolume
+            prefs[Keys.preloadImageCount] = normalizePreloadCount(settings.preloadImageCount)
+        }
+    }
+
     private fun decodeProgress(raw: String?): Map<String, ReadProgress> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching { json.decodeFromString<Map<String, ReadProgress>>(raw) }
@@ -197,6 +213,11 @@ class PreferencesRepository(context: Context) {
         val proxyPassword = stringPreferencesKey("proxyPassword")
         val needAuth = booleanPreferencesKey("needAuth")
         val pagination = booleanPreferencesKey("pagination")
+        val showPageNumbers = booleanPreferencesKey("showPageNumbers")
+        val dimPagesInDarkMode = booleanPreferencesKey("dimPagesInDarkMode")
+        val verticalListWidthRatio = doublePreferencesKey("verticalListWidthRatio")
+        val enableVolume = booleanPreferencesKey("enableVolume")
+        val preloadImageCount = intPreferencesKey("preloadImageCount")
     }
 
     companion object {
