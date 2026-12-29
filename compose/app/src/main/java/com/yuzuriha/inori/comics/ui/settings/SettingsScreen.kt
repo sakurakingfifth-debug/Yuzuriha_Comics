@@ -60,6 +60,7 @@ import top.yukonga.miuix.kmp.icon.extended.Filter
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Lock
+import top.yukonga.miuix.kmp.icon.extended.Link
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
@@ -82,6 +83,7 @@ fun SettingsScreen(
     onOpenVisibleCategories: () -> Unit,
     onOpenBlockSettings: () -> Unit,
     onChangePassword: suspend (String) -> Unit,
+    onOpenProxySettings: () -> Unit,
     onLogout: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -411,6 +413,27 @@ fun SettingsScreen(
                             )
                         },
                         onClick = onOpenAbout,
+                    )
+                    BasicComponent(
+                        title = "SOCKS5代理",
+                        summary = "配置 SOCKS5 代理服务器",
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Link,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        },
+                        endActions = {
+                            Icon(
+                                imageVector = MiuixIcons.ChevronForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            )
+                        },
+                        onClick = onOpenProxySettings,
                     )
                     BasicComponent(
                         title = "退出登录",

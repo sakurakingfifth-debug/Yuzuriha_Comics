@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -54,6 +55,11 @@ class PreferencesRepository(context: Context) {
         scale = (prefs[Keys.scale] ?: 1.0).toFloat().let(::normalizeComicBlockScale),
         blacklist = FlutterStringListCodec.decode(prefs[Keys.blacklist]),
         visibleCategories = FlutterStringListCodec.decode(prefs[Keys.visibleCategories]),
+        proxyMode = prefs[Keys.proxyMode] ?: "direct",
+        proxyHost = prefs[Keys.proxyHost] ?: "",
+        proxyPort = prefs[Keys.proxyPort] ?: 0,
+        proxyUsername = prefs[Keys.proxyUsername] ?: "",
+        proxyPassword = prefs[Keys.proxyPassword] ?: "",
     )
 
     suspend fun saveLogin(email: String, password: String, token: String) {
@@ -139,6 +145,16 @@ class PreferencesRepository(context: Context) {
         }
     }
 
+    suspend fun setProxySettings(settings: ProxySettings) {
+        dataStore.edit { prefs ->
+            prefs[Keys.proxyMode] = if (settings.enabled && settings.isValid) "socks5" else "direct"
+            prefs[Keys.proxyHost] = settings.host.trim()
+            prefs[Keys.proxyPort] = settings.port
+            prefs[Keys.proxyUsername] = settings.username.trim()
+            prefs[Keys.proxyPassword] = settings.password
+        }
+    }
+
     private fun decodeProgress(raw: String?): Map<String, ReadProgress> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching { json.decodeFromString<Map<String, ReadProgress>>(raw) }
@@ -164,6 +180,11 @@ class PreferencesRepository(context: Context) {
         val scale = doublePreferencesKey("scale")
         val blacklist = stringPreferencesKey("blacklist")
         val visibleCategories = stringPreferencesKey("visibleCategories")
+        val proxyMode = stringPreferencesKey("proxyMode")
+        val proxyHost = stringPreferencesKey("proxyHost")
+        val proxyPort = intPreferencesKey("proxyPort")
+        val proxyUsername = stringPreferencesKey("proxyUsername")
+        val proxyPassword = stringPreferencesKey("proxyPassword")
     }
 
     companion object {

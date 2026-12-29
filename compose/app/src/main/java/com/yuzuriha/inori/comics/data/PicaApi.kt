@@ -76,7 +76,10 @@ private data class SendCommentRequest(val content: String)
  * Port of the Flutter client's PICACG request signing and login endpoint.
  * Only the calls needed by the current migration stage are implemented here.
  */
-class PicaApi(private val preferences: PreferencesRepository) {
+class PicaApi(
+    private val preferences: PreferencesRepository,
+    proxySettings: () -> ProxySettings = { ProxySettings() },
+) {
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -84,6 +87,7 @@ class PicaApi(private val preferences: PreferencesRepository) {
     }
     val unauthorizedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val client = OkHttpClient.Builder()
+        .proxySelector(DynamicProxySelector(proxySettings))
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)

@@ -94,6 +94,11 @@ data class AppPreferences(
     val scale: Float = 1.0f,
     val blacklist: List<String> = emptyList(),
     val visibleCategories: List<String> = emptyList(),
+    val proxyMode: String = "direct",
+    val proxyHost: String = "",
+    val proxyPort: Int = 0,
+    val proxyUsername: String = "",
+    val proxyPassword: String = "",
 ) {
     val isLoggedIn: Boolean get() = token.isNotEmpty()
     val apiHost: ApiHost get() = ApiHost.fromName(api)
