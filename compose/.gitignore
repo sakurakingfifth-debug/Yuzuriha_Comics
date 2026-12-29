@@ -4,6 +4,7 @@ build/
 app/build/
 local.properties
 key.properties
+release-signing.properties
 *.jks
 *.keystore
 captures/

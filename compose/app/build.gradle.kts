@@ -1,10 +1,29 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+// Optional production signing: point -PreleaseSigningProperties=<file> or the
+// RELEASE_SIGNING_PROPERTIES environment variable at a properties file, or put
+// release-signing.properties in the compose/ root (git-ignored). Without it,
+// release builds fall back to the debug key for development verification only.
+val releaseSigningPropertiesPath =
+    providers.gradleProperty("releaseSigningProperties").orNull
+        ?: providers.environmentVariable("RELEASE_SIGNING_PROPERTIES").orNull
+val releaseSigningPropertiesFile = releaseSigningPropertiesPath
+    ?.let { file(it) }
+    ?: rootProject.file("release-signing.properties")
+val releaseSigningProperties = Properties().apply {
+    if (releaseSigningPropertiesFile.exists()) {
+        releaseSigningPropertiesFile.inputStream().use { load(it) }
+    }
+}
+val hasReleaseSigning = releaseSigningPropertiesFile.exists() &&
+    releaseSigningProperties.getProperty("storeFile")?.isNotBlank() == true
 
 android {
     namespace = "com.yuzuriha.inori.comics"
@@ -34,11 +53,26 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(releaseSigningProperties.getProperty("storeFile").trim())
+                storePassword = releaseSigningProperties.getProperty("storePassword")
+                keyAlias = releaseSigningProperties.getProperty("keyAlias")
+                keyPassword = releaseSigningProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

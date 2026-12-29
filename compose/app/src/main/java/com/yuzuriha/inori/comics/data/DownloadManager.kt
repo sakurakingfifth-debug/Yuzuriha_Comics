@@ -91,7 +91,9 @@ class DownloadManager(
                     }
             }
             val stored = readStoredTasks()
-            val normalized = stored.map { task ->
+            val legacy = if (stored.isEmpty()) importLegacyDownloadTasks() else emptyList()
+            val candidates = if (stored.isEmpty()) legacy else stored
+            val normalized = candidates.map { task ->
                 if (
                     task.status == DownloadStatus.downloading.name ||
                     task.status == DownloadStatus.queued.name
@@ -104,6 +106,19 @@ class DownloadManager(
             _tasks.value = normalized
             if (normalized != stored) persist()
         }
+    }
+
+    private fun importLegacyDownloadTasks(): List<DownloadTask> {
+        val legacy = runCatching { LegacyDownloadTaskReader.read(appContext) }
+            .getOrNull()
+            .orEmpty()
+        if (legacy.isNotEmpty()) {
+            AppLog.i(
+                "Imported legacy download tasks",
+                "count=${legacy.size} database=${LegacyDownloadTaskReader.DB_NAME}",
+            )
+        }
+        return legacy
     }
 
     fun enqueue(comic: DownloadComic, chapters: List<DownloadChapter>) {
