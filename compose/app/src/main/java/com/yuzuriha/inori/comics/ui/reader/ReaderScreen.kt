@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -14,6 +16,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
@@ -59,11 +63,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -74,6 +82,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.core.view.WindowCompat
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
@@ -89,6 +98,8 @@ import com.yuzuriha.inori.comics.data.ReaderFractionalPosition
 import com.yuzuriha.inori.comics.data.ReaderNextChapter
 import com.yuzuriha.inori.comics.data.ReaderSettings
 import com.yuzuriha.inori.comics.data.ReaderVolumeKeys
+import com.yuzuriha.inori.comics.data.ReaderZoomMath
+import com.yuzuriha.inori.comics.data.ReaderZoomValue
 import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -117,6 +128,9 @@ import top.yukonga.miuix.kmp.icon.extended.Unlock
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 
 @Composable
 fun ReaderScreen(
@@ -194,6 +208,27 @@ fun ReaderScreen(
     }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val zoomState = remember { ReaderZoomState() }
+    LaunchedEffect(readMode) {
+        if (readMode.isVertical) {
+            zoomState.configure(
+                maxScale = ReaderZoomMath.VERTICAL_MAX_SCALE,
+                doubleTapScale = ReaderZoomMath.VERTICAL_DOUBLE_TAP_SCALE,
+            )
+        } else {
+            zoomState.configure(
+                maxScale = if (readMode.isDoublePage) {
+                    ReaderZoomMath.HORIZONTAL_DOUBLE_MAX_SCALE
+                } else {
+                    ReaderZoomMath.HORIZONTAL_SINGLE_MAX_SCALE
+                },
+                doubleTapScale = ReaderZoomMath.HORIZONTAL_DOUBLE_TAP_SCALE,
+            )
+        }
+    }
+    LaunchedEffect(chapterIndex, fetchToken, readMode) {
+        zoomState.reset()
+    }
     val view = LocalView.current
     val context = LocalContext.current
     val latestOrder by rememberUpdatedState(chapter.order)
@@ -433,9 +468,14 @@ fun ReaderScreen(
                 .onSizeChanged {
                     contentAreaWidthPx = it.width.toFloat()
                     contentAreaHeightPx = it.height.toFloat()
+                    zoomState.setViewport(it.width.toFloat(), it.height.toFloat())
                 }
                 .pointerInput(readMode, readerSettings, pages.size) {
-                    detectTapGestures { offset ->
+                    detectTapGestures(
+                        onDoubleTap = { offset ->
+                            zoomState.toggleDoubleTap(scope, offset.x, offset.y)
+                        },
+                        onTap = { offset ->
                         if (readerSettings.menuLocked) {
                             if (!readerSettings.enableGesture) return@detectTapGestures
                             if (readMode.isVertical) {
@@ -476,7 +516,8 @@ fun ReaderScreen(
                                 else -> turnPage(if (reverse) -1 else 1)
                             }
                         }
-                    }
+                        },
+                    )
                 }
                 .background(Color.Black),
             contentAlignment = Alignment.Center,
@@ -529,6 +570,7 @@ fun ReaderScreen(
                         verticalWidthRatio = readerSettings.verticalListWidthRatio,
                         verticalScrollDelta = verticalScrollDelta,
                         animatePageChanges = readerSettings.enablePageAnimation,
+                        zoomState = zoomState,
                     )
                 }
             }
@@ -907,6 +949,7 @@ private fun ReaderContent(
     verticalWidthRatio: Float,
     verticalScrollDelta: Float,
     animatePageChanges: Boolean,
+    zoomState: ReaderZoomState,
 ) {
     if (readMode.isVertical) {
         val listState = rememberLazyListState(
@@ -931,25 +974,37 @@ private fun ReaderContent(
                 onPageChanged(index.coerceIn(0, pages.lastIndex))
             }
         }
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().background(Color.Black),
-        ) {
-            itemsIndexed(
-                pages,
-                key = { index, page -> "image-${page.uid}-$index" },
-            ) { _, page ->
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ReaderImage(
-                        page = page,
-                        fit = false,
-                        modifier = Modifier.fillMaxWidth(
-                            verticalWidthRatio.coerceIn(0.2f, 1f),
-                        ),
-                    )
+        Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .readerZoomGestures(zoomState)
+                    .graphicsLayer {
+                        scaleX = zoomState.scale
+                        scaleY = zoomState.scale
+                        translationX = zoomState.offset.x
+                        translationY = zoomState.offset.y
+                        transformOrigin = TransformOrigin(0f, 0f)
+                    }
+                    .background(Color.Black),
+            ) {
+                itemsIndexed(
+                    pages,
+                    key = { index, page -> "image-${page.uid}-$index" },
+                ) { _, page ->
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ReaderImage(
+                            page = page,
+                            fit = false,
+                            modifier = Modifier.fillMaxWidth(
+                                verticalWidthRatio.coerceIn(0.2f, 1f),
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -968,6 +1023,11 @@ private fun ReaderContent(
             snapshotFlow { pagerState.currentPage }.collect { pagerPage ->
                 val mapped = if (readMode.isDoublePage) pagerPage * 2 else pagerPage
                 onPageChanged(mapped.coerceIn(0, pages.lastIndex))
+            }
+        }
+        LaunchedEffect(pagerState) {
+            snapshotFlow { pagerState.currentPage }.collect {
+                zoomState.reset()
             }
         }
         LaunchedEffect(requestNonce) {
@@ -993,59 +1053,255 @@ private fun ReaderContent(
         HorizontalPager(
             state = pagerState,
             reverseLayout = readMode.isReverse,
+            userScrollEnabled = !zoomState.zoomed,
             modifier = Modifier.fillMaxSize().background(Color.Black),
         ) { pagerPage ->
-            if (readMode.isDoublePage) {
-                val firstIndex = pagerPage * 2
-                val secondIndex = firstIndex + 1
-                val first = pages.getOrNull(firstIndex)
-                val second = pages.getOrNull(secondIndex)
-                Row(modifier = Modifier.fillMaxSize()) {
-                    if (readMode.isReverse) {
-                        if (second != null) {
-                            ReaderImage(
-                                page = second,
-                                fit = true,
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
-                        }
-                        if (first != null) {
-                            ReaderImage(
-                                page = first,
-                                fit = true,
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
+            Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (pagerPage == pagerState.currentPage) {
+                                Modifier
+                                    .readerZoomGestures(zoomState)
+                                    .graphicsLayer {
+                                        scaleX = zoomState.scale
+                                        scaleY = zoomState.scale
+                                        translationX = zoomState.offset.x
+                                        translationY = zoomState.offset.y
+                                        transformOrigin = TransformOrigin(0f, 0f)
+                                    }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
+                    if (readMode.isDoublePage) {
+                        val firstIndex = pagerPage * 2
+                        val secondIndex = firstIndex + 1
+                        val first = pages.getOrNull(firstIndex)
+                        val second = pages.getOrNull(secondIndex)
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            if (readMode.isReverse) {
+                                if (second != null) {
+                                    ReaderImage(
+                                        page = second,
+                                        fit = true,
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    )
+                                }
+                                if (first != null) {
+                                    ReaderImage(
+                                        page = first,
+                                        fit = true,
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    )
+                                }
+                            } else {
+                                if (first != null) {
+                                    ReaderImage(
+                                        page = first,
+                                        fit = true,
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    )
+                                }
+                                if (second != null) {
+                                    ReaderImage(
+                                        page = second,
+                                        fit = true,
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    )
+                                }
+                            }
                         }
                     } else {
-                        if (first != null) {
+                        val page = pages.getOrNull(pagerPage)
+                        if (page != null) {
                             ReaderImage(
-                                page = first,
+                                page = page,
                                 fit = true,
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
-                        }
-                        if (second != null) {
-                            ReaderImage(
-                                page = second,
-                                fit = true,
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                modifier = Modifier.fillMaxSize(),
                             )
                         }
                     }
-                }
-            } else {
-                val page = pages.getOrNull(pagerPage)
-                if (page != null) {
-                    ReaderImage(
-                        page = page,
-                        fit = true,
-                        modifier = Modifier.fillMaxSize(),
-                    )
                 }
             }
         }
     }
 }
+
+/**
+ * Mutable zoom/pan state for the active reader page. Held at the ReaderScreen
+ * level so the outer tap detector can drive double-tap zoom while the content
+ * gesture modifier handles pinch-to-zoom and panning.
+ */
+private class ReaderZoomState {
+    var scale by mutableFloatStateOf(1f)
+        private set
+    var offset by mutableStateOf(Offset.Zero)
+        private set
+    private var viewportWidth by mutableFloatStateOf(0f)
+    private var viewportHeight by mutableFloatStateOf(0f)
+    var maxScale by mutableFloatStateOf(ReaderZoomMath.VERTICAL_MAX_SCALE)
+        private set
+    private var doubleTapScale by mutableFloatStateOf(ReaderZoomMath.VERTICAL_DOUBLE_TAP_SCALE)
+    private var animationJob: Job? = null
+
+    val zoomed: Boolean
+        get() = scale > ReaderZoomMath.ZOOMED_EPSILON
+
+    fun currentValue(): ReaderZoomValue = ReaderZoomValue(scale, offset.x, offset.y)
+
+    private fun applyValue(value: ReaderZoomValue) {
+        scale = value.scale
+        offset = Offset(value.offsetX, value.offsetY)
+    }
+
+    fun configure(maxScale: Float, doubleTapScale: Float) {
+        this.maxScale = maxScale
+        this.doubleTapScale = doubleTapScale
+        if (scale > maxScale) {
+            applyValue(
+                ReaderZoomMath.clamp(
+                    currentValue().copy(scale = maxScale),
+                    viewportWidth,
+                    viewportHeight,
+                ),
+            )
+        }
+    }
+
+    fun setViewport(width: Float, height: Float) {
+        viewportWidth = width
+        viewportHeight = height
+        if (scale > ReaderZoomMath.ZOOMED_EPSILON) {
+            applyValue(ReaderZoomMath.clamp(currentValue(), width, height))
+        }
+    }
+
+    fun transformFromStart(
+        start: ReaderZoomValue,
+        startCentroid: Offset,
+        centroid: Offset,
+        zoomChange: Float,
+    ) {
+        animationJob?.cancel()
+        applyValue(
+            ReaderZoomMath.transformFromStart(
+                start = start,
+                startCentroidX = startCentroid.x,
+                startCentroidY = startCentroid.y,
+                centroidX = centroid.x,
+                centroidY = centroid.y,
+                zoomChange = zoomChange,
+                maxScale = maxScale,
+                viewportWidth = viewportWidth,
+                viewportHeight = viewportHeight,
+            ),
+        )
+    }
+
+    fun panBy(dx: Float, dy: Float) {
+        animationJob?.cancel()
+        applyValue(ReaderZoomMath.pan(currentValue(), dx, dy, viewportWidth, viewportHeight))
+    }
+
+    fun reset() {
+        animationJob?.cancel()
+        if (scale != 1f || offset != Offset.Zero) {
+            AppLog.d(
+                "Reader zoom",
+                "reset from scale=$scale offset=${offset.x},${offset.y}",
+            )
+        }
+        applyValue(ReaderZoomValue())
+    }
+
+    fun toggleDoubleTap(scope: CoroutineScope, tapX: Float, tapY: Float) {
+        val target = ReaderZoomMath.doubleTapTarget(
+            current = currentValue(),
+            tapX = tapX,
+            tapY = tapY,
+            targetScale = doubleTapScale,
+            viewportWidth = viewportWidth,
+            viewportHeight = viewportHeight,
+        )
+        AppLog.d(
+            "Reader zoom",
+            "doubleTap x=${tapX.roundToInt()} y=${tapY.roundToInt()} " +
+                "from=${scale}@${offset.x},${offset.y} -> " +
+                "${target.scale}@${target.offsetX},${target.offsetY}",
+        )
+        animateTo(scope, target)
+    }
+
+    private fun animateTo(scope: CoroutineScope, target: ReaderZoomValue) {
+        animationJob?.cancel()
+        val start = currentValue()
+        if (start == target) return
+        animationJob = scope.launch {
+            val scaleAnim = Animatable(start.scale)
+            val xAnim = Animatable(start.offsetX)
+            val yAnim = Animatable(start.offsetY)
+            val spec = tween<Float>(durationMillis = 200, easing = FastOutSlowInEasing)
+            coroutineScope {
+                launch { scaleAnim.animateTo(target.scale, spec) { scale = value } }
+                launch { xAnim.animateTo(target.offsetX, spec) { offset = Offset(value, offset.y) } }
+                launch { yAnim.animateTo(target.offsetY, spec) { offset = Offset(offset.x, value) } }
+            }
+            applyValue(target)
+        }
+    }
+}
+
+/**
+ * Pinch-to-zoom and single-finger panning (only while zoomed). Runs in the
+ * Initial pointer pass so a zoomed page consumes drags before the underlying
+ * LazyColumn / HorizontalPager can scroll; at 1x nothing is consumed and the
+ * normal page-turn gestures keep working.
+ */
+private fun Modifier.readerZoomGestures(zoomState: ReaderZoomState): Modifier =
+    pointerInput(zoomState) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var active = false
+            var startValue = zoomState.currentValue()
+            var startCentroid = Offset.Zero
+            var startDistance = 1f
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val pressed = event.changes.filter { it.pressed }
+                if (pressed.size >= 2) {
+                    val p1 = pressed[0].position
+                    val p2 = pressed[1].position
+                    val centroid = (p1 + p2) / 2f
+                    val distance = (p1 - p2).getDistance().coerceAtLeast(1f)
+                    if (!active) {
+                        active = true
+                        startValue = zoomState.currentValue()
+                        startCentroid = centroid
+                        startDistance = distance
+                    }
+                    zoomState.transformFromStart(
+                        start = startValue,
+                        startCentroid = startCentroid,
+                        centroid = centroid,
+                        zoomChange = distance / startDistance,
+                    )
+                    event.changes.forEach { it.consume() }
+                } else if (pressed.size == 1) {
+                    active = false
+                    if (zoomState.zoomed) {
+                        val delta = pressed[0].position - pressed[0].previousPosition
+                        if (delta != Offset.Zero) {
+                            zoomState.panBy(delta.x, delta.y)
+                            pressed[0].consume()
+                        }
+                    }
+                }
+            } while (event.changes.any { it.pressed })
+        }
+    }
 
 @Composable
 private fun ReaderImage(
