@@ -47,6 +47,7 @@ import com.yuzuriha.inori.comics.ui.register.RegisterScreen
 import com.yuzuriha.inori.comics.ui.search.SearchResultsScreen
 import com.yuzuriha.inori.comics.ui.settings.SettingsScreen
 import com.yuzuriha.inori.comics.ui.theme.YuzurihaTheme
+import com.yuzuriha.inori.comics.ui.webdav.WebDavScreen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 import top.yukonga.miuix.kmp.basic.Button
@@ -144,6 +145,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
         BackHandler(enabled = route != ROUTE_MAIN) {
             route = when (route) {
                 ROUTE_ABOUT -> ROUTE_SETTINGS
+                ROUTE_WEBDAV -> ROUTE_SETTINGS
                 ROUTE_DETAIL -> detailReturnRoute
                 ROUTE_READER -> readerReturnRoute
                 ROUTE_HISTORY -> ROUTE_MAIN
@@ -185,6 +187,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 preferences = current,
                 onBack = { route = ROUTE_MAIN },
                 onOpenAbout = { route = ROUTE_ABOUT },
+                onOpenWebDav = { route = ROUTE_WEBDAV },
                 onThemeModeChange = { title ->
                     scope.launch { container.preferences.setThemeMode(title) }
                 },
@@ -209,6 +212,15 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     scope.launch { container.preferences.setCheckUpdate(enabled) }
                 },
                 onCheckUpdate = { container.updateChecker.check() },
+            )
+
+            route == ROUTE_WEBDAV -> WebDavScreen(
+                preferences = current,
+                backups = container.backupManager,
+                onSaveConfig = { url, user, password ->
+                    scope.launch { container.preferences.saveWebDav(url, user, password) }
+                },
+                onBack = { route = ROUTE_SETTINGS },
             )
 
             route == ROUTE_COMICS -> ComicsScreen(
@@ -469,3 +481,4 @@ private const val ROUTE_FAVORITES = "favorites"
 private const val ROUTE_DOWNLOAD_SELECT = "download_select"
 private const val ROUTE_DOWNLOADS = "downloads"
 private const val ROUTE_LOCAL_FAVORITES = "local_favorites"
+private const val ROUTE_WEBDAV = "webdav"

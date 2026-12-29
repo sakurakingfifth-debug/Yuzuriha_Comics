@@ -29,6 +29,8 @@ import kotlinx.serialization.json.Json
 class ReadingHistoryStore(context: Context) {
     private val historyHelper = HistoryDbHelper(context.applicationContext)
     private val recordHelper = ReadRecordDbHelper(context.applicationContext)
+    private val historyFile = File(context.applicationContext.filesDir, HistoryDbHelper.DB_NAME)
+    private val recordFile = File(context.applicationContext.filesDir, ReadRecordDbHelper.DB_NAME)
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -156,6 +158,24 @@ class ReadingHistoryStore(context: Context) {
                 null
             }
         }
+    }
+
+    suspend fun snapshotHistoryTo(destination: File): Unit = io {
+        SqliteBackupUtils.vacuumInto(historyDb, destination)
+    }
+
+    suspend fun snapshotReadRecordTo(destination: File): Unit = io {
+        SqliteBackupUtils.vacuumInto(recordDb, destination)
+    }
+
+    suspend fun restoreHistoryFrom(source: File): Unit = io {
+        historyHelper.close()
+        SqliteBackupUtils.replaceDatabaseFile(historyFile, source)
+    }
+
+    suspend fun restoreReadRecordFrom(source: File): Unit = io {
+        recordHelper.close()
+        SqliteBackupUtils.replaceDatabaseFile(recordFile, source)
     }
 
     /**
@@ -328,6 +348,8 @@ class ReadingHistoryStore(context: Context) {
             }
         }
 
+        override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
         companion object {
             const val DB_NAME = "history.db"
             const val DB_VERSION = 3
@@ -358,6 +380,8 @@ class ReadingHistoryStore(context: Context) {
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
+        override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
         companion object {
             const val DB_NAME = "read_record.db"

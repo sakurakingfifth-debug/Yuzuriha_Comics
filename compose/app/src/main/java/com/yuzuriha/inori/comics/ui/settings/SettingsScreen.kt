@@ -31,6 +31,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Backup
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -42,6 +43,7 @@ fun SettingsScreen(
     preferences: AppPreferences,
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenWebDav: () -> Unit,
     onThemeModeChange: (String) -> Unit,
     onPrimaryColorChange: (String) -> Unit,
     onApiChange: (String) -> Unit,
@@ -179,6 +181,27 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     insideMargin = PaddingValues(0.dp),
                 ) {
+                    BasicComponent(
+                        title = "WebDAV 备份",
+                        summary = "备份与恢复阅读历史、进度与本地收藏夹",
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Backup,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        },
+                        endActions = {
+                            Icon(
+                                imageVector = MiuixIcons.ChevronForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            )
+                        },
+                        onClick = onOpenWebDav,
+                    )
                     BasicComponent(
                         title = "关于",
                         summary = "${AppInfo.APP_NAME} · 版本 ${BuildConfig.VERSION_NAME}",

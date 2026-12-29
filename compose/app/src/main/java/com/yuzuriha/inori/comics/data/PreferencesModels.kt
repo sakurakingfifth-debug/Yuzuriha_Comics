@@ -73,6 +73,9 @@ data class AppPreferences(
     val searchHistory: List<String> = emptyList(),
     val readMode: String = "vertical",
     val readProgress: Map<String, ReadProgress> = emptyMap(),
+    val webdavUrl: String = "",
+    val webdavUser: String = "",
+    val webdavPassword: String = "",
 ) {
     val isLoggedIn: Boolean get() = token.isNotEmpty()
     val apiHost: ApiHost get() = ApiHost.fromName(api)

@@ -59,6 +59,7 @@ data class LocalComic(
  */
 class LocalFavoritesStore(context: Context) {
     private val helper = LocalFavoritesDbHelper(context.applicationContext)
+    private val dbFile = File(context.applicationContext.filesDir, LocalFavoritesDbHelper.DB_NAME)
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -214,6 +215,15 @@ class LocalFavoritesStore(context: Context) {
             addComicInternal(comic, folderId)
             true
         }
+    }
+
+    suspend fun snapshotTo(destination: File): Unit = io {
+        SqliteBackupUtils.vacuumInto(database, destination)
+    }
+
+    suspend fun restoreFrom(source: File): Unit = io {
+        helper.close()
+        SqliteBackupUtils.replaceDatabaseFile(dbFile, source)
     }
 
     private fun addComicInternal(comic: Comic, folderId: Int) {
@@ -422,6 +432,8 @@ class LocalFavoritesStore(context: Context) {
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
+        override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
         companion object {
             const val DB_NAME = "local_favorites.db"

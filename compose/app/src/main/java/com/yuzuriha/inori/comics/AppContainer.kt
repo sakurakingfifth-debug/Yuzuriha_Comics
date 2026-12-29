@@ -3,7 +3,9 @@ package com.yuzuriha.inori.comics
 import android.app.Application
 import android.content.Context
 import com.yuzuriha.inori.comics.data.AuthRepository
+import com.yuzuriha.inori.comics.data.BackupManager
 import com.yuzuriha.inori.comics.data.DownloadManager
+import com.yuzuriha.inori.comics.data.ImagesStore
 import com.yuzuriha.inori.comics.data.LocalFavoritesStore
 import com.yuzuriha.inori.comics.data.PicaApi
 import com.yuzuriha.inori.comics.data.PreferencesRepository
@@ -28,4 +30,6 @@ class AppContainer(context: Context) {
     val downloads = DownloadManager(context, picaApi, preferences)
     val localFavorites = LocalFavoritesStore(context)
     val readingHistory = ReadingHistoryStore(context)
+    val imagesStore = ImagesStore(context)
+    val backupManager = BackupManager(context, localFavorites, readingHistory, imagesStore)
 }

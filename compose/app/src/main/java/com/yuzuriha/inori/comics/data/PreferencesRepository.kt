@@ -46,6 +46,9 @@ class PreferencesRepository(context: Context) {
         searchHistory = FlutterStringListCodec.decode(prefs[Keys.searchHistory]),
         readMode = prefs[Keys.readMode] ?: "vertical",
         readProgress = decodeProgress(prefs[Keys.readProgress]),
+        webdavUrl = prefs[Keys.webdavUrl] ?: "",
+        webdavUser = prefs[Keys.webdavUser] ?: "",
+        webdavPassword = prefs[Keys.webdavPassword] ?: "",
     )
 
     suspend fun saveLogin(email: String, password: String, token: String) {
@@ -105,6 +108,14 @@ class PreferencesRepository(context: Context) {
         dataStore.edit { prefs -> prefs.remove(Keys.readProgress) }
     }
 
+    suspend fun saveWebDav(url: String, user: String, password: String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.webdavUrl] = url
+            prefs[Keys.webdavUser] = user
+            prefs[Keys.webdavPassword] = password
+        }
+    }
+
     private fun decodeProgress(raw: String?): Map<String, ReadProgress> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching { json.decodeFromString<Map<String, ReadProgress>>(raw) }
@@ -123,6 +134,9 @@ class PreferencesRepository(context: Context) {
         val searchHistory = stringPreferencesKey("search_history")
         val readMode = stringPreferencesKey("readMode")
         val readProgress = stringPreferencesKey("read_progress")
+        val webdavUrl = stringPreferencesKey("webdavUrl")
+        val webdavUser = stringPreferencesKey("webdavUser")
+        val webdavPassword = stringPreferencesKey("webdavPassword")
     }
 
     companion object {
