@@ -69,6 +69,9 @@ private data class SearchRequest(
     val categories: List<String>? = null,
 )
 
+@Serializable
+private data class SendCommentRequest(val content: String)
+
 /**
  * Port of the Flutter client's PICACG request signing and login endpoint.
  * Only the calls needed by the current migration stage are implemented here.
@@ -226,6 +229,38 @@ class PicaApi(private val preferences: PreferencesRepository) {
         )
         val envelope = json.decodeFromString<ApiEnvelope<ComicsEnvelopeData>>(raw)
         return envelope.data?.comics ?: throw ApiException("收藏列表响应为空")
+    }
+
+    suspend fun likeComic(id: String): String {
+        val raw = request("POST", "comics/$id/like", body = "{}")
+        val envelope = json.decodeFromString<ApiEnvelope<ActionData>>(raw)
+        return envelope.data?.action.orEmpty()
+    }
+
+    suspend fun likeComment(id: String): String {
+        val raw = request("POST", "comments/$id/like", body = "{}")
+        val envelope = json.decodeFromString<ApiEnvelope<ActionData>>(raw)
+        return envelope.data?.action.orEmpty()
+    }
+
+    suspend fun sendComment(comicId: String, content: String) {
+        val body = json.encodeToString(SendCommentRequest(content = content))
+        request("POST", "comics/$comicId/comments", body = body)
+    }
+
+    suspend fun sendReply(commentId: String, content: String) {
+        val body = json.encodeToString(SendCommentRequest(content = content))
+        request("POST", "comments/$commentId", body = body)
+    }
+
+    suspend fun fetchSubComments(commentId: String, page: Int): CommentsData {
+        val raw = request(
+            "GET",
+            "comments/$commentId/childrens",
+            query = mapOf("page" to page.toString()),
+        )
+        val envelope = json.decodeFromString<ApiEnvelope<CommentsEnvelopeData>>(raw)
+        return envelope.data?.comments ?: throw ApiException("子评论响应为空")
     }
 
     private suspend fun request(

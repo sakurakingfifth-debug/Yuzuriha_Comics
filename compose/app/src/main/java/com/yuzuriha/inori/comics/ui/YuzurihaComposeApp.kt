@@ -29,10 +29,12 @@ import com.yuzuriha.inori.comics.AppContainer
 import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.data.ComicSortType
 import com.yuzuriha.inori.comics.data.Chapter
+import com.yuzuriha.inori.comics.data.Comment
 import com.yuzuriha.inori.comics.data.DownloadChapter
 import com.yuzuriha.inori.comics.data.UpdateCheckResult
 import com.yuzuriha.inori.comics.ui.about.AboutScreen
 import com.yuzuriha.inori.comics.ui.comics.ComicsScreen
+import com.yuzuriha.inori.comics.ui.comments.SubCommentsScreen
 import com.yuzuriha.inori.comics.ui.details.ComicDetailScreen
 import com.yuzuriha.inori.comics.ui.downloads.DownloadSelectScreen
 import com.yuzuriha.inori.comics.ui.downloads.DownloadsScreen
@@ -95,6 +97,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
         var downloadComicTitle by rememberSaveable { mutableStateOf("") }
         var downloadCoverUrl by rememberSaveable { mutableStateOf("") }
         var downloadChapters by remember { mutableStateOf<List<DownloadChapter>>(emptyList()) }
+        var subCommentParent by remember { mutableStateOf<Comment?>(null) }
         var startupChecked by rememberSaveable { mutableStateOf(false) }
         var updateVersion by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
@@ -146,6 +149,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
             route = when (route) {
                 ROUTE_ABOUT -> ROUTE_SETTINGS
                 ROUTE_WEBDAV -> ROUTE_SETTINGS
+                ROUTE_SUB_COMMENTS -> ROUTE_DETAIL
                 ROUTE_DETAIL -> detailReturnRoute
                 ROUTE_READER -> readerReturnRoute
                 ROUTE_HISTORY -> ROUTE_MAIN
@@ -199,6 +203,9 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 },
                 onReadModeChange = { name ->
                     scope.launch { container.preferences.setReadMode(name) }
+                },
+                onImageQualityChange = { name ->
+                    scope.launch { container.preferences.setImageQuality(name) }
                 },
                 onLogout = {
                     scope.launch { container.auth.logout() }
@@ -286,6 +293,10 @@ fun YuzurihaComposeApp(container: AppContainer) {
                         DownloadChapter(id = it.uid, title = it.title, order = it.order)
                     }
                     route = ROUTE_DOWNLOAD_SELECT
+                },
+                onOpenSubComments = { comment ->
+                    subCommentParent = comment
+                    route = ROUTE_SUB_COMMENTS
                 },
             )
 
@@ -379,6 +390,13 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     detailReturnRoute = ROUTE_LOCAL_FAVORITES
                     route = ROUTE_DETAIL
                 },
+            )
+
+            route == ROUTE_SUB_COMMENTS && subCommentParent != null -> SubCommentsScreen(
+                parent = subCommentParent!!,
+                api = container.picaApi,
+                apiHost = current.apiHost,
+                onBack = { route = ROUTE_DETAIL },
             )
 
             else -> MainScaffold(
@@ -482,3 +500,4 @@ private const val ROUTE_DOWNLOAD_SELECT = "download_select"
 private const val ROUTE_DOWNLOADS = "downloads"
 private const val ROUTE_LOCAL_FAVORITES = "local_favorites"
 private const val ROUTE_WEBDAV = "webdav"
+private const val ROUTE_SUB_COMMENTS = "sub_comments"

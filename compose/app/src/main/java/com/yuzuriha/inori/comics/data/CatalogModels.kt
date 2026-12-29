@@ -187,13 +187,21 @@ data class CommentUser(
 )
 
 @Serializable
-data class Comment(
-    @SerialName("_id") val uid: String = "",
-    val content: String = "",
-    @SerialName("_user") val user: CommentUser = CommentUser(),
-    val isTop: Boolean = false,
-    @SerialName("created_at") val createdAt: String = "",
-)
+    data class Comment(
+        @SerialName("_id") val uid: String = "",
+        val content: String = "",
+        @SerialName("_user") val user: CommentUser = CommentUser(),
+        val isTop: Boolean = false,
+        @SerialName("created_at") val createdAt: String = "",
+        val id: String = "",
+        val likesCount: Int = 0,
+        val commentsCount: Int = 0,
+        val totalComments: Int? = null,
+        val isLiked: Boolean = false,
+        val hide: Boolean = false,
+    ) {
+        val replyCount: Int get() = totalComments ?: commentsCount
+    }
 
 @Serializable
 data class CommentsData(

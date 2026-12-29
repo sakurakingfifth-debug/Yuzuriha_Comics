@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,32 +12,51 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.BuildConfig
 import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.AppPreferences
+import com.yuzuriha.inori.comics.data.CacheUtils
+import com.yuzuriha.inori.comics.data.ImageQuality
 import com.yuzuriha.inori.comics.data.ReadMode
 import com.yuzuriha.inori.comics.data.ThemeColorOption
 import com.yuzuriha.inori.comics.data.ThemeModeOption
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Backup
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun SettingsScreen(
@@ -48,6 +68,7 @@ fun SettingsScreen(
     onPrimaryColorChange: (String) -> Unit,
     onApiChange: (String) -> Unit,
     onReadModeChange: (String) -> Unit,
+    onImageQualityChange: (String) -> Unit,
     onLogout: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -61,7 +82,24 @@ fun SettingsScreen(
     val readModes = ReadMode.entries
     val readModeTitles = readModes.map { it.title }
     val readModeIndex = readModes.indexOf(ReadMode.fromName(preferences.readMode)).coerceAtLeast(0)
+    val imageQualities = ImageQuality.entries
+    val imageQualityTitles = imageQualities.map { it.title }
+    val imageQualityIndex = imageQualities
+        .indexOf(ImageQuality.fromName(preferences.imageQuality))
+        .coerceAtLeast(0)
     val backdrop = rememberMiuixBackdrop()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val cacheDir = remember { context.cacheDir }
+    var cacheSize by remember { mutableStateOf<Long?>(null) }
+    var clearingCache by remember { mutableStateOf(false) }
+    var showClearCacheDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(cacheDir) {
+        cacheSize = withContext(Dispatchers.IO) { CacheUtils.calculateSize(cacheDir) }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -73,6 +111,7 @@ fun SettingsScreen(
                 navigationIcon = { BackButton(onClick = onBack) },
             )
         },
+        snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -169,6 +208,16 @@ fun SettingsScreen(
                             onReadModeChange(readModes[index].name)
                         },
                     )
+                    GlassDropdownPreference(
+                        items = imageQualityTitles,
+                        selectedIndex = imageQualityIndex,
+                        title = "图片质量",
+                        backdrop = backdrop,
+                        summary = "低 / 中 / 高 / 原画（请求头 image-quality）",
+                        onSelectedIndexChange = { index ->
+                            onImageQualityChange(imageQualities[index].name)
+                        },
+                    )
                 }
 
                 Text(
@@ -181,6 +230,24 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     insideMargin = PaddingValues(0.dp),
                 ) {
+                    BasicComponent(
+                        title = "清理缓存",
+                        summary = if (clearingCache) {
+                            "正在清理…"
+                        } else {
+                            cacheSize?.let { "图片与临时缓存，共 ${CacheUtils.formatSize(it)}" }
+                                ?: "正在计算缓存大小…"
+                        },
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Delete,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        },
+                        onClick = { if (!clearingCache) showClearCacheDialog = true },
+                    )
                     BasicComponent(
                         title = "WebDAV 备份",
                         summary = "备份与恢复阅读历史、进度与本地收藏夹",
@@ -229,6 +296,52 @@ fun SettingsScreen(
                         onClick = onLogout,
                     )
                 }
+            }
+        }
+    }
+
+    WindowDialog(
+        show = showClearCacheDialog,
+        title = "清理缓存",
+        summary = "将清除图片缓存与临时文件，本地收藏夹、阅读历史与设置不受影响。确定继续吗？",
+        onDismissRequest = { showClearCacheDialog = false },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Button(
+                onClick = { showClearCacheDialog = false },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(),
+            ) {
+                Text("取消", style = MiuixTheme.textStyles.button)
+            }
+            Button(
+                onClick = {
+                    showClearCacheDialog = false
+                    if (!clearingCache) {
+                        clearingCache = true
+                        scope.launch {
+                            val outcome = try {
+                                withContext(Dispatchers.IO) { CacheUtils.clear(cacheDir) }
+                                cacheSize = withContext(Dispatchers.IO) {
+                                    CacheUtils.calculateSize(cacheDir)
+                                }
+                                "缓存已清理"
+                            } catch (failure: Exception) {
+                                "清理缓存失败：${failure.message ?: "未知错误"}"
+                            } finally {
+                                clearingCache = false
+                            }
+                            snackbarHostState.showSnackbar(outcome)
+                        }
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text("清理", style = MiuixTheme.textStyles.button)
             }
         }
     }

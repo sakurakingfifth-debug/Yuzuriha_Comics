@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.Chapter
@@ -45,6 +46,7 @@ import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
 import com.yuzuriha.inori.comics.ui.components.RemoteImage
 import com.yuzuriha.inori.comics.ui.components.formatCount
+import com.yuzuriha.inori.comics.ui.comments.CommentCard
 import com.yuzuriha.inori.comics.ui.localfavorites.LocalFoldersDialog
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -52,6 +54,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -59,6 +62,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
@@ -78,6 +82,7 @@ fun ComicDetailScreen(
     onBack: () -> Unit,
     onOpenChapter: ((Comic, List<Chapter>, Chapter, Int) -> Unit)? = null,
     onOpenDownload: ((Comic, List<Chapter>) -> Unit)? = null,
+    onOpenSubComments: ((Comment) -> Unit)? = null,
 ) {
     var comic by remember { mutableStateOf<Comic?>(null) }
     var detailLoading by remember { mutableStateOf(true) }
@@ -97,6 +102,10 @@ fun ComicDetailScreen(
     var favoriteBusy by remember(comicId) { mutableStateOf(false) }
     var showFolders by remember { mutableStateOf(false) }
     var readRecord by remember(comicId) { mutableStateOf<ReadRecord?>(null) }
+    var isLiked by remember(comicId) { mutableStateOf(false) }
+    var likeBusy by remember(comicId) { mutableStateOf(false) }
+    var commentText by remember { mutableStateOf("") }
+    var sendingComment by remember { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -108,6 +117,7 @@ fun ComicDetailScreen(
             val loaded = api.fetchComicDetails(comicId)
             comic = loaded
             isFavorite = loaded.isFavourite
+            isLiked = loaded.isLiked
             runCatching { historyStore.touchHistory(loaded) }
         } catch (failure: Exception) {
             detailError = failure.message ?: "加载失败"
@@ -198,6 +208,73 @@ fun ComicDetailScreen(
                 favoriteBusy = false
             }
             snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    fun toggleLike() {
+        if (likeBusy) return
+        val next = !isLiked
+        isLiked = next
+        scope.launch {
+            likeBusy = true
+            val message = try {
+                api.likeComic(comicId)
+                if (next) "已点赞" else "已取消点赞"
+            } catch (failure: Exception) {
+                isLiked = !next
+                "点赞失败：${failure.message ?: "未知错误"}"
+            } finally {
+                likeBusy = false
+            }
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    fun toggleCommentLike(comment: Comment) {
+        val targetUid = comment.uid
+        if (targetUid.isBlank()) return
+        val nextLiked = !comment.isLiked
+        comments = comments.map {
+            if (it.uid == targetUid) {
+                it.copy(
+                    isLiked = nextLiked,
+                    likesCount = (it.likesCount + if (nextLiked) 1 else -1).coerceAtLeast(0),
+                )
+            } else {
+                it
+            }
+        }
+        scope.launch {
+            try {
+                api.likeComment(targetUid)
+            } catch (failure: Exception) {
+                comments = comments.map { if (it.uid == targetUid) comment else it }
+                snackbarHostState.showSnackbar("点赞失败：${failure.message ?: "未知错误"}")
+            }
+        }
+    }
+
+    fun sendComment() {
+        val content = commentText.trim()
+        val loaded = comic
+        if (content.isEmpty() || sendingComment) return
+        if (loaded != null && !loaded.allowComment) {
+            scope.launch { snackbarHostState.showSnackbar("该漫画暂不允许评论") }
+            return
+        }
+        sendingComment = true
+        scope.launch {
+            val outcome = try {
+                api.sendComment(comicId, content)
+                commentText = ""
+                loadCommentsFirst()
+                "评论已发送"
+            } catch (failure: Exception) {
+                "评论失败：${failure.message ?: "未知错误"}"
+            } finally {
+                sendingComment = false
+            }
+            snackbarHostState.showSnackbar(outcome)
         }
     }
 
@@ -307,8 +384,11 @@ fun ComicDetailScreen(
                             apiHost = apiHost,
                             isFavorite = isFavorite,
                             favoriteBusy = favoriteBusy,
+                            isLiked = isLiked,
+                            likeBusy = likeBusy,
                             onStartReading = { startReading() },
                             onToggleFavorite = { toggleFavorite() },
+                            onToggleLike = { toggleLike() },
                             onDownload = {
                                 if (onOpenDownload == null) {
                                     scope.launch { snackbarHostState.showSnackbar("下载功能暂不可用") }
@@ -404,6 +484,61 @@ fun ComicDetailScreen(
                             text = if (commentsTotal > 0) "评论（$commentsTotal）" else "评论",
                         )
                     }
+                    item(key = "comment-input") {
+                        if (loaded.allowComment) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = 16.dp,
+                                insideMargin = PaddingValues(14.dp),
+                            ) {
+                                Column {
+                                    TextField(
+                                        value = commentText,
+                                        onValueChange = { commentText = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        cornerRadius = 14.dp,
+                                        insideMargin = DpSize(14.dp, 10.dp),
+                                        label = "写下你的评论…",
+                                        useLabelAsPlaceholder = true,
+                                        minLines = 2,
+                                        maxLines = 5,
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End,
+                                    ) {
+                                        Button(
+                                            onClick = { sendComment() },
+                                            enabled = commentText.isNotBlank() && !sendingComment,
+                                            colors = ButtonDefaults.buttonColorsPrimary(),
+                                        ) {
+                                            if (sendingComment) {
+                                                CircularProgressIndicator(size = 16.dp, strokeWidth = 2.dp)
+                                                Spacer(Modifier.width(6.dp))
+                                            }
+                                            Text(
+                                                text = if (sendingComment) "发送中…" else "发送评论",
+                                                style = MiuixTheme.textStyles.button,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = 16.dp,
+                                insideMargin = PaddingValues(16.dp),
+                            ) {
+                                Text(
+                                    text = "该漫画暂不允许评论",
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
+                    }
                     when {
                         commentsLoading && comments.isEmpty() -> item(key = "comments-loading") {
                             LoadingStateCard("正在加载评论")
@@ -436,7 +571,20 @@ fun ComicDetailScreen(
                                 comments,
                                 key = { index, comment -> "comment-${comment.uid}-$index" },
                             ) { _, comment ->
-                                CommentCard(comment = comment, apiHost = apiHost)
+                                CommentCard(
+                                    comment = comment,
+                                    apiHost = apiHost,
+                                    onToggleLike = { toggleCommentLike(comment) },
+                                    onReply = {
+                                        if (onOpenSubComments != null) {
+                                            onOpenSubComments(comment)
+                                        } else {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("子评论暂不可用")
+                                            }
+                                        }
+                                    },
+                                )
                             }
                             if (commentsPage < commentsPages) {
                                 item(key = "comments-more") {
@@ -491,8 +639,11 @@ private fun DetailHeader(
     apiHost: ApiHost,
     isFavorite: Boolean,
     favoriteBusy: Boolean,
+    isLiked: Boolean,
+    likeBusy: Boolean,
     onStartReading: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onToggleLike: () -> Unit,
     onDownload: () -> Unit,
 ) {
     Card(
@@ -574,6 +725,28 @@ private fun DetailHeader(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Button(
+                onClick = onToggleLike,
+                enabled = !likeBusy,
+                modifier = Modifier.weight(1f),
+                colors = if (isLiked) {
+                    ButtonDefaults.buttonColorsPrimary()
+                } else {
+                    ButtonDefaults.buttonColors()
+                },
+            ) {
+                Icon(
+                    imageVector = if (isLiked) MiuixIcons.FavoritesFill else MiuixIcons.Favorites,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = if (isLiked) "已赞" else "点赞",
+                    style = MiuixTheme.textStyles.button,
+                    maxLines = 1,
+                )
+            }
+            Button(
                 onClick = onToggleFavorite,
                 enabled = !favoriteBusy,
                 modifier = Modifier.weight(1f),
@@ -592,6 +765,7 @@ private fun DetailHeader(
                 Text(
                     text = if (isFavorite) "已收藏" else "收藏",
                     style = MiuixTheme.textStyles.button,
+                    maxLines = 1,
                 )
             }
             Button(
@@ -605,58 +779,7 @@ private fun DetailHeader(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(5.dp))
-                Text("下载", style = MiuixTheme.textStyles.button)
-            }
-        }
-    }
-}
-
-@Composable
-private fun CommentCard(
-    comment: Comment,
-    apiHost: ApiHost,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 16.dp,
-        insideMargin = PaddingValues(14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.Top) {
-            RemoteImage(
-                url = comment.user.avatar?.url(apiHost).orEmpty(),
-                contentDescription = comment.user.name,
-                modifier = Modifier.size(36.dp).clip(CircleShape),
-            )
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = comment.user.name.ifBlank { "匿名用户" },
-                        style = MiuixTheme.textStyles.body2,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (comment.isTop) {
-                        Text(
-                            text = "置顶",
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.primary,
-                        )
-                    }
-                }
-                if (comment.createdAt.isNotBlank()) {
-                    Text(
-                        text = comment.createdAt.take(10),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = comment.content,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceSecondary,
-                )
+                Text("下载", style = MiuixTheme.textStyles.button, maxLines = 1)
             }
         }
     }

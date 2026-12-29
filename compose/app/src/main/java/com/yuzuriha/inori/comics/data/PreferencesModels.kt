@@ -29,11 +29,11 @@ enum class ThemeColorOption(val title: String) {
     }
 }
 
-enum class ImageQuality {
-    low,
-    medium,
-    high,
-    original;
+enum class ImageQuality(val title: String) {
+    low("低"),
+    medium("中"),
+    high("高"),
+    original("原画");
 
     companion object {
         fun fromName(value: String?): ImageQuality =
