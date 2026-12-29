@@ -204,11 +204,9 @@ fun ReaderScreen(
         error = null
         pages = emptyList()
         try {
-            val localPaths = downloads.localChapterImages(comicId, chapter.order)
-            val loaded = if (localPaths.isNotEmpty()) {
-                localPaths.map { path ->
-                    ReaderPage(uid = path, url = Uri.fromFile(File(path)).toString())
-                }
+            val localUrls = downloads.localChapterUrls(comicId, chapter.order)
+            val loaded = if (localUrls.isNotEmpty()) {
+                localUrls.map { url -> ReaderPage(uid = url, url = url) }
             } else {
                 api.fetchChapterImages(comicId, chapter.order).mapIndexed { index, image ->
                     val uid = image.uid.ifBlank {

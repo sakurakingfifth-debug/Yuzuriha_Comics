@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -36,8 +37,10 @@ import okhttp3.Response
 
 /**
  * Foreground process download manager. Tasks are persisted to
- * `files/download_tasks.json`, images to the same directory layout the Flutter
- * build used (`<externalFilesDir>/downloads/<comic>/<order>_<chapter>/0001.jpg`).
+ * `files/download_tasks.json`; images use the Flutter layout
+ * (`<download root>/<comic>/<order>_<chapter>/0001.jpg`). The root is either the
+ * app-specific external directory or a user-picked SAF folder (see
+ * [DownloadStorage] and [changeStorage]).
  *
  * Only one download runs at a time and downloads survive configuration changes;
  * if the process is killed the running task is restored as paused and can be
@@ -49,7 +52,10 @@ class DownloadManager(
     private val preferences: PreferencesRepository,
 ) {
     private val appContext = context.applicationContext
-    val rootDir: File = resolveRootDir(appContext)
+    private val _storage = MutableStateFlow<DownloadStorage>(
+        LocalDownloadStorage(resolveRootDir(appContext)),
+    )
+    val storage: DownloadStorage get() = _storage.value
     private val storageFile = File(appContext.filesDir, "download_tasks.json")
     private val json = Json {
         ignoreUnknownKeys = true
@@ -72,6 +78,14 @@ class DownloadManager(
 
     init {
         scope.launch {
+            val prefs = runCatching { preferences.preferences.first() }.getOrNull()
+            if (prefs != null) {
+                _storage.value = storageFromPreferences(
+                    appContext,
+                    prefs.androidDownloadTreeUri,
+                    prefs.androidDownloadTreeName,
+                )
+            }
             val stored = readStoredTasks()
             val normalized = stored.map { task ->
                 if (
@@ -166,31 +180,20 @@ class DownloadManager(
         }
     }
 
-    /** Local page paths (absolute) for a downloaded chapter, natural-sorted. */
-    fun localChapterImages(comicId: String, order: Int): List<String> {
+    /** Local page URLs (`file://` or SAF `content://`) for a chapter, natural-sorted. */
+    fun localChapterUrls(comicId: String, order: Int): List<String> {
         val task = _tasks.value.firstOrNull { it.comic.id == comicId } ?: return emptyList()
         val chapter = task.chapters.firstOrNull { it.order == order } ?: return emptyList()
+        val comicDirectory = DownloadUtils.comicDirectoryName(task.comic.title)
         val candidates = listOf(
-            File(
-                rootDir,
-                DownloadUtils.comicDirectoryName(task.comic.title) + File.separator +
-                    DownloadUtils.chapterDirectoryName(chapter.order, chapter.title),
-            ),
-            File(
-                rootDir,
-                DownloadUtils.comicDirectoryName(task.comic.title) + File.separator +
-                    DownloadUtils.legacyChapterDirectoryName(chapter.title),
-            ),
+            "$comicDirectory/${DownloadUtils.chapterDirectoryName(chapter.order, chapter.title)}",
+            "$comicDirectory/${DownloadUtils.legacyChapterDirectoryName(chapter.title)}",
         )
-        for (directory in candidates) {
-            val files = DownloadUtils.listImageFiles(directory)
-            if (files.isNotEmpty()) return files.map { it.absolutePath }
-        }
-        return emptyList()
+        return storage.listImageUrls(candidates)
     }
 
     fun isChapterDownloaded(comicId: String, order: Int): Boolean =
-        localChapterImages(comicId, order).isNotEmpty()
+        localChapterUrls(comicId, order).isNotEmpty()
 
     /** Registers a finished local-import task so it appears in the downloads list. */
     suspend fun addImportedTask(task: DownloadTask) {
@@ -216,8 +219,69 @@ class DownloadManager(
         ) {
             return cover
         }
-        val file = File(rootDir, cover)
-        return if (file.exists()) Uri.fromFile(file).toString() else ""
+        return storage.contentUriFor(cover).orEmpty()
+    }
+
+    /**
+     * Switches the download root, copying all existing images and directories
+     * into the new storage, verifying file count/byte sizes, persisting the
+     * Flutter-compatible tree keys, and finally removing the migrated source
+     * entries. Active downloads are paused first. On failure the old storage
+     * stays active and partial destination entries are removed.
+     */
+    suspend fun changeStorage(newStorage: DownloadStorage): String = withContext(Dispatchers.IO) {
+        val current = _storage.value
+        if (current.locationId == newStorage.locationId) {
+            return@withContext "当前已使用该下载目录"
+        }
+        if (current.conflictsWith(newStorage)) {
+            return@withContext "请选择与当前下载目录不同、且互不包含的文件夹"
+        }
+        try {
+            newStorage.ensureReady()
+        } catch (failure: Exception) {
+            return@withContext "新下载位置不可用：${failure.message ?: "未知错误"}"
+        }
+        _tasks.value
+            .filter {
+                it.status == DownloadStatus.downloading.name ||
+                    it.status == DownloadStatus.queued.name
+            }
+            .forEach { pause(it.comic.id) }
+        var sourceAvailable = true
+        try {
+            current.ensureReady()
+        } catch (failure: Exception) {
+            sourceAvailable = false
+            AppLog.w("Current download storage unavailable", failure.message ?: "")
+        }
+        var result = DownloadStorageMigrator.MigrationResult(0, 0L)
+        if (sourceAvailable) {
+            try {
+                result = DownloadStorageMigrator.copyAndVerify(current, newStorage)
+            } catch (failure: Exception) {
+                AppLog.e("Download storage migration failed", failure)
+                return@withContext "迁移失败，仍使用原下载位置：${failure.message ?: "未知错误"}"
+            }
+        }
+        _storage.value = newStorage
+        if (newStorage is SafDownloadStorage) {
+            preferences.saveDownloadTree(newStorage.treeUri.toString(), newStorage.description)
+        } else {
+            preferences.clearDownloadTree()
+        }
+        if (sourceAvailable) {
+            DownloadStorageMigrator.cleanupSource(current)
+        }
+        AppLog.i(
+            "Download storage changed",
+            "${newStorage.description} files=${result.fileCount} bytes=${result.byteCount}",
+        )
+        if (sourceAvailable) {
+            "下载位置已更新，已迁移 ${result.fileCount} 个文件"
+        } else {
+            "下载位置已切换，旧文件未迁移"
+        }
     }
 
     private fun startJob(comicId: String) {
@@ -260,32 +324,28 @@ class DownloadManager(
         schedulePersist()
         val apiHost = preferences.preferences.first().apiHost
         val orderedChapters = task.chapters.sortedBy { it.order }
-        val plan = mutableListOf<Pair<String, File>>()
+        val comicDirectory = DownloadUtils.comicDirectoryName(task.comic.title)
+        val plan = mutableListOf<Pair<String, String>>()
         try {
             for (chapter in orderedChapters) {
                 currentCoroutineContext().ensureActive()
                 if (!isCurrent(comicId, generation)) return
                 val images = api.fetchChapterImages(comicId, chapter.order)
-                val chapterDirectory = File(
-                    File(rootDir, DownloadUtils.comicDirectoryName(task.comic.title)),
-                    DownloadUtils.chapterDirectoryName(chapter.order, chapter.title),
-                )
+                val chapterDirectory = "$comicDirectory/${DownloadUtils.chapterDirectoryName(chapter.order, chapter.title)}"
                 images.forEachIndexed { index, image ->
-                    plan += image.media.url(apiHost) to File(
-                        chapterDirectory,
-                        DownloadUtils.imageFileName(index, image.media.originalName),
-                    )
+                    plan += image.media.url(apiHost) to
+                        "$chapterDirectory/${DownloadUtils.imageFileName(index, image.media.originalName)}"
                 }
             }
             val total = plan.size
-            var completed = plan.count { it.second.exists() && it.second.length() > 0L }
+            var completed = plan.count { storage.fileExists(it.second) }
             updateTaskIfCurrent(comicId, generation) { it.copy(total = total, completed = completed) }
             schedulePersist()
-            for ((url, file) in plan) {
+            for ((url, relativePath) in plan) {
                 currentCoroutineContext().ensureActive()
                 if (!isCurrent(comicId, generation)) return
-                if (file.exists() && file.length() > 0L) continue
-                downloadImage(url, file)
+                if (storage.fileExists(relativePath)) continue
+                downloadImage(url, relativePath)
                 completed += 1
                 updateTaskIfCurrent(comicId, generation) { it.copy(completed = completed) }
                 schedulePersist()
@@ -318,12 +378,11 @@ class DownloadManager(
         }
     }
 
-    private suspend fun downloadImage(url: String, target: File) {
+    private suspend fun downloadImage(url: String, relativePath: String) {
         if (url.isBlank()) throw ApiException("图片地址为空")
-        val parent = target.parentFile ?: throw ApiException("无法创建下载目录")
-        if (!parent.exists() && !parent.mkdirs()) throw ApiException("无法创建下载目录")
-        val temp = File(parent, target.name + ".part")
-        if (temp.exists()) temp.delete()
+        val tempDir = File(appContext.cacheDir, "download_tmp")
+        if (!tempDir.exists() && !tempDir.mkdirs()) throw ApiException("无法创建下载临时目录")
+        val temp = File(tempDir, "dl_${System.nanoTime()}.part")
         val call = client.newCall(Request.Builder().url(url).build())
         try {
             val response = suspendCancellableCoroutine { continuation ->
@@ -346,24 +405,15 @@ class DownloadManager(
                 }
             }
             if (temp.length() <= 0L) throw ApiException("图片内容为空")
-            if (target.exists()) target.delete()
-            if (!temp.renameTo(target)) {
-                temp.copyTo(target, overwrite = true)
-                temp.delete()
-            }
-        } catch (failure: Exception) {
+            storage.writeFile(relativePath, temp)
+        } finally {
             temp.delete()
-            throw failure
         }
     }
 
     private fun deleteTaskFolder(task: DownloadTask) {
         try {
-            val root = rootDir.canonicalFile
-            val directory = File(root, DownloadUtils.comicDirectoryName(task.comic.title)).canonicalFile
-            if (directory.path.startsWith(root.path + File.separator)) {
-                directory.deleteRecursively()
-            }
+            storage.deleteDirectory(DownloadUtils.comicDirectoryName(task.comic.title))
         } catch (failure: Exception) {
             Log.w(TAG, "delete download folder failed", failure)
         }
@@ -400,6 +450,20 @@ class DownloadManager(
         fun resolveRootDir(context: Context): File {
             val base = context.getExternalFilesDir(null) ?: context.filesDir
             return File(base, "downloads")
+        }
+
+        fun storageFromPreferences(context: Context, uri: String, name: String): DownloadStorage {
+            if (uri.isNotBlank()) {
+                val parsed = runCatching { Uri.parse(uri) }.getOrNull()
+                if (parsed != null) {
+                    return SafDownloadStorage(
+                        context.applicationContext,
+                        parsed,
+                        name.ifBlank { "已选择的文件夹" },
+                    )
+                }
+            }
+            return LocalDownloadStorage(resolveRootDir(context.applicationContext))
         }
     }
 }

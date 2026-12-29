@@ -1,14 +1,19 @@
 package com.yuzuriha.inori.comics.ui.settings
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -19,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -26,12 +32,14 @@ import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.BuildConfig
 import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.AppLog
 import com.yuzuriha.inori.comics.data.AppIconManager
 import com.yuzuriha.inori.comics.data.AppPreferences
 import com.yuzuriha.inori.comics.data.CacheUtils
 import com.yuzuriha.inori.comics.data.ComicBlockMode
 import com.yuzuriha.inori.comics.data.ImageQuality
 import com.yuzuriha.inori.comics.data.ReadMode
+import com.yuzuriha.inori.comics.data.SafDownloadStorage
 import com.yuzuriha.inori.comics.data.ThemeColorOption
 import com.yuzuriha.inori.comics.data.ThemeModeOption
 import com.yuzuriha.inori.comics.data.normalizeComicBlockScale
@@ -39,6 +47,7 @@ import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import java.io.File
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,6 +55,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -58,6 +68,7 @@ import top.yukonga.miuix.kmp.icon.extended.Backup
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Filter
+import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Lock
@@ -73,6 +84,9 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 @Composable
 fun SettingsScreen(
     preferences: AppPreferences,
+    downloadTreeName: String,
+    onChangeDownloadStorage: suspend (String, String) -> String,
+    onResetDownloadStorage: suspend () -> String,
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenWebDav: () -> Unit,
@@ -126,6 +140,50 @@ fun SettingsScreen(
     var clearingCache by remember { mutableStateOf(false) }
     var showClearCacheDialog by remember { mutableStateOf(false) }
     var showChangePasswordDialog by remember { mutableStateOf(false) }
+    var showDownloadPathDialog by remember { mutableStateOf(false) }
+    var showStorageConfirm by remember { mutableStateOf(false) }
+    var pendingTree by remember { mutableStateOf<Pair<android.net.Uri, String>?>(null) }
+    var pendingReset by remember { mutableStateOf(false) }
+    var migratingStorage by remember { mutableStateOf(false) }
+
+    fun runStorageChange(block: suspend () -> String) {
+        if (migratingStorage) return
+        migratingStorage = true
+        scope.launch {
+            val message = try {
+                withContext(Dispatchers.IO) { block() }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                AppLog.e("Download storage change failed", failure)
+                "切换失败：${failure.message ?: "未知错误"}"
+            }
+            migratingStorage = false
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    val treeLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            val granted = runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }.isSuccess
+            if (!granted) {
+                scope.launch {
+                    snackbarHostState.showSnackbar("无法获取所选文件夹的访问权限，请重试")
+                }
+            } else {
+                pendingTree = uri to SafDownloadStorage.displayName(context, uri)
+                pendingReset = false
+                showStorageConfirm = true
+            }
+        }
+    }
 
     LaunchedEffect(cacheDir) {
         cacheSize = withContext(Dispatchers.IO) { CacheUtils.calculateSize(cacheDir) }
@@ -393,6 +451,27 @@ fun SettingsScreen(
                     insideMargin = PaddingValues(0.dp),
                 ) {
                     BasicComponent(
+                        title = "下载路径",
+                        summary = "当前：${downloadTreeName.ifBlank { "默认位置" }} · 更改会迁移已有下载",
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Folder,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        },
+                        endActions = {
+                            Icon(
+                                imageVector = MiuixIcons.ChevronForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            )
+                        },
+                        onClick = { if (!migratingStorage) showDownloadPathDialog = true },
+                    )
+                    BasicComponent(
                         title = "清理缓存",
                         summary = if (clearingCache) {
                             "正在清理…"
@@ -559,4 +638,107 @@ fun SettingsScreen(
             scope.launch { snackbarHostState.showSnackbar("修改成功") }
         },
     )
+
+    WindowDialog(
+        show = showDownloadPathDialog,
+        title = "下载路径",
+        summary = "漫画会保存到所选文件夹；更改位置时会迁移现有下载内容。",
+        onDismissRequest = { showDownloadPathDialog = false },
+    ) {
+        Column {
+            BasicComponent(
+                title = "选择文件夹",
+                summary = "通过系统文件夹选择器选择新的下载位置",
+                onClick = {
+                    showDownloadPathDialog = false
+                    treeLauncher.launch(null)
+                },
+            )
+            if (downloadTreeName.isNotBlank()) {
+                BasicComponent(
+                    title = "恢复默认位置",
+                    summary = "默认位置为应用专属的外部下载目录",
+                    onClick = {
+                        showDownloadPathDialog = false
+                        pendingTree = null
+                        pendingReset = true
+                        showStorageConfirm = true
+                    },
+                )
+            }
+        }
+    }
+
+    WindowDialog(
+        show = showStorageConfirm,
+        title = if (pendingReset) "恢复默认下载位置" else "更改下载位置",
+        summary = "现有下载内容会迁移到新位置。迁移完成前请保持应用运行。",
+        onDismissRequest = {
+            if (!migratingStorage) {
+                showStorageConfirm = false
+                pendingTree = null
+                pendingReset = false
+            }
+        },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Button(
+                onClick = {
+                    if (!migratingStorage) {
+                        showStorageConfirm = false
+                        pendingTree = null
+                        pendingReset = false
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                enabled = !migratingStorage,
+                colors = ButtonDefaults.buttonColors(),
+            ) {
+                Text("取消", style = MiuixTheme.textStyles.button)
+            }
+            Button(
+                onClick = {
+                    val tree = pendingTree
+                    val reset = pendingReset
+                    showStorageConfirm = false
+                    if (reset) {
+                        runStorageChange { onResetDownloadStorage() }
+                    } else if (tree != null) {
+                        runStorageChange { onChangeDownloadStorage(tree.first.toString(), tree.second) }
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                enabled = !migratingStorage,
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text("开始迁移", style = MiuixTheme.textStyles.button)
+            }
+        }
+    }
+
+    if (migratingStorage) {
+        WindowDialog(
+            show = true,
+            title = "正在迁移下载内容",
+            summary = "请保持应用运行，不要退出应用。",
+            onDismissRequest = { },
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(size = 22.dp, strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "正在迁移…",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+    }
 }

@@ -79,6 +79,8 @@ class PreferencesRepository(context: Context) {
         downloadTaskSortOrder = DownloadTaskSortOrder.fromName(
             prefs[Keys.downloadTaskSortOrder],
         ).name,
+        androidDownloadTreeUri = prefs[Keys.androidDownloadTreeUri] ?: "",
+        androidDownloadTreeName = prefs[Keys.androidDownloadTreeName] ?: "",
     )
 
     suspend fun saveLogin(email: String, password: String, token: String) {
@@ -204,6 +206,20 @@ class PreferencesRepository(context: Context) {
         }
     }
 
+    suspend fun saveDownloadTree(uri: String, name: String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.androidDownloadTreeUri] = uri
+            prefs[Keys.androidDownloadTreeName] = name
+        }
+    }
+
+    suspend fun clearDownloadTree() {
+        dataStore.edit { prefs ->
+            prefs.remove(Keys.androidDownloadTreeUri)
+            prefs.remove(Keys.androidDownloadTreeName)
+        }
+    }
+
     private fun decodeProgress(raw: String?): Map<String, ReadProgress> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching { json.decodeFromString<Map<String, ReadProgress>>(raw) }
@@ -248,6 +264,8 @@ class PreferencesRepository(context: Context) {
         val enablePageAnimation = booleanPreferencesKey("enablePageAnimation")
         val menuLocked = booleanPreferencesKey("menuLocked")
         val downloadTaskSortOrder = stringPreferencesKey("downloadTaskSortOrder")
+        val androidDownloadTreeUri = stringPreferencesKey("androidDownloadTreeUri")
+        val androidDownloadTreeName = stringPreferencesKey("androidDownloadTreeName")
     }
 
     companion object {

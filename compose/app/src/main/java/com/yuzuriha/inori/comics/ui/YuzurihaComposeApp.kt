@@ -38,6 +38,8 @@ import com.yuzuriha.inori.comics.data.ComicSortType
 import com.yuzuriha.inori.comics.data.Chapter
 import com.yuzuriha.inori.comics.data.Comment
 import com.yuzuriha.inori.comics.data.DownloadChapter
+import com.yuzuriha.inori.comics.data.DownloadManager
+import com.yuzuriha.inori.comics.data.LocalDownloadStorage
 import com.yuzuriha.inori.comics.data.UpdateCheckResult
 import com.yuzuriha.inori.comics.ui.about.AboutScreen
 import com.yuzuriha.inori.comics.ui.comics.ComicsScreen
@@ -285,6 +287,17 @@ fun YuzurihaComposeApp(container: AppContainer) {
 
             route == ROUTE_SETTINGS -> SettingsScreen(
                 preferences = current,
+                downloadTreeName = current.androidDownloadTreeName,
+                onChangeDownloadStorage = { uri, name ->
+                    container.downloads.changeStorage(
+                        DownloadManager.storageFromPreferences(context, uri, name),
+                    )
+                },
+                onResetDownloadStorage = {
+                    container.downloads.changeStorage(
+                        LocalDownloadStorage(DownloadManager.resolveRootDir(context)),
+                    )
+                },
                 onBack = { route = ROUTE_MAIN },
                 onOpenAbout = { route = ROUTE_ABOUT },
                 onOpenWebDav = { route = ROUTE_WEBDAV },
@@ -534,7 +547,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onOpenReader = { task ->
                     val ordered = task.chapters.sortedBy { it.order }
                     val firstLocal = ordered.indexOfFirst {
-                        container.downloads.localChapterImages(task.comic.id, it.order).isNotEmpty()
+                        container.downloads.localChapterUrls(task.comic.id, it.order).isNotEmpty()
                     }.coerceAtLeast(0)
                     readerComicId = task.comic.id
                     readerComicTitle = task.comic.title

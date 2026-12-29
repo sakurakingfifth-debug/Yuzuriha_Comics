@@ -113,6 +113,8 @@ data class AppPreferences(
     val enablePageAnimation: Boolean = true,
     val menuLocked: Boolean = false,
     val downloadTaskSortOrder: String = "oldestFirst",
+    val androidDownloadTreeUri: String = "",
+    val androidDownloadTreeName: String = "",
 ) {
     val isLoggedIn: Boolean get() = token.isNotEmpty()
     val apiHost: ApiHost get() = ApiHost.fromName(api)

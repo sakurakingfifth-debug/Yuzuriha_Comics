@@ -25,12 +25,13 @@ object LocalComicImporter {
     fun importTree(
         context: Context,
         treeUri: Uri,
-        rootDir: File,
+        storage: DownloadStorage,
         existingTitles: Collection<String>,
     ): DownloadTask {
         val resolver = context.contentResolver
+        val digest = sha1("$treeUri|${System.currentTimeMillis()}")
+        val tempDir = File(context.cacheDir, "import_$digest")
         try {
-            val digest = sha1("$treeUri|${System.currentTimeMillis()}")
             val rootName = queryRootName(resolver, treeUri) ?: "导入漫画"
             val (directories, rootImages) = scanTree(resolver, treeUri)
             val sortedDirectories = directories.sortedWith { a, b -> naturalCompare(a.name, b.name) }
@@ -42,10 +43,7 @@ object LocalComicImporter {
                 },
                 rootImages = sortedRootImages.map { it.name },
                 existingTitles = existingTitles,
-                existingDirectoryNames = rootDir.listFiles()
-                    ?.filter { it.isDirectory }
-                    ?.map { it.name }
-                    .orEmpty(),
+                existingDirectoryNames = storage.listDirectoryNames(),
                 digest = digest,
             ) ?: throw LocalComicImportException("没有找到漫画图片")
 
@@ -60,61 +58,51 @@ object LocalComicImporter {
                     listOf(sortedRootImages)
                 }
 
-            if (!rootDir.exists() && !rootDir.mkdirs()) {
-                throw LocalComicImportException("无法创建下载目录")
-            }
-            val targetDir = File(rootDir, plan.legalTitle)
-            if (targetDir.exists()) throw LocalComicImportException("目标漫画目录已存在")
-            val tempDir = File(rootDir, ".import_$digest")
-            try {
-                if (tempDir.exists()) tempDir.deleteRecursively()
-                if (!tempDir.mkdirs()) throw LocalComicImportException("无法创建导入临时目录")
-                plan.chapters.forEachIndexed { chapterIndex, chapter ->
-                    val sources = chapterSources.getOrNull(chapterIndex)
-                        ?: throw LocalComicImportException("导入计划与源文件不匹配")
-                    if (sources.size != chapter.images.size) {
-                        throw LocalComicImportException("导入计划与源文件不匹配")
-                    }
-                    val chapterDir = File(tempDir, chapter.directoryName)
-                    if (!chapterDir.exists() && !chapterDir.mkdirs()) {
-                        throw LocalComicImportException("无法创建章节目录")
-                    }
-                    chapter.images.forEachIndexed { imageIndex, image ->
-                        val source = sources[imageIndex]
-                        val sourceUri = DocumentsContract.buildDocumentUriUsingTree(
-                            treeUri,
-                            source.documentId,
-                        )
-                        val output = File(chapterDir, image.fileName)
-                        val input = resolver.openInputStream(sourceUri)
-                            ?: throw LocalComicImportException("无法读取图片：${source.name}")
-                        input.use { stream ->
-                            output.outputStream().use { target ->
-                                stream.copyTo(target)
-                            }
-                        }
-                        if (output.length() <= 0L) {
-                            throw LocalComicImportException("图片内容为空：${source.name}")
+            if (tempDir.exists()) tempDir.deleteRecursively()
+            if (!tempDir.mkdirs()) throw LocalComicImportException("无法创建导入临时目录")
+            plan.chapters.forEachIndexed { chapterIndex, chapter ->
+                val sources = chapterSources.getOrNull(chapterIndex)
+                    ?: throw LocalComicImportException("导入计划与源文件不匹配")
+                if (sources.size != chapter.images.size) {
+                    throw LocalComicImportException("导入计划与源文件不匹配")
+                }
+                val chapterDir = File(tempDir, chapter.directoryName)
+                if (!chapterDir.exists() && !chapterDir.mkdirs()) {
+                    throw LocalComicImportException("无法创建章节目录")
+                }
+                chapter.images.forEachIndexed { imageIndex, image ->
+                    val source = sources[imageIndex]
+                    val sourceUri = DocumentsContract.buildDocumentUriUsingTree(
+                        treeUri,
+                        source.documentId,
+                    )
+                    val output = File(chapterDir, image.fileName)
+                    val input = resolver.openInputStream(sourceUri)
+                        ?: throw LocalComicImportException("无法读取图片：${source.name}")
+                    input.use { stream ->
+                        output.outputStream().use { target ->
+                            stream.copyTo(target)
                         }
                     }
+                    if (output.length() <= 0L) {
+                        throw LocalComicImportException("图片内容为空：${source.name}")
+                    }
                 }
-                if (!tempDir.renameTo(targetDir)) {
-                    throw LocalComicImportException("无法保存导入文件")
-                }
-            } catch (failure: Exception) {
-                tempDir.deleteRecursively()
-                throw failure
             }
+            storage.importDirectory(plan.legalTitle, tempDir)
 
             val task = plan.toDownloadTask(System.currentTimeMillis())
             AppLog.i(
                 "Imported local comic",
                 "${task.comic.id} chapters=${plan.chapters.size} images=${plan.totalImages}",
             )
+            tempDir.deleteRecursively()
             return task
         } catch (failure: LocalComicImportException) {
+            tempDir.deleteRecursively()
             throw failure
         } catch (failure: Exception) {
+            tempDir.deleteRecursively()
             AppLog.e("Import local comic failed", failure)
             throw LocalComicImportException("导入失败：${failure.message ?: "未知错误"}")
         }

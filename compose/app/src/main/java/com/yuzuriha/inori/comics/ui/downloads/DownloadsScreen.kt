@@ -134,7 +134,7 @@ fun DownloadsScreen(
                         LocalComicImporter.importTree(
                             context = context,
                             treeUri = uri,
-                            rootDir = downloads.rootDir,
+                            storage = downloads.storage,
                             existingTitles = downloads.tasks.value.map { it.comic.title },
                         )
                     }
@@ -184,15 +184,18 @@ fun DownloadsScreen(
                     val tempDir = File(context.cacheDir, "export_temp")
                     tempDir.deleteRecursively()
                     if (!tempDir.mkdirs()) throw IOException("无法创建导出临时目录")
+                    val sourceCacheRoot = File(context.cacheDir, "export_src")
+                    sourceCacheRoot.deleteRecursively()
                     var saved = 0
                     var missing = 0
                     var failed = 0
                     for (task in targets) {
-                        val sourceDir = File(
-                            downloads.rootDir,
-                            DownloadUtils.legalizeFilename(task.comic.title),
+                        val legalTitle = DownloadUtils.legalizeFilename(task.comic.title)
+                        val sourceDir = downloads.storage.materializeDirectory(
+                            legalTitle,
+                            File(sourceCacheRoot, legalTitle),
                         )
-                        if (!sourceDir.isDirectory) {
+                        if (sourceDir == null || !sourceDir.isDirectory) {
                             missing++
                             continue
                         }
@@ -219,6 +222,7 @@ fun DownloadsScreen(
                             outputFile.delete()
                         }
                     }
+                    sourceCacheRoot.deleteRecursively()
                     tempDir.deleteRecursively()
                     when {
                         saved == targets.size -> "导出成功"
