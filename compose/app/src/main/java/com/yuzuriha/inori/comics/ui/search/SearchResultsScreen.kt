@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.ComicBlockMode
@@ -88,6 +89,21 @@ fun SearchResultsScreen(
     val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
+    val pagePadding = if (compactLayout) 12.dp else 16.dp
+    // The collapsed top bar only has ~70dp for the subtitle at 205dp, so compact
+    // windows get a shortened form: keyword (at most 4 chars) plus "N类" when the
+    // search is restricted to categories. Regular widths keep the full wording.
+    val resultSubtitle = if (compactLayout) {
+        if (categories.isEmpty()) {
+            if (keyword.length > 4) keyword.take(4) + "…" else keyword
+        } else {
+            val shortKeyword = if (keyword.length > 2) keyword.take(2) + "…" else keyword
+            "$shortKeyword·${categories.size}类"
+        }
+    } else {
+        if (categories.isEmpty()) keyword else "$keyword · 已限定 ${categories.size} 个分类"
+    }
 
     suspend fun loadPage(target: Int) {
         loading = true
@@ -159,7 +175,7 @@ fun SearchResultsScreen(
             TopAppBar(
                 title = "搜索",
                 largeTitle = "搜索",
-                subtitle = if (categories.isEmpty()) keyword else "$keyword · 已限定 ${categories.size} 个分类",
+                subtitle = resultSubtitle,
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
                 actions = {
@@ -183,14 +199,14 @@ fun SearchResultsScreen(
         ) {
             when {
                 loading && !hasLoaded -> Box(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = pagePadding, vertical = 8.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     LoadingStateCard("正在搜索「$keyword」")
                 }
 
                 error != null -> Box(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = pagePadding, vertical = 8.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     ErrorStateCard(
@@ -201,9 +217,9 @@ fun SearchResultsScreen(
                 }
 
                 hasLoaded && visibleDocs.isEmpty() && (pagination || page >= pages) -> Column(
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    modifier = Modifier.fillMaxSize().padding(if (compactLayout) 16.dp else 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compactLayout) 12.dp else 16.dp),
                 ) {
                     if (pagination && pages > 1) {
                         PageSelector(
@@ -235,10 +251,10 @@ fun SearchResultsScreen(
                         .fillMaxSize()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
+                        start = pagePadding,
                         top = 8.dp,
-                        end = 16.dp,
-                        bottom = 28.dp,
+                        end = pagePadding,
+                        bottom = if (compactLayout) 24.dp else 28.dp,
                     ),
                     onOpen = { doc ->
                         if (doc.uid.isNotBlank()) {
@@ -323,6 +339,11 @@ fun SearchResultsScreen(
                     onClick = {
                         sortName = option.value
                         showSortDialog = false
+                    },
+                    insideMargin = if (compactLayout) {
+                        PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+                    } else {
+                        PaddingValues(16.dp)
                     },
                 )
             }

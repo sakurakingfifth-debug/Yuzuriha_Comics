@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.DpSize
@@ -94,6 +95,8 @@ fun SearchLanding(
     var hotReload by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
+    val sectionPadding = if (compactLayout) 4.dp else 8.dp
 
     LaunchedEffect(blockedCategories) {
         if (selectedCategories.any { it in blockedCategories }) {
@@ -124,9 +127,9 @@ fun SearchLanding(
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(top = 8.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
+            .padding(top = 8.dp, bottom = if (compactLayout) 24.dp else 28.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compactLayout) 10.dp else 12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -136,8 +139,8 @@ fun SearchLanding(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.weight(1f),
-                cornerRadius = 24.dp,
-                insideMargin = DpSize(18.dp, 14.dp),
+                cornerRadius = if (compactLayout) 20.dp else 24.dp,
+                insideMargin = if (compactLayout) DpSize(14.dp, 12.dp) else DpSize(18.dp, 14.dp),
                 label = "搜索",
                 useLabelAsPlaceholder = true,
                 singleLine = true,
@@ -157,7 +160,7 @@ fun SearchLanding(
                     }
                 },
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(if (compactLayout) 8.dp else 10.dp))
             IconButton(
                 onClick = { showSortDialog = true },
                 minWidth = 48.dp,
@@ -192,7 +195,7 @@ fun SearchLanding(
                 text = summary,
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 8.dp),
+                modifier = Modifier.padding(horizontal = sectionPadding),
             )
         }
 
@@ -205,7 +208,7 @@ fun SearchLanding(
                     text = "搜索历史",
                     style = MiuixTheme.textStyles.subtitle,
                     color = MiuixTheme.colorScheme.onBackgroundVariant,
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier.weight(1f).padding(horizontal = sectionPadding, vertical = 4.dp),
                 )
                 IconButton(
                     onClick = { showClearHistoryDialog = true },
@@ -225,7 +228,7 @@ fun SearchLanding(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 searchHistory.forEach { word ->
-                    SearchChip(text = word) { submit(word) }
+                    SearchChip(text = word, compact = compactLayout) { submit(word) }
                 }
             }
         }
@@ -234,7 +237,7 @@ fun SearchLanding(
             text = "热门搜索",
             style = MiuixTheme.textStyles.subtitle,
             color = MiuixTheme.colorScheme.onBackgroundVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = sectionPadding, vertical = 4.dp),
         )
         when {
             hotWords == null && hotError != null -> ErrorStateCard(
@@ -249,7 +252,7 @@ fun SearchLanding(
                 text = "暂无热门搜索",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(horizontal = 8.dp),
+                modifier = Modifier.padding(horizontal = sectionPadding),
             )
 
             else -> FlowRow(
@@ -257,7 +260,7 @@ fun SearchLanding(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 hotWords!!.forEach { word ->
-                    SearchChip(text = word) { submit(word) }
+                    SearchChip(text = word, compact = compactLayout) { submit(word) }
                 }
             }
         }
@@ -295,6 +298,7 @@ fun SearchLanding(
                         text = option.title,
                         selected = option == sortType,
                         onClick = { sortName = option.value },
+                        compact = compactLayout,
                     )
                 }
             }
@@ -318,6 +322,12 @@ fun SearchLanding(
                         textColor = MiuixTheme.colorScheme.primary,
                         disabledTextColor = MiuixTheme.colorScheme.disabledOnSurface,
                     ),
+                    minHeight = if (compactLayout) 36.dp else ButtonDefaults.MinHeight,
+                    insideMargin = if (compactLayout) {
+                        PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    } else {
+                        ButtonDefaults.InsideMargin
+                    },
                 )
             }
             FlowRow(
@@ -328,6 +338,7 @@ fun SearchLanding(
                     text = "不限分类",
                     selected = selectedCategories.isEmpty(),
                     onClick = { selectedCategories = emptySet() },
+                    compact = compactLayout,
                 )
                 availableCategories.forEach { category ->
                     FilterPill(
@@ -340,6 +351,7 @@ fun SearchLanding(
                                 selectedCategories + category
                             }
                         },
+                        compact = compactLayout,
                     )
                 }
             }
@@ -361,12 +373,17 @@ fun SearchLanding(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 8.dp else 12.dp),
         ) {
             Button(
                 onClick = { showClearHistoryDialog = false },
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(),
+                insideMargin = if (compactLayout) {
+                    PaddingValues(horizontal = 8.dp, vertical = 13.dp)
+                } else {
+                    ButtonDefaults.InsideMargin
+                },
             ) {
                 Text("取消", style = MiuixTheme.textStyles.button)
             }
@@ -377,6 +394,11 @@ fun SearchLanding(
                 },
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColorsPrimary(),
+                insideMargin = if (compactLayout) {
+                    PaddingValues(horizontal = 8.dp, vertical = 13.dp)
+                } else {
+                    ButtonDefaults.InsideMargin
+                },
             ) {
                 Text("确定", style = MiuixTheme.textStyles.button)
             }
@@ -387,12 +409,17 @@ fun SearchLanding(
 @Composable
 private fun SearchChip(
     text: String,
+    compact: Boolean = false,
     onClick: () -> Unit,
 ) {
     Card(
         onClick = onClick,
         cornerRadius = 18.dp,
-        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        insideMargin = if (compact) {
+            PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+        } else {
+            PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+        },
     ) {
         Text(
             text = text,
@@ -407,6 +434,7 @@ private fun FilterPill(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
+    compact: Boolean = false,
 ) {
     val background = if (selected) {
         MiuixTheme.colorScheme.primary
@@ -423,7 +451,10 @@ private fun FilterPill(
             .clip(RoundedCornerShape(50))
             .background(background)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(
+                horizontal = if (compact) 10.dp else 14.dp,
+                vertical = if (compact) 6.dp else 8.dp,
+            ),
     ) {
         Text(
             text = text,
