@@ -15,12 +15,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -69,6 +71,11 @@ class DownloadManager(
     private val persistMutex = Mutex()
     private val _tasks = MutableStateFlow<List<DownloadTask>>(emptyList())
     val tasks: StateFlow<List<DownloadTask>> = _tasks.asStateFlow()
+    private val speedReporter = DownloadSpeedReporter()
+    private val _speed = MutableStateFlow(0L)
+
+    /** Bytes per second across active downloads, refreshed once per second. */
+    val speed: StateFlow<Long> = _speed.asStateFlow()
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
@@ -77,6 +84,15 @@ class DownloadManager(
         .build()
 
     init {
+        scope.launch {
+            while (isActive) {
+                delay(DownloadSpeedUtils.UPDATE_INTERVAL_MS)
+                val current = speedReporter.takeWindowBytes()
+                if (current > 0L || _speed.value > 0L) {
+                    _speed.value = current
+                }
+            }
+        }
         scope.launch {
             val prefs = runCatching { preferences.preferences.first() }.getOrNull()
             if (prefs != null) {
@@ -521,8 +537,20 @@ class DownloadManager(
             response.use { result ->
                 if (!result.isSuccessful) throw ApiException("图片下载失败（${result.code}）")
                 val body = result.body ?: throw ApiException("图片响应为空")
+                val coroutineContext = currentCoroutineContext()
                 body.byteStream().use { input ->
-                    temp.outputStream().use { output -> input.copyTo(output) }
+                    temp.outputStream().use { output ->
+                        val buffer = ByteArray(16 * 1024)
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            if (read > 0) {
+                                output.write(buffer, 0, read)
+                                speedReporter.addBytes(read.toLong())
+                            }
+                        }
+                    }
                 }
             }
             if (temp.length() <= 0L) throw ApiException("图片内容为空")

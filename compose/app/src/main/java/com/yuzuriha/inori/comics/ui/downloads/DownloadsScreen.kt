@@ -65,6 +65,7 @@ import com.yuzuriha.inori.comics.data.DownloadListUtils
 import com.yuzuriha.inori.comics.data.DownloadManager
 import com.yuzuriha.inori.comics.data.DownloadSource
 import com.yuzuriha.inori.comics.data.DownloadStatus
+import com.yuzuriha.inori.comics.data.DownloadSpeedUtils
 import com.yuzuriha.inori.comics.data.DownloadTask
 import com.yuzuriha.inori.comics.data.DownloadTaskSortOrder
 import com.yuzuriha.inori.comics.data.DownloadUtils
@@ -133,6 +134,7 @@ fun DownloadsScreen(
     onCheckDownloadStorage: suspend () -> String?,
 ) {
     val tasks by downloads.tasks.collectAsStateWithLifecycle()
+    val downloadSpeed by downloads.speed.collectAsStateWithLifecycle()
     val sortOrder = DownloadTaskSortOrder.fromName(sortOrderName)
     var pendingDelete by remember { mutableStateOf<DownloadTask?>(null) }
     var showSortDialog by remember { mutableStateOf(false) }
@@ -583,6 +585,7 @@ fun DownloadsScreen(
                                 task = task,
                                 coverUrl = downloads.coverUrl(task),
                                 apiHost = apiHost,
+                                downloadSpeed = downloadSpeed,
                                 selecting = selecting,
                                 selected = task.comic.id in selectedIds,
                                 onToggleSelect = {
@@ -908,6 +911,7 @@ private fun DownloadTaskCard(
     task: DownloadTask,
     coverUrl: String,
     apiHost: ApiHost,
+    downloadSpeed: Long,
     selecting: Boolean,
     selected: Boolean,
     onToggleSelect: () -> Unit,
@@ -1007,7 +1011,7 @@ private fun DownloadTaskCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = statusSummary(task, status),
+                    text = statusSummary(task, status, downloadSpeed),
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
@@ -1115,12 +1119,18 @@ private fun ActionTextButton(
     )
 }
 
-private fun statusSummary(task: DownloadTask, status: DownloadStatus): String {
+private fun statusSummary(
+    task: DownloadTask,
+    status: DownloadStatus,
+    downloadSpeed: Long = 0L,
+): String {
     val chapterCount = task.chapters.size
     val prefix = if (task.source == DownloadSource.IMPORT) "导入 · " else ""
     return when (status) {
         DownloadStatus.queued -> "${prefix}等待中 · 共 $chapterCount 话"
-        DownloadStatus.downloading -> "${prefix}下载中 ${task.completed}/${task.total} 张 · 共 $chapterCount 话"
+        DownloadStatus.downloading ->
+            "${prefix}下载中 ${task.completed}/${task.total} 张 · " +
+                "${DownloadSpeedUtils.formatSpeed(downloadSpeed)} · 共 $chapterCount 话"
         DownloadStatus.paused -> "${prefix}已暂停 ${task.completed}/${task.total} 张 · 共 $chapterCount 话"
         DownloadStatus.completed -> "${prefix}已完成 · 共 $chapterCount 话"
         DownloadStatus.error -> "${prefix}下载出错 ${task.completed}/${task.total} 张"
