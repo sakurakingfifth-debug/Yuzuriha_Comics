@@ -35,12 +35,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 val LocalGlassTopBar = staticCompositionLocalOf { false }
 
 /**
- * Applies the non-top parts of a Miuix `Scaffold`'s inner padding (start/end
- * window insets and bottom inset or bottom bar clearance) to a page body.
+ * Applies the horizontal parts of a Miuix `Scaffold`'s inner padding
+ * (start/end window insets) to a page body.
  *
- * The top part is intentionally left out: pages draw and scroll their content
- * behind the (possibly blurred) [MiuixTopBar] and add `innerPadding.calculateTopPadding()`
- * to their own top content padding instead.
+ * The top and bottom parts are intentionally left out so page content draws
+ * edge-to-edge: pages draw and scroll behind the (possibly blurred) [MiuixTopBar]
+ * using `innerPadding.calculateTopPadding()` as top content padding, and add
+ * `innerPadding.calculateBottomPadding()` to the bottom padding of their
+ * scrollable content so scrolling content extends behind the transparent
+ * navigation bar while the last item still clears it.
  */
 @Composable
 fun Modifier.pageBodyInsets(innerPadding: PaddingValues): Modifier {
@@ -48,7 +51,6 @@ fun Modifier.pageBodyInsets(innerPadding: PaddingValues): Modifier {
     return padding(
         start = innerPadding.calculateStartPadding(layoutDirection),
         end = innerPadding.calculateEndPadding(layoutDirection),
-        bottom = innerPadding.calculateBottomPadding(),
     )
 }
 

@@ -273,7 +273,8 @@ fun RegisterScreen(
                 .then(Modifier.pageBodyInsets(innerPadding))
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = if (compactLayout) 12.dp else 16.dp),
+                .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
+                .padding(bottom = 28.dp + innerPadding.calculateBottomPadding()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(innerPadding.calculateTopPadding() + if (compactLayout) 6.dp else 8.dp))

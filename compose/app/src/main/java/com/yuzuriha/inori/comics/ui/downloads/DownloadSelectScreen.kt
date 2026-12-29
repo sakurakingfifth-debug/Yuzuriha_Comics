@@ -125,6 +125,7 @@ fun DownloadSelectScreen(
         },
     ) { innerPadding ->
         val topInset = innerPadding.calculateTopPadding()
+        val bottomInset = innerPadding.calculateBottomPadding()
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -135,7 +136,7 @@ fun DownloadSelectScreen(
                 start = 16.dp,
                 top = topInset + 8.dp,
                 end = 16.dp,
-                bottom = 20.dp,
+                bottom = bottomInset + 20.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

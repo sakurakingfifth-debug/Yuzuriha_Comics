@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuzuriha.inori.comics.data.ComicCategories
@@ -143,7 +144,7 @@ fun BlockSettingsScreen(
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(columns),
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
+                            contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp + innerPadding.calculateBottomPadding()),
                             verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 8.dp),
                         ) {
@@ -175,6 +176,7 @@ fun BlockSettingsScreen(
                     addText = "添加标签",
                     onAdd = { showTagDialog = true },
                     compact = compactLayout,
+                    bottomInset = innerPadding.calculateBottomPadding(),
                     onDelete = { value ->
                         scope.launch {
                             runCatching { repository.deleteTag(value) }
@@ -193,6 +195,7 @@ fun BlockSettingsScreen(
                     addText = "添加关键词",
                     onAdd = { showWordDialog = true },
                     compact = compactLayout,
+                    bottomInset = innerPadding.calculateBottomPadding(),
                     onDelete = { value ->
                         scope.launch {
                             runCatching { repository.deleteWord(value) }
@@ -267,6 +270,7 @@ private fun BlockListSection(
     onAdd: () -> Unit,
     onDelete: (String) -> Unit,
     compact: Boolean = false,
+    bottomInset: Dp = 0.dp,
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -321,7 +325,7 @@ private fun BlockListSection(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 28.dp),
+                contentPadding = PaddingValues(bottom = 28.dp + bottomInset),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(items, key = { it }) { value ->

@@ -164,6 +164,7 @@ fun PersonalCommentsScreen(
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
         val topInset = innerPadding.calculateTopPadding()
+        val bottomInset = innerPadding.calculateBottomPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -208,7 +209,7 @@ fun PersonalCommentsScreen(
                         start = 16.dp,
                         top = topInset + 8.dp,
                         end = 16.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + bottomInset,
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {

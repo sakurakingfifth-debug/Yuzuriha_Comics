@@ -153,7 +153,8 @@ fun LoginScreen(
                 .then(Modifier.pageBodyInsets(innerPadding))
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = if (compactLayout) 12.dp else 16.dp),
+                .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
+                .padding(bottom = 24.dp + innerPadding.calculateBottomPadding()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(innerPadding.calculateTopPadding() + if (compactLayout) 8.dp else 12.dp))

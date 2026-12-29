@@ -164,6 +164,7 @@ fun FavoritesScreen(
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
         val topInset = innerPadding.calculateTopPadding()
+        val bottomInset = innerPadding.calculateBottomPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -213,7 +214,7 @@ fun FavoritesScreen(
                         start = 16.dp,
                         top = topInset + 8.dp,
                         end = 16.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + bottomInset,
                     ),
                     onOpen = { doc ->
                         if (doc.uid.isNotBlank()) {

@@ -87,7 +87,7 @@ fun VisibleCategoriesScreen(
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
+                    contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp + innerPadding.calculateBottomPadding()),
                     verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 8.dp),
                 ) {

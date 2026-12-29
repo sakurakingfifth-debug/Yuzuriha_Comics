@@ -197,6 +197,7 @@ fun SearchResultsScreen(
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
         val topInset = innerPadding.calculateTopPadding()
+        val bottomInset = innerPadding.calculateBottomPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -269,7 +270,7 @@ fun SearchResultsScreen(
                         start = pagePadding,
                         top = topInset + 8.dp,
                         end = pagePadding,
-                        bottom = if (compactLayout) 24.dp else 28.dp,
+                        bottom = (if (compactLayout) 24.dp else 28.dp) + bottomInset,
                     ),
                     onOpen = { doc ->
                         if (doc.uid.isNotBlank()) {

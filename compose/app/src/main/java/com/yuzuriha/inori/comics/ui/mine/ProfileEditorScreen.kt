@@ -185,6 +185,7 @@ fun ProfileEditorScreen(
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
         val topInset = innerPadding.calculateTopPadding()
+        val bottomInset = innerPadding.calculateBottomPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -217,7 +218,7 @@ fun ProfileEditorScreen(
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp)
-                        .padding(top = topInset + 8.dp, bottom = 28.dp),
+                        .padding(top = topInset + 8.dp, bottom = 28.dp + bottomInset),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (loadingProfile || updatingAvatar || updatingSlogan) {

@@ -96,6 +96,7 @@ fun RankScreen(
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
         val topInset = innerPadding.calculateTopPadding()
+        val bottomInset = innerPadding.calculateBottomPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -154,7 +155,7 @@ fun RankScreen(
                         start = 16.dp,
                         top = topInset + 8.dp,
                         end = 16.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + bottomInset,
                     ),
                     rankProvider = { index -> index + 1 },
                     onOpen = { doc ->

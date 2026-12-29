@@ -115,7 +115,7 @@ fun ProxySettingsScreen(
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
-                .padding(top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
+                .padding(top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp + innerPadding.calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Card(

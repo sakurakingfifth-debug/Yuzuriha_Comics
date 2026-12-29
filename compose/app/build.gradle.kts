@@ -25,12 +25,15 @@ val releaseSigningProperties = Properties().apply {
 val hasReleaseSigning = releaseSigningPropertiesFile.exists() &&
     releaseSigningProperties.getProperty("storeFile")?.isNotBlank() == true
 
-// Development builds keep the `.compose` application id and the 1.2.21 / 3
-// version pair so they can be installed alongside the Flutter baseline.
+// Development builds keep the `.compose` application id so they can be
+// installed alongside the Flutter baseline. The default version pair is bumped
+// every iteration by +0.01 on the patch part and +1 on versionCode
+// (1.2.21/3 -> 1.2.22/4 -> 1.2.23/5 ...), and the GitHub Release tag/name
+// follows the APK versionName (v1.2.22, v1.2.23 ...).
 // Release rehearsals and the final package switch can override these without
 // editing this file, e.g.:
 //   -PcomposeApplicationId=com.yuzuriha.inori.comics
-//   -PcomposeVersionCode=4 -PcomposeVersionName=1.2.22
+//   -PcomposeVersionCode=5 -PcomposeVersionName=1.2.23
 val composeApplicationId = providers.gradleProperty("composeApplicationId").orNull
     ?.trim()
     .orEmpty()
@@ -38,11 +41,11 @@ val composeApplicationId = providers.gradleProperty("composeApplicationId").orNu
 val composeVersionCode = providers.gradleProperty("composeVersionCode").orNull
     ?.trim()
     ?.toIntOrNull()
-    ?: 3
+    ?: 4
 val composeVersionName = providers.gradleProperty("composeVersionName").orNull
     ?.trim()
     .orEmpty()
-    .ifEmpty { "1.2.21" }
+    .ifEmpty { "1.2.22" }
 require(composeVersionCode > 0) { "composeVersionCode must be a positive integer" }
 require(
     Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$").matches(composeApplicationId),

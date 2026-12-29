@@ -135,6 +135,7 @@ fun LogsScreen(onBack: () -> Unit) {
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
         val topInset = innerPadding.calculateTopPadding()
+        val bottomInset = innerPadding.calculateBottomPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -195,7 +196,7 @@ fun LogsScreen(onBack: () -> Unit) {
                         start = if (compactLayout) 8.dp else 12.dp,
                         top = topInset + 8.dp,
                         end = if (compactLayout) 8.dp else 12.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + bottomInset,
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
