@@ -36,6 +36,9 @@ import com.yuzuriha.inori.comics.BuildConfig
 import com.yuzuriha.inori.comics.R
 import com.yuzuriha.inori.comics.data.UpdateCheckResult
 import com.yuzuriha.inori.comics.ui.components.BackButton
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
@@ -46,7 +49,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Link
@@ -62,6 +65,7 @@ fun AboutScreen(
     onCheckUpdate: suspend () -> UpdateCheckResult,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBackdrop = rememberMiuixBackdrop()
     val compactLayout = LocalConfiguration.current.screenWidthDp < 320
     val preferenceInsideMargin = if (compactLayout) {
         PaddingValues(horizontal = 8.dp, vertical = 12.dp)
@@ -110,10 +114,11 @@ fun AboutScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = "关于",
                 largeTitle = "关于",
                 scrollBehavior = scrollBehavior,
+                backdrop = topBarBackdrop,
                 navigationIcon = { BackButton(onClick = onBack) },
             )
         },
@@ -122,11 +127,12 @@ fun AboutScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .then(if (topBarBackdrop != null) Modifier.layerBackdrop(topBarBackdrop) else Modifier)
+                .then(Modifier.pageBodyInsets(innerPadding))
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
-                .padding(top = 8.dp, bottom = 28.dp),
+                .padding(top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

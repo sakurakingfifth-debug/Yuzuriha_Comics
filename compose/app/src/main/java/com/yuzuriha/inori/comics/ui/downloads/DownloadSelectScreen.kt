@@ -25,6 +25,9 @@ import com.yuzuriha.inori.comics.data.DownloadComic
 import com.yuzuriha.inori.comics.data.DownloadManager
 import com.yuzuriha.inori.comics.data.DownloadUtils
 import com.yuzuriha.inori.comics.ui.components.BackButton
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -32,7 +35,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -57,6 +60,7 @@ fun DownloadSelectScreen(
     val allPendingSelected =
         pendingChapters.isNotEmpty() && pendingChapters.all { DownloadUtils.chapterKey(it) in selectedKeys }
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBackdrop = rememberMiuixBackdrop()
 
     fun startDownload(chaptersToDownload: List<DownloadChapter>) {
         if (chaptersToDownload.isEmpty()) return
@@ -70,12 +74,13 @@ fun DownloadSelectScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = "下载",
                 largeTitle = "下载",
                 subtitle = comicTitle,
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
+                backdrop = topBarBackdrop,
             )
         },
         bottomBar = {
@@ -119,14 +124,16 @@ fun DownloadSelectScreen(
             }
         },
     ) { innerPadding ->
+        val topInset = innerPadding.calculateTopPadding()
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .then(if (topBarBackdrop != null) Modifier.layerBackdrop(topBarBackdrop) else Modifier)
+                .then(Modifier.pageBodyInsets(innerPadding))
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
             contentPadding = PaddingValues(
                 start = 16.dp,
-                top = 8.dp,
+                top = topInset + 8.dp,
                 end = 16.dp,
                 bottom = 20.dp,
             ),

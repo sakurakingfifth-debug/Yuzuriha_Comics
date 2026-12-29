@@ -45,6 +45,10 @@ import com.yuzuriha.inori.comics.data.AppLogEntry
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
+import com.yuzuriha.inori.comics.ui.components.TopBarActionButton
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,16 +61,18 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.glass.Delete
 import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun LogsScreen(onBack: () -> Unit) {
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBackdrop = rememberMiuixBackdrop()
     val compactLayout = LocalConfiguration.current.screenWidthDp < 320
     var logs by remember { mutableStateOf<List<AppLogEntry>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -92,52 +98,53 @@ fun LogsScreen(onBack: () -> Unit) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = "日志",
                 largeTitle = "日志",
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
+                backdrop = topBarBackdrop,
                 actions = {
-                    IconButton(
-                        onClick = {
-                            if (clearing) return@IconButton
-                            clearing = true
-                            scope.launch {
-                                try {
-                                    withContext(Dispatchers.IO) { AppLog.clear() }
-                                    reloadKey++
-                                    snackbarHostState.showSnackbar("日志已清空")
-                                } finally {
-                                    clearing = false
-                                }
-                            }
-                        },
-                    ) {
-                        if (clearing) {
+                    if (clearing) {
+                        IconButton(onClick = {}, enabled = false) {
                             CircularProgressIndicator(size = 20.dp, strokeWidth = 2.dp)
-                        } else {
-                            Icon(
-                                imageVector = MiuixIcons.Delete,
-                                contentDescription = "清空日志",
-                                modifier = Modifier.size(24.dp),
-                                tint = MiuixTheme.colorScheme.onBackground,
-                            )
                         }
+                    } else {
+                        TopBarActionButton(
+                            icon = MiuixIcons.Delete,
+                            contentDescription = "清空日志",
+                            onClick = {
+                                if (clearing) return@TopBarActionButton
+                                clearing = true
+                                scope.launch {
+                                    try {
+                                        withContext(Dispatchers.IO) { AppLog.clear() }
+                                        reloadKey++
+                                        snackbarHostState.showSnackbar("日志已清空")
+                                    } finally {
+                                        clearing = false
+                                    }
+                                }
+                            },
+                            glassIcon = MiuixIcons.Glass.Delete,
+                        )
                     }
                 },
             )
         },
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
+        val topInset = innerPadding.calculateTopPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .then(if (topBarBackdrop != null) Modifier.layerBackdrop(topBarBackdrop) else Modifier)
+                .then(Modifier.pageBodyInsets(innerPadding)),
         ) {
             val data = logs
             when {
                 data == null && error != null -> Box(
-                    modifier = Modifier.fillMaxSize().padding(
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(
                         horizontal = if (compactLayout) 12.dp else 16.dp,
                         vertical = 8.dp,
                     ),
@@ -151,7 +158,7 @@ fun LogsScreen(onBack: () -> Unit) {
                 }
 
                 data == null -> Box(
-                    modifier = Modifier.fillMaxSize().padding(
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(
                         horizontal = if (compactLayout) 12.dp else 16.dp,
                         vertical = 8.dp,
                     ),
@@ -161,7 +168,7 @@ fun LogsScreen(onBack: () -> Unit) {
                 }
 
                 data.isEmpty() -> Box(
-                    modifier = Modifier.fillMaxSize().padding(if (compactLayout) 16.dp else 24.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(if (compactLayout) 16.dp else 24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -186,7 +193,7 @@ fun LogsScreen(onBack: () -> Unit) {
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = if (compactLayout) 8.dp else 12.dp,
-                        top = 8.dp,
+                        top = topInset + 8.dp,
                         end = if (compactLayout) 8.dp else 12.dp,
                         bottom = 28.dp,
                     ),

@@ -45,6 +45,9 @@ import com.yuzuriha.inori.comics.data.UserProfile
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import com.yuzuriha.inori.comics.ui.components.RemoteImage
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
@@ -56,7 +59,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -77,6 +80,7 @@ fun PersonalCommentsScreen(
     var profile by remember { mutableStateOf<UserProfile?>(null) }
     var pendingLikes by remember { mutableStateOf<Set<String>>(emptySet()) }
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBackdrop = rememberMiuixBackdrop()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -149,30 +153,33 @@ fun PersonalCommentsScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = "我的评论",
                 largeTitle = "我的评论",
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
+                backdrop = topBarBackdrop,
             )
         },
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
+        val topInset = innerPadding.calculateTopPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .then(if (topBarBackdrop != null) Modifier.layerBackdrop(topBarBackdrop) else Modifier)
+                .then(Modifier.pageBodyInsets(innerPadding)),
         ) {
             when {
                 loading && !hasLoaded -> Box(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     LoadingStateCard("正在加载我的评论")
                 }
 
                 error != null -> Box(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     ErrorStateCard(
@@ -183,7 +190,7 @@ fun PersonalCommentsScreen(
                 }
 
                 hasLoaded && comments.isEmpty() -> Box(
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -199,7 +206,7 @@ fun PersonalCommentsScreen(
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
-                        top = 8.dp,
+                        top = topInset + 8.dp,
                         end = 16.dp,
                         bottom = 28.dp,
                     ),

@@ -37,6 +37,9 @@ import com.yuzuriha.inori.comics.data.AppPreferences
 import com.yuzuriha.inori.comics.data.BackupManager
 import com.yuzuriha.inori.comics.data.WebDavClient
 import com.yuzuriha.inori.comics.ui.components.BackButton
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import java.io.File
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
@@ -52,7 +55,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Show
@@ -75,6 +78,7 @@ fun WebDavScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showRestoreConfirm by remember { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBackdrop = rememberMiuixBackdrop()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -146,12 +150,13 @@ fun WebDavScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = "WebDAV 备份",
                 largeTitle = "WebDAV 备份",
                 subtitle = "备份与恢复本地数据",
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
+                backdrop = topBarBackdrop,
             )
         },
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
@@ -159,11 +164,12 @@ fun WebDavScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .then(if (topBarBackdrop != null) Modifier.layerBackdrop(topBarBackdrop) else Modifier)
+                .then(Modifier.pageBodyInsets(innerPadding))
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
-                .padding(top = 8.dp, bottom = 28.dp),
+                .padding(top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(if (compactLayout) 10.dp else 12.dp),
         ) {
             Card(

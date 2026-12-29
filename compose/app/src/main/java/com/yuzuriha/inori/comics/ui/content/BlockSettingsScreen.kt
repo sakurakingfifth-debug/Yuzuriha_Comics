@@ -33,8 +33,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuzuriha.inori.comics.data.ComicCategories
 import com.yuzuriha.inori.comics.data.ContentBlockRepository
 import com.yuzuriha.inori.comics.ui.components.BackButton
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
 import com.yuzuriha.inori.comics.ui.components.SelectionPill
 import com.yuzuriha.inori.comics.ui.components.TextInputDialog
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -46,7 +49,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -62,6 +65,7 @@ fun BlockSettingsScreen(
     var showTagDialog by remember { mutableStateOf(false) }
     var showWordDialog by remember { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBackdrop = rememberMiuixBackdrop()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val tabs = listOf("分类", "标签", "标题关键词")
@@ -70,12 +74,13 @@ fun BlockSettingsScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = "屏蔽",
                 largeTitle = "屏蔽",
                 subtitle = "分类 / 标签 / 标题关键词",
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
+                backdrop = topBarBackdrop,
             )
         },
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
@@ -83,7 +88,9 @@ fun BlockSettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .then(if (topBarBackdrop != null) Modifier.layerBackdrop(topBarBackdrop) else Modifier)
+                .then(Modifier.pageBodyInsets(innerPadding))
+                .padding(top = innerPadding.calculateTopPadding())
                 .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
                 .padding(top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

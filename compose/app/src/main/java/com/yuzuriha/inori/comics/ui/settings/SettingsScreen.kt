@@ -41,6 +41,7 @@ import com.yuzuriha.inori.comics.data.AppPreferences
 import com.yuzuriha.inori.comics.data.CacheUtils
 import com.yuzuriha.inori.comics.data.ComicBlockMode
 import com.yuzuriha.inori.comics.data.ImageQuality
+import com.yuzuriha.inori.comics.data.NavTransitionStyle
 import com.yuzuriha.inori.comics.data.ReadMode
 import com.yuzuriha.inori.comics.data.SafDownloadStorage
 import com.yuzuriha.inori.comics.data.StorageMigrationProgress
@@ -48,6 +49,8 @@ import com.yuzuriha.inori.comics.data.ThemeColorOption
 import com.yuzuriha.inori.comics.data.ThemeModeOption
 import com.yuzuriha.inori.comics.data.normalizeComicBlockScale
 import com.yuzuriha.inori.comics.ui.components.BackButton
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
 import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import java.io.File
 import java.util.Locale
@@ -67,7 +70,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Backup
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
@@ -103,6 +106,7 @@ fun SettingsScreen(
     onReadModeChange: (String) -> Unit,
     onImageQualityChange: (String) -> Unit,
     onComicBlockModeChange: (String) -> Unit,
+    onNavTransitionStyleChange: (String) -> Unit,
     onScaleChange: (Float) -> Unit,
     onPaginationChange: (Boolean) -> Unit,
     onOpenVisibleCategories: () -> Unit,
@@ -137,6 +141,9 @@ fun SettingsScreen(
     val blockModes = ComicBlockMode.entries
     val blockModeTitles = blockModes.map { it.title }
     val blockModeIndex = blockModes.indexOf(preferences.comicBlockModeOption).coerceAtLeast(0)
+    val navStyles = NavTransitionStyle.entries
+    val navStyleTitles = navStyles.map { it.title }
+    val navStyleIndex = navStyles.indexOf(preferences.navTransitionStyleOption).coerceAtLeast(0)
     var scaleDraft by remember { mutableFloatStateOf(preferences.scale) }
     LaunchedEffect(preferences.scale) {
         scaleDraft = preferences.scale
@@ -231,11 +238,12 @@ fun SettingsScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = "设置",
                 largeTitle = "设置",
                 subtitle = "v${BuildConfig.VERSION_NAME}",
                 scrollBehavior = scrollBehavior,
+                backdrop = backdrop,
                 navigationIcon = { BackButton(onClick = onBack) },
             )
         },
@@ -250,16 +258,16 @@ fun SettingsScreen(
                     } else {
                         Modifier
                     },
-                ),
+                )
+                .then(Modifier.pageBodyInsets(innerPadding)),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
-                    .padding(top = 8.dp, bottom = 28.dp),
+                    .padding(top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
@@ -419,6 +427,17 @@ fun SettingsScreen(
                         summary = "设置列表是无限滚动还是分页加载",
                         onSelectedIndexChange = { index ->
                             onPaginationChange(index == 0)
+                        },
+                    )
+                    GlassDropdownPreference(
+                        insideMargin = preferenceInsideMargin,
+                        items = navStyleTitles,
+                        selectedIndex = navStyleIndex,
+                        title = "页面转场",
+                        backdrop = backdrop,
+                        summary = "滑动（Miuix）或卡片（AOSP CrossActivity）",
+                        onSelectedIndexChange = { index ->
+                            onNavTransitionStyleChange(navStyles[index].key)
                         },
                     )
                     SliderPreference(

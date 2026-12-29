@@ -20,11 +20,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.data.ComicCategories
 import com.yuzuriha.inori.comics.ui.components.BackButton
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
 import com.yuzuriha.inori.comics.ui.components.SelectionPill
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -34,6 +37,7 @@ fun VisibleCategoriesScreen(
     onBack: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBackdrop = rememberMiuixBackdrop()
     val compactLayout = LocalConfiguration.current.screenWidthDp < 320
     var selected by remember {
         mutableStateOf(
@@ -48,19 +52,22 @@ fun VisibleCategoriesScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = "显示的分类",
                 largeTitle = "显示的分类",
                 subtitle = "已选择 ${selected.size} / ${ComicCategories.VISIBLE_OPTIONS.size}",
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
+                backdrop = topBarBackdrop,
             )
         },
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .then(if (topBarBackdrop != null) Modifier.layerBackdrop(topBarBackdrop) else Modifier)
+                .then(Modifier.pageBodyInsets(innerPadding))
+                .padding(top = innerPadding.calculateTopPadding())
                 .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
                 .padding(top = 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

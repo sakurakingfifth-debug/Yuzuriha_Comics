@@ -42,6 +42,9 @@ import com.yuzuriha.inori.comics.data.UserProfile
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import com.yuzuriha.inori.comics.ui.components.RemoteImage
 import com.yuzuriha.inori.comics.ui.components.TextInputDialog
 import kotlinx.coroutines.CancellationException
@@ -57,7 +60,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -75,6 +78,7 @@ fun ProfileEditorScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBackdrop = rememberMiuixBackdrop()
     val snackbarHostState = remember { SnackbarHostState() }
     var profile by remember { mutableStateOf<UserProfile?>(null) }
     var loadingProfile by remember { mutableStateOf(true) }
@@ -170,24 +174,27 @@ fun ProfileEditorScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = "编辑",
                 largeTitle = "编辑",
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
+                backdrop = topBarBackdrop,
             )
         },
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
+        val topInset = innerPadding.calculateTopPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .then(if (topBarBackdrop != null) Modifier.layerBackdrop(topBarBackdrop) else Modifier)
+                .then(Modifier.pageBodyInsets(innerPadding)),
         ) {
             val loaded = profile
             when {
                 loaded == null && profileError != null -> Box(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     ErrorStateCard(
@@ -198,7 +205,7 @@ fun ProfileEditorScreen(
                 }
 
                 loaded == null -> Box(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     LoadingStateCard("正在读取个人资料")
@@ -210,7 +217,7 @@ fun ProfileEditorScreen(
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp)
-                        .padding(top = 8.dp, bottom = 28.dp),
+                        .padding(top = topInset + 8.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (loadingProfile || updatingAvatar || updatingSlogan) {

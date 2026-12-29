@@ -50,6 +50,9 @@ import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.R
 import com.yuzuriha.inori.comics.data.RegisterPayload
 import com.yuzuriha.inori.comics.ui.components.BackButton
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import java.security.SecureRandom
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -66,7 +69,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
@@ -88,6 +91,7 @@ fun RegisterScreen(
     var quickCredentials by remember { mutableStateOf<RegisterPayload?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBackdrop = rememberMiuixBackdrop()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val random = remember { SecureRandom() }
@@ -251,12 +255,13 @@ fun RegisterScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize().imePadding(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = "注册",
                 largeTitle = "注册",
                 subtitle = "创建账号，同步收藏与阅读进度",
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
+                backdrop = topBarBackdrop,
             )
         },
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
@@ -264,13 +269,14 @@ fun RegisterScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .then(if (topBarBackdrop != null) Modifier.layerBackdrop(topBarBackdrop) else Modifier)
+                .then(Modifier.pageBodyInsets(innerPadding))
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = if (compactLayout) 12.dp else 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(if (compactLayout) 6.dp else 8.dp))
+            Spacer(Modifier.height(innerPadding.calculateTopPadding() + if (compactLayout) 6.dp else 8.dp))
             Image(
                 painter = painterResource(R.drawable.foreground),
                 contentDescription = "应用图标",

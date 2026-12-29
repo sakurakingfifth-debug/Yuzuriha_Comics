@@ -55,6 +55,17 @@ enum class ComicBlockMode(val title: String) {
 fun normalizeComicBlockScale(value: Float): Float =
     (round(value * 10f) / 10f).coerceIn(0.5f, 2.0f)
 
+/** Page transition style, mirroring the official sample's `navTransitionStyle` 0/1 switch. */
+enum class NavTransitionStyle(val key: String, val title: String) {
+    Miuix("miuix", "滑动"),
+    Aosp("aosp", "卡片");
+
+    companion object {
+        fun fromKey(value: String?): NavTransitionStyle =
+            entries.firstOrNull { it.key == value } ?: Miuix
+    }
+}
+
 enum class ApiHost(
     val host: String,
     val imageHost: String,
@@ -91,6 +102,7 @@ data class AppPreferences(
     val webdavUser: String = "",
     val webdavPassword: String = "",
     val comicBlockMode: String = "详细",
+    val navTransitionStyle: String = "miuix",
     val scale: Float = 1.0f,
     val blacklist: List<String> = emptyList(),
     val visibleCategories: List<String> = emptyList(),
@@ -122,6 +134,7 @@ data class AppPreferences(
     val apiHost: ApiHost get() = ApiHost.fromName(api)
     val imageQualityOption: ImageQuality get() = ImageQuality.fromName(imageQuality)
     val comicBlockModeOption: ComicBlockMode get() = ComicBlockMode.fromTitle(comicBlockMode)
+    val navTransitionStyleOption: NavTransitionStyle get() = NavTransitionStyle.fromKey(navTransitionStyle)
     val nextChapterButtonPositionValue: ReaderFractionalPosition
         get() = ReaderFractionalPosition.fromStrings(nextChapterButtonPosition)
     val readerSettings: ReaderSettings

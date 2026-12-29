@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.CancellationSignal
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,8 @@ import com.yuzuriha.inori.comics.data.Chapter
 import com.yuzuriha.inori.comics.data.DownloadChapter
 import com.yuzuriha.inori.comics.data.DownloadManager
 import com.yuzuriha.inori.comics.data.LocalDownloadStorage
+import com.yuzuriha.inori.comics.data.NavTransitionStyle
+import com.yuzuriha.inori.comics.data.ThemeModeOption
 import com.yuzuriha.inori.comics.data.UpdateCheckResult
 import com.yuzuriha.inori.comics.ui.about.AboutScreen
 import com.yuzuriha.inori.comics.ui.comics.ComicsScreen
@@ -57,6 +60,7 @@ import com.yuzuriha.inori.comics.ui.mine.PersonalCommentsScreen
 import com.yuzuriha.inori.comics.ui.mine.ProfileEditorScreen
 import com.yuzuriha.inori.comics.ui.nav.AppNavigator
 import com.yuzuriha.inori.comics.ui.nav.AppRoute
+import com.yuzuriha.inori.comics.ui.nav.CrossActivityTransition
 import com.yuzuriha.inori.comics.ui.notifications.NotificationsScreen
 import com.yuzuriha.inori.comics.ui.rank.RankScreen
 import com.yuzuriha.inori.comics.ui.random.RandomScreen
@@ -225,16 +229,28 @@ fun YuzurihaComposeApp(container: AppContainer) {
         BackHandler(enabled = locked) { }
 
         // Same transition/effect configuration as the official Miuix sample:
-        // MiuixDefault slide + leading corner clip + 0.5 scrim; the platform
-        // predictive back gesture drives this exact transition interactively.
+        // MiuixDefault slide + leading corner clip + 0.5 scrim, or the AOSP
+        // "CrossActivity" card style (all-corner clip, platform scrim amounts);
+        // the platform predictive back gesture drives the active transition.
         val navCornerRadius = rememberNavSystemCornerRadius()
         val navBackdrop = MiuixTheme.colorScheme.surface
-        val navEffects = remember(navCornerRadius, navBackdrop) {
+        val isCrossActivityStyle = current.navTransitionStyleOption == NavTransitionStyle.Aosp
+        val isDarkTheme = when (ThemeModeOption.fromTitle(current.themeMode)) {
+            ThemeModeOption.System -> isSystemInDarkTheme()
+            ThemeModeOption.Light -> false
+            ThemeModeOption.Dark -> true
+        }
+        val navEffects = remember(navCornerRadius, navBackdrop, isCrossActivityStyle, isDarkTheme) {
             NavDisplayEffects(
                 enableCornerClip = true,
-                cornerClipRadius = navCornerRadius,
-                cornerClipMode = NavCornerClipMode.Leading,
-                dimAmount = 0.5f,
+                // Card style falls back to 32dp when the platform reports no screen corner.
+                cornerClipRadius = if (isCrossActivityStyle && navCornerRadius <= 0.dp) 32.dp else navCornerRadius,
+                cornerClipMode = if (isCrossActivityStyle) NavCornerClipMode.All else NavCornerClipMode.Leading,
+                // Card rounds all corners with platform scrim amounts; slide uses 0.5.
+                dimAmount = when {
+                    isCrossActivityStyle -> if (isDarkTheme) 0.8f else 0.2f
+                    else -> 0.5f
+                },
                 blockInputDuringTransition = false,
                 backdropColor = navBackdrop,
             )
@@ -245,7 +261,11 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 backStack = backStack,
                 modifier = Modifier.fillMaxSize(),
                 onBack = { navigator.pop() },
-                transition = NavTransitions.MiuixDefault,
+                transition = if (isCrossActivityStyle) {
+                    CrossActivityTransition
+                } else {
+                    NavTransitions.MiuixDefault
+                },
                 effects = navEffects,
             ) {
                 entry<AppRoute.Login> {
@@ -356,6 +376,9 @@ fun YuzurihaComposeApp(container: AppContainer) {
                         },
                         onComicBlockModeChange = { title ->
                             scope.launch { container.preferences.setComicBlockMode(title) }
+                        },
+                        onNavTransitionStyleChange = { key ->
+                            scope.launch { container.preferences.setNavTransitionStyle(key) }
                         },
                         onScaleChange = { value ->
                             scope.launch { container.preferences.setScale(value) }

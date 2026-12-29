@@ -38,6 +38,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +59,10 @@ import com.yuzuriha.inori.comics.data.RecommendationLoader
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
+import com.yuzuriha.inori.comics.ui.components.TopBarActionButton
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import com.yuzuriha.inori.comics.ui.components.RemoteImage
 import com.yuzuriha.inori.comics.ui.components.formatCount
 import com.yuzuriha.inori.comics.ui.comments.CommentCard
@@ -83,7 +88,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Copy
@@ -92,6 +97,7 @@ import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.icon.extended.More
+import top.yukonga.miuix.kmp.icon.glass.More
 import top.yukonga.miuix.kmp.icon.extended.Recent
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.theme.LocalDismissState
@@ -139,6 +145,7 @@ fun ComicDetailScreen(
     var recommendationsError by remember(comicId) { mutableStateOf<String?>(null) }
     var recommendationsReloadKey by remember(comicId) { mutableIntStateOf(0) }
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBackdrop = rememberMiuixBackdrop()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -397,41 +404,40 @@ fun ComicDetailScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = comic?.title?.ifBlank { "漫画详情" } ?: "漫画详情",
                 largeTitle = comic?.title?.ifBlank { "漫画详情" } ?: "漫画详情",
                 subtitle = comic?.author?.takeIf { it.isNotBlank() } ?: "",
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
+                backdrop = topBarBackdrop,
                 actions = {
-                    IconButton(
+                    TopBarActionButton(
+                        icon = MiuixIcons.More,
+                        contentDescription = "更多",
                         onClick = { showMoreMenu = true },
                         modifier = Modifier.onGloballyPositioned {
                             moreMenuAnchor = it.boundsInWindow().bottomRight
                         },
-                    ) {
-                        Icon(
-                            imageVector = MiuixIcons.More,
-                            contentDescription = "更多",
-                            modifier = Modifier.size(24.dp),
-                            tint = MiuixTheme.colorScheme.onBackground,
-                        )
-                    }
+                        glassIcon = MiuixIcons.Glass.More,
+                    )
                 },
             )
         },
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
+        val topInset = innerPadding.calculateTopPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .then(if (topBarBackdrop != null) Modifier.layerBackdrop(topBarBackdrop) else Modifier)
+                .then(Modifier.pageBodyInsets(innerPadding))
                 .onGloballyPositioned { contentOrigin = it.positionInWindow() },
         ) {
             val loaded = comic
             when {
                 loaded == null && detailError != null -> Box(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     ErrorStateCard(
@@ -444,7 +450,7 @@ fun ComicDetailScreen(
                 }
 
                 loaded == null -> Box(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     LoadingStateCard("正在加载漫画详情")
@@ -456,7 +462,7 @@ fun ComicDetailScreen(
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
-                        top = 8.dp,
+                        top = topInset + 8.dp,
                         end = 16.dp,
                         bottom = 28.dp,
                     ),
@@ -928,6 +934,62 @@ private fun RelatedComicsSection(
 }
 
 @Composable
+private fun DetailHeaderInfo(
+    comic: Comic,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = comic.title,
+            style = MiuixTheme.textStyles.title4,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val author = comic.author
+        if (!author.isNullOrBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = author,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        if (comic.chineseTeam.isNotBlank()) {
+            Text(
+                text = "汉化：${comic.chineseTeam}",
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = buildString {
+                append(if (comic.finished) "已完结" else "连载中")
+                if (comic.epsCount > 0) append(" · ${comic.epsCount}话")
+                if (comic.pagesCount > 0) append(" · ${comic.pagesCount}页")
+                if (comic.totalViews > 0) {
+                    append(" · ${formatCount(comic.totalViews)}浏览")
+                }
+            },
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        val taxonomy = (comic.categories + comic.tags).take(5).joinToString(" · ")
+        if (taxonomy.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = taxonomy,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.primary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
 private fun DetailHeader(
     comic: Comic,
     apiHost: ApiHost,
@@ -942,69 +1004,42 @@ private fun DetailHeader(
     onToggleLike: () -> Unit,
     onDownload: () -> Unit,
 ) {
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
     Card(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 16.dp,
-        insideMargin = PaddingValues(16.dp),
+        insideMargin = PaddingValues(if (compactLayout) 12.dp else 16.dp),
     ) {
-        Row(verticalAlignment = Alignment.Top) {
-            RemoteImage(
-                url = comic.thumb?.url(apiHost).orEmpty(),
-                contentDescription = comic.title,
-                modifier = Modifier
-                    .width(108.dp)
-                    .height(150.dp)
-                    .clip(RoundedCornerShape(12.dp)),
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = comic.title,
-                    style = MiuixTheme.textStyles.title4,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
+        if (compactLayout) {
+            // Narrow (205dp) windows: stack the cover above the info so the text
+            // column gets the full card width instead of a few characters.
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                RemoteImage(
+                    url = comic.thumb?.url(apiHost).orEmpty(),
+                    contentDescription = comic.title,
+                    modifier = Modifier
+                        .width(112.dp)
+                        .height(156.dp)
+                        .clip(RoundedCornerShape(12.dp)),
                 )
-                val author = comic.author
-                if (!author.isNullOrBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = author,
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                if (comic.chineseTeam.isNotBlank()) {
-                    Text(
-                        text = "汉化：${comic.chineseTeam}",
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = buildString {
-                        append(if (comic.finished) "已完结" else "连载中")
-                        if (comic.epsCount > 0) append(" · ${comic.epsCount}话")
-                        if (comic.pagesCount > 0) append(" · ${comic.pagesCount}页")
-                        if (comic.totalViews > 0) {
-                            append(" · ${formatCount(comic.totalViews)}浏览")
-                        }
-                    },
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                Spacer(Modifier.height(10.dp))
+                DetailHeaderInfo(comic = comic, modifier = Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(verticalAlignment = Alignment.Top) {
+                RemoteImage(
+                    url = comic.thumb?.url(apiHost).orEmpty(),
+                    contentDescription = comic.title,
+                    modifier = Modifier
+                        .width(108.dp)
+                        .height(150.dp)
+                        .clip(RoundedCornerShape(12.dp)),
                 )
-                val taxonomy = (comic.categories + comic.tags).take(5).joinToString(" · ")
-                if (taxonomy.isNotBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = taxonomy,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.primary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Spacer(Modifier.width(14.dp))
+                DetailHeaderInfo(comic = comic, modifier = Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(14.dp))

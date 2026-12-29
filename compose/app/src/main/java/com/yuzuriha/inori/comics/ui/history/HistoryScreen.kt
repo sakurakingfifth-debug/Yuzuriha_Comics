@@ -37,6 +37,10 @@ import com.yuzuriha.inori.comics.data.ReadingHistoryUtils
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
+import com.yuzuriha.inori.comics.ui.components.TopBarActionButton
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import com.yuzuriha.inori.comics.ui.components.RemoteImage
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
@@ -49,10 +53,11 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.glass.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
@@ -73,6 +78,7 @@ fun HistoryScreen(
     var reloadKey by remember { mutableIntStateOf(0) }
     var showClearDialog by remember { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBackdrop = rememberMiuixBackdrop()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -118,43 +124,44 @@ fun HistoryScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = "最近浏览",
                 largeTitle = "最近浏览",
                 subtitle = if (total > 0) "共 $total 条" else "保存在本地的阅读历史",
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
+                backdrop = topBarBackdrop,
                 actions = {
                     if (entries.isNotEmpty()) {
-                        IconButton(onClick = { showClearDialog = true }) {
-                            Icon(
-                                imageVector = MiuixIcons.Delete,
-                                contentDescription = "清除最近浏览",
-                                modifier = Modifier.size(24.dp),
-                                tint = MiuixTheme.colorScheme.onBackground,
-                            )
-                        }
+                        TopBarActionButton(
+                            icon = MiuixIcons.Delete,
+                            contentDescription = "清除最近浏览",
+                            onClick = { showClearDialog = true },
+                            glassIcon = MiuixIcons.Glass.Delete,
+                        )
                     }
                 },
             )
         },
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
+        val topInset = innerPadding.calculateTopPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .then(if (topBarBackdrop != null) Modifier.layerBackdrop(topBarBackdrop) else Modifier)
+                .then(Modifier.pageBodyInsets(innerPadding)),
         ) {
             when {
                 loading && entries.isEmpty() -> Box(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     LoadingStateCard("正在读取最近浏览")
                 }
 
                 error != null -> Box(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     ErrorStateCard(
@@ -165,7 +172,7 @@ fun HistoryScreen(
                 }
 
                 entries.isEmpty() -> Box(
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -181,7 +188,7 @@ fun HistoryScreen(
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
-                        top = 8.dp,
+                        top = topInset + 8.dp,
                         end = 16.dp,
                         bottom = 28.dp,
                     ),

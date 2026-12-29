@@ -33,6 +33,10 @@ import com.yuzuriha.inori.comics.ui.components.ComicRowCard
 import com.yuzuriha.inori.comics.ui.components.ComicCollection
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
+import com.yuzuriha.inori.comics.ui.components.TopBarActionButton
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import com.yuzuriha.inori.comics.ui.components.PageSelector
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -45,10 +49,11 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Sort
+import top.yukonga.miuix.kmp.icon.glass.Sort
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
@@ -78,6 +83,7 @@ fun FavoritesScreen(
     var showSortDialog by remember { mutableStateOf(false) }
     var scrollResetKey by remember { mutableIntStateOf(0) }
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBackdrop = rememberMiuixBackdrop()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -138,41 +144,42 @@ fun FavoritesScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = "收藏漫画",
                 largeTitle = "收藏漫画",
                 subtitle = if (hasLoaded) "共 $total 部作品" else "",
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
+                backdrop = topBarBackdrop,
                 actions = {
-                    IconButton(onClick = { showSortDialog = true }) {
-                        Icon(
-                            imageVector = MiuixIcons.Sort,
-                            contentDescription = "排序",
-                            modifier = Modifier.size(24.dp),
-                            tint = MiuixTheme.colorScheme.onBackground,
-                        )
-                    }
+                    TopBarActionButton(
+                        icon = MiuixIcons.Sort,
+                        contentDescription = "排序",
+                        onClick = { showSortDialog = true },
+                        glassIcon = MiuixIcons.Glass.Sort,
+                    )
                 },
             )
         },
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
+        val topInset = innerPadding.calculateTopPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .then(if (topBarBackdrop != null) Modifier.layerBackdrop(topBarBackdrop) else Modifier)
+                .then(Modifier.pageBodyInsets(innerPadding)),
         ) {
             when {
                 loading && !hasLoaded -> Box(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     LoadingStateCard("正在加载收藏漫画")
                 }
 
                 error != null -> Box(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     ErrorStateCard(
@@ -183,7 +190,7 @@ fun FavoritesScreen(
                 }
 
                 hasLoaded && docs.isEmpty() -> Box(
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = topInset).padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -204,7 +211,7 @@ fun FavoritesScreen(
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
-                        top = 8.dp,
+                        top = topInset + 8.dp,
                         end = 16.dp,
                         bottom = 28.dp,
                     ),

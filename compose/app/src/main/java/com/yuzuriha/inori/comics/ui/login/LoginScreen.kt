@@ -47,6 +47,10 @@ import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.R
 import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.friendlyLoginError
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
+import com.yuzuriha.inori.comics.ui.components.TopBarActionButton
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -61,12 +65,13 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Show
+import top.yukonga.miuix.kmp.icon.glass.More
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
@@ -89,6 +94,7 @@ fun LoginScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBackdrop = rememberMiuixBackdrop()
     val compactLayout = LocalConfiguration.current.screenWidthDp < 320
     val textFieldInsideMargin = if (compactLayout) {
         DpSize(16.dp, 12.dp)
@@ -122,20 +128,19 @@ fun LoginScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize().imePadding(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = AppInfo.APP_NAME,
                 largeTitle = AppInfo.APP_NAME,
                 subtitle = "登录以同步收藏与阅读进度",
                 scrollBehavior = scrollBehavior,
+                backdrop = topBarBackdrop,
                 actions = {
-                    IconButton(onClick = { showApiDialog = true }) {
-                        Icon(
-                            imageVector = MiuixIcons.More,
-                            contentDescription = "线路切换",
-                            modifier = Modifier.size(24.dp),
-                            tint = MiuixTheme.colorScheme.onBackground,
-                        )
-                    }
+                    TopBarActionButton(
+                        icon = MiuixIcons.More,
+                        contentDescription = "线路切换",
+                        onClick = { showApiDialog = true },
+                        glassIcon = MiuixIcons.Glass.More,
+                    )
                 },
             )
         },
@@ -144,13 +149,14 @@ fun LoginScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .then(if (topBarBackdrop != null) Modifier.layerBackdrop(topBarBackdrop) else Modifier)
+                .then(Modifier.pageBodyInsets(innerPadding))
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = if (compactLayout) 12.dp else 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(if (compactLayout) 8.dp else 12.dp))
+            Spacer(Modifier.height(innerPadding.calculateTopPadding() + if (compactLayout) 8.dp else 12.dp))
             Image(
                 painter = painterResource(R.drawable.foreground),
                 contentDescription = "应用图标",

@@ -80,6 +80,7 @@ fun SearchLanding(
     onAddHistory: (String) -> Unit,
     onClearHistory: () -> Unit,
     onSearch: (keyword: String, sortName: String, categories: Set<String>) -> Unit,
+    extraTopPadding: Dp = 0.dp,
     extraBottomPadding: Dp = 0.dp,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -130,7 +131,10 @@ fun SearchLanding(
             .nestedScroll(scrollBehavior.nestedScrollConnection)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
-            .padding(top = 8.dp, bottom = (if (compactLayout) 24.dp else 28.dp) + extraBottomPadding),
+            .padding(
+                top = 8.dp + extraTopPadding,
+                bottom = (if (compactLayout) 24.dp else 28.dp) + extraBottomPadding,
+            ),
         verticalArrangement = Arrangement.spacedBy(if (compactLayout) 10.dp else 12.dp),
     ) {
         Row(

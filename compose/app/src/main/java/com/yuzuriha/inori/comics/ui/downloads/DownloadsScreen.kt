@@ -74,6 +74,11 @@ import com.yuzuriha.inori.comics.data.DownloadUtils
 import com.yuzuriha.inori.comics.data.LocalComicImportException
 import com.yuzuriha.inori.comics.data.LocalComicImporter
 import com.yuzuriha.inori.comics.ui.components.BackButton
+import com.yuzuriha.inori.comics.ui.components.LocalGlassTopBar
+import com.yuzuriha.inori.comics.ui.components.MiuixTopBar
+import com.yuzuriha.inori.comics.ui.components.pageBodyInsets
+import com.yuzuriha.inori.comics.ui.components.TopBarActionButton
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import com.yuzuriha.inori.comics.ui.components.RemoteImage
 import java.io.File
 import java.io.IOException
@@ -102,7 +107,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Clear
@@ -118,6 +123,16 @@ import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.SelectAll
 import top.yukonga.miuix.kmp.icon.extended.Sort
 import top.yukonga.miuix.kmp.icon.extended.Tasks
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.icon.glass.Back
+import top.yukonga.miuix.kmp.icon.glass.Clear
+import top.yukonga.miuix.kmp.icon.glass.Close
+import top.yukonga.miuix.kmp.icon.glass.Import
+import top.yukonga.miuix.kmp.icon.glass.Replace
+import top.yukonga.miuix.kmp.icon.glass.Search
+import top.yukonga.miuix.kmp.icon.glass.SelectAll
+import top.yukonga.miuix.kmp.icon.glass.Sort
+import top.yukonga.miuix.kmp.icon.glass.Tasks
 import top.yukonga.miuix.kmp.theme.LocalDismissState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
@@ -153,6 +168,7 @@ fun DownloadsScreen(
     var contextOrigin by remember { mutableStateOf(Offset.Zero) }
     var storageError by remember { mutableStateOf<String?>(null) }
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBackdrop = rememberMiuixBackdrop()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -343,7 +359,7 @@ fun DownloadsScreen(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            MiuixTopBar(
                 title = when {
                     selecting && compactLayout -> "已选 ${selectedIds.size}"
                     selecting -> "已选择 ${selectedIds.size} 项"
@@ -364,139 +380,107 @@ fun DownloadsScreen(
                 },
                 navigationIcon = {
                     when {
-                        selecting -> IconButton(
+                        selecting -> TopBarActionButton(
+                            icon = MiuixIcons.Close,
+                            contentDescription = "取消选择",
                             onClick = { exitSelection() },
-                            minWidth = 40.dp,
-                            minHeight = 40.dp,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Close,
-                                contentDescription = "取消选择",
-                                modifier = Modifier.size(24.dp),
-                                tint = MiuixTheme.colorScheme.onBackground,
-                            )
-                        }
+                            glassIcon = MiuixIcons.Glass.Close,
+                        )
 
-                        searching -> IconButton(
+                        searching -> TopBarActionButton(
+                            icon = MiuixIcons.Back,
+                            contentDescription = "退出搜索",
                             onClick = { exitSearch() },
-                            minWidth = 40.dp,
-                            minHeight = 40.dp,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Back,
-                                contentDescription = "退出搜索",
-                                modifier = Modifier.size(24.dp),
-                                tint = MiuixTheme.colorScheme.onBackground,
-                            )
-                        }
+                            glassIcon = MiuixIcons.Glass.Back,
+                        )
 
                         else -> BackButton(onClick = onBack)
                     }
                 },
                 scrollBehavior = scrollBehavior,
+                backdrop = topBarBackdrop,
                 actions = {
                     if (!compactLayout) {
-                    if (selecting) {
-                        IconButton(
-                            onClick = { selectedIds = emptySet() },
-                            minWidth = 40.dp,
-                            minHeight = 40.dp,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Clear,
+                        if (selecting) {
+                            TopBarActionButton(
+                                icon = MiuixIcons.Clear,
                                 contentDescription = "取消全选",
-                                modifier = Modifier.size(24.dp),
-                                tint = MiuixTheme.colorScheme.onBackground,
+                                onClick = { selectedIds = emptySet() },
+                                glassIcon = MiuixIcons.Glass.Clear,
                             )
-                        }
-                        IconButton(
-                            onClick = {
-                                selectedIds = displayedTasks.map { it.comic.id }.toSet()
-                            },
-                            minWidth = 40.dp,
-                            minHeight = 40.dp,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.SelectAll,
+                            TopBarActionButton(
+                                icon = MiuixIcons.SelectAll,
                                 contentDescription = "全选",
-                                modifier = Modifier.size(24.dp),
-                                tint = MiuixTheme.colorScheme.onBackground,
+                                onClick = {
+                                    selectedIds = displayedTasks.map { it.comic.id }.toSet()
+                                },
+                                glassIcon = MiuixIcons.Glass.SelectAll,
                             )
-                        }
-                        IconButton(
-                            onClick = {
-                                val all = displayedTasks.map { it.comic.id }.toSet()
-                                selectedIds = all - selectedIds
-                            },
-                            minWidth = 40.dp,
-                            minHeight = 40.dp,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Replace,
+                            TopBarActionButton(
+                                icon = MiuixIcons.Replace,
                                 contentDescription = "反选",
-                                modifier = Modifier.size(24.dp),
-                                tint = MiuixTheme.colorScheme.onBackground,
+                                onClick = {
+                                    val all = displayedTasks.map { it.comic.id }.toSet()
+                                    selectedIds = all - selectedIds
+                                },
+                                glassIcon = MiuixIcons.Glass.Replace,
                             )
-                        }
-                    } else {
-                        if (!searching) {
-                            IconButton(
-                                onClick = { searching = true },
-                                minWidth = 40.dp,
-                                minHeight = 40.dp,
-                            ) {
-                                Icon(
-                                    imageVector = MiuixIcons.Search,
+                        } else {
+                            if (!searching) {
+                                TopBarActionButton(
+                                    icon = MiuixIcons.Search,
                                     contentDescription = "按标题筛选",
-                                    modifier = Modifier.size(24.dp),
-                                    tint = MiuixTheme.colorScheme.onBackground,
+                                    onClick = { searching = true },
+                                    glassIcon = MiuixIcons.Glass.Search,
                                 )
-                            }
-                            IconButton(
-                                onClick = startImport,
-                                minWidth = 40.dp,
-                                minHeight = 40.dp,
-                            ) {
-                                if (importing) {
-                                    CircularProgressIndicator(size = 20.dp, strokeWidth = 2.dp)
+                                if (LocalGlassTopBar.current) {
+                                    GlassIconButton(onClick = startImport) {
+                                        if (importing) {
+                                            CircularProgressIndicator(size = 20.dp, strokeWidth = 2.dp)
+                                        } else {
+                                            Icon(
+                                                imageVector = MiuixIcons.Glass.Import,
+                                                contentDescription = "导入漫画",
+                                                modifier = Modifier.size(28.dp),
+                                                tint = MiuixTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                    }
                                 } else {
-                                    Icon(
-                                        imageVector = MiuixIcons.Import,
-                                        contentDescription = "导入漫画",
-                                        modifier = Modifier.size(24.dp),
-                                        tint = MiuixTheme.colorScheme.onBackground,
-                                    )
+                                    IconButton(
+                                        onClick = startImport,
+                                        minWidth = 40.dp,
+                                        minHeight = 40.dp,
+                                    ) {
+                                        if (importing) {
+                                            CircularProgressIndicator(size = 20.dp, strokeWidth = 2.dp)
+                                        } else {
+                                            Icon(
+                                                imageVector = MiuixIcons.Import,
+                                                contentDescription = "导入漫画",
+                                                modifier = Modifier.size(24.dp),
+                                                tint = MiuixTheme.colorScheme.onBackground,
+                                            )
+                                        }
+                                    }
                                 }
                             }
-                        }
-                        IconButton(
-                            onClick = { showSortDialog = true },
-                            minWidth = 40.dp,
-                            minHeight = 40.dp,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Sort,
+                            TopBarActionButton(
+                                icon = MiuixIcons.Sort,
                                 contentDescription = "排序",
-                                modifier = Modifier.size(24.dp),
-                                tint = MiuixTheme.colorScheme.onBackground,
+                                onClick = { showSortDialog = true },
+                                glassIcon = MiuixIcons.Glass.Sort,
                             )
-                        }
-                        IconButton(
-                            onClick = {
-                                selecting = true
-                                selectedIds = emptySet()
-                            },
-                            minWidth = 40.dp,
-                            minHeight = 40.dp,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Tasks,
+                            TopBarActionButton(
+                                icon = MiuixIcons.Tasks,
                                 contentDescription = "批量选择",
-                                modifier = Modifier.size(24.dp),
-                                tint = MiuixTheme.colorScheme.onBackground,
+                                onClick = {
+                                    selecting = true
+                                    selectedIds = emptySet()
+                                },
+                                glassIcon = MiuixIcons.Glass.Tasks,
                             )
                         }
-                    }
                     }
                 },
             )
@@ -516,15 +500,18 @@ fun DownloadsScreen(
         },
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
+        val topInset = innerPadding.calculateTopPadding()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .then(if (topBarBackdrop != null) Modifier.layerBackdrop(topBarBackdrop) else Modifier)
+                .then(Modifier.pageBodyInsets(innerPadding)),
         ) {
             if (compactLayout) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(top = topInset)
                         .padding(horizontal = 12.dp)
                         .padding(top = 2.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -569,6 +556,7 @@ fun DownloadsScreen(
                     onValueChange = { query = it },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(top = topInset)
                         .padding(horizontal = 16.dp)
                         .padding(top = 4.dp, bottom = 8.dp),
                     cornerRadius = 24.dp,
@@ -594,6 +582,7 @@ fun DownloadsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(top = topInset)
                         .padding(horizontal = 16.dp, vertical = 6.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(MiuixTheme.colorScheme.errorContainer.copy(alpha = 0.6f))
@@ -630,7 +619,7 @@ fun DownloadsScreen(
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
                         contentPadding = PaddingValues(
                             start = 16.dp,
-                            top = 8.dp,
+                            top = topInset + 8.dp,
                             end = 16.dp,
                             bottom = 28.dp,
                         ),

@@ -52,6 +52,7 @@ class PreferencesRepository(context: Context) {
         webdavUser = prefs[Keys.webdavUser] ?: "",
         webdavPassword = prefs[Keys.webdavPassword] ?: "",
         comicBlockMode = prefs[Keys.comicBlockMode] ?: "详细",
+        navTransitionStyle = prefs[Keys.navTransitionStyle] ?: "miuix",
         scale = (prefs[Keys.scale] ?: 1.0).toFloat().let(::normalizeComicBlockScale),
         blacklist = FlutterStringListCodec.decode(prefs[Keys.blacklist]),
         visibleCategories = FlutterStringListCodec.decode(prefs[Keys.visibleCategories]),
@@ -152,6 +153,12 @@ class PreferencesRepository(context: Context) {
 
     suspend fun setComicBlockMode(title: String) {
         dataStore.edit { prefs -> prefs[Keys.comicBlockMode] = title }
+    }
+
+    suspend fun setNavTransitionStyle(key: String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.navTransitionStyle] = NavTransitionStyle.fromKey(key).key
+        }
     }
 
     suspend fun setScale(value: Float) {
@@ -260,6 +267,7 @@ class PreferencesRepository(context: Context) {
         val webdavUser = stringPreferencesKey("webdavUser")
         val webdavPassword = stringPreferencesKey("webdavPassword")
         val comicBlockMode = stringPreferencesKey("comicBlockMode")
+        val navTransitionStyle = stringPreferencesKey("navTransitionStyle")
         val scale = doublePreferencesKey("scale")
         val blacklist = stringPreferencesKey("blacklist")
         val visibleCategories = stringPreferencesKey("visibleCategories")
