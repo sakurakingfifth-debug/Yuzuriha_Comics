@@ -1,6 +1,7 @@
 package com.yuzuriha.inori.comics.data
 
 import kotlinx.serialization.Serializable
+import kotlin.math.round
 
 enum class ThemeModeOption(val title: String) {
     System("System"),
@@ -41,6 +42,19 @@ enum class ImageQuality(val title: String) {
     }
 }
 
+enum class ComicBlockMode(val title: String) {
+    detailed("详细"),
+    simple("简洁");
+
+    companion object {
+        fun fromTitle(value: String?): ComicBlockMode =
+            entries.firstOrNull { it.title == value } ?: detailed
+    }
+}
+
+fun normalizeComicBlockScale(value: Float): Float =
+    (round(value * 10f) / 10f).coerceIn(0.5f, 2.0f)
+
 enum class ApiHost(
     val host: String,
     val imageHost: String,
@@ -76,10 +90,13 @@ data class AppPreferences(
     val webdavUrl: String = "",
     val webdavUser: String = "",
     val webdavPassword: String = "",
+    val comicBlockMode: String = "详细",
+    val scale: Float = 1.0f,
 ) {
     val isLoggedIn: Boolean get() = token.isNotEmpty()
     val apiHost: ApiHost get() = ApiHost.fromName(api)
     val imageQualityOption: ImageQuality get() = ImageQuality.fromName(imageQuality)
+    val comicBlockModeOption: ComicBlockMode get() = ComicBlockMode.fromTitle(comicBlockMode)
 }
 
 @Serializable

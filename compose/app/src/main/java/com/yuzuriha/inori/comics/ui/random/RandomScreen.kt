@@ -21,10 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.ComicBlockMode
 import com.yuzuriha.inori.comics.data.Doc
 import com.yuzuriha.inori.comics.data.PicaApi
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.ComicRowCard
+import com.yuzuriha.inori.comics.ui.components.ComicCollection
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
 import kotlinx.coroutines.launch
@@ -44,6 +46,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun RandomScreen(
     api: PicaApi,
     apiHost: ApiHost,
+    comicBlockMode: ComicBlockMode = ComicBlockMode.detailed,
+    scale: Float = 1.0f,
     onBack: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
@@ -126,7 +130,11 @@ fun RandomScreen(
                     )
                 }
 
-                else -> LazyColumn(
+                else -> ComicCollection(
+                    docs = loaded,
+                    apiHost = apiHost,
+                    simpleMode = comicBlockMode == ComicBlockMode.simple,
+                    scale = scale,
                     modifier = Modifier
                         .fillMaxSize()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -136,24 +144,16 @@ fun RandomScreen(
                         end = 16.dp,
                         bottom = 28.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(loaded, key = { it.uid.ifBlank { it.id ?: it.title } }) { doc ->
-                        ComicRowCard(
-                            doc = doc,
-                            apiHost = apiHost,
-                            onClick = {
-                                if (doc.uid.isNotBlank()) {
-                                    onOpenDetails(doc.uid)
-                                } else {
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar("漫画缺少标识")
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
+                    onOpen = { doc ->
+                        if (doc.uid.isNotBlank()) {
+                            onOpenDetails(doc.uid)
+                        } else {
+                            scope.launch {
+                                snackbarHostState.showSnackbar("漫画缺少标识")
+                            }
+                        }
+                    },
+                )
             }
         }
     }

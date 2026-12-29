@@ -20,11 +20,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.ComicBlockMode
 import com.yuzuriha.inori.comics.data.ComicRankType
 import com.yuzuriha.inori.comics.data.Doc
 import com.yuzuriha.inori.comics.data.PicaApi
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.ComicRowCard
+import com.yuzuriha.inori.comics.ui.components.ComicCollection
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
 import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
@@ -44,6 +46,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun RankScreen(
     api: PicaApi,
     apiHost: ApiHost,
+    comicBlockMode: ComicBlockMode = ComicBlockMode.detailed,
+    scale: Float = 1.0f,
     onBack: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
@@ -117,7 +121,11 @@ fun RankScreen(
                     )
                 }
 
-                else -> LazyColumn(
+                else -> ComicCollection(
+                    docs = docs,
+                    apiHost = apiHost,
+                    simpleMode = comicBlockMode == ComicBlockMode.simple,
+                    scale = scale,
                     modifier = Modifier
                         .fillMaxSize()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -127,10 +135,19 @@ fun RankScreen(
                         end = 16.dp,
                         bottom = 28.dp,
                     ),
-                ) {
-                    item(key = "selector") {
+                    rankProvider = { index -> index + 1 },
+                    onOpen = { doc ->
+                        if (doc.uid.isNotBlank()) {
+                            onOpenDetails(doc.uid)
+                        } else {
+                            scope.launch {
+                                snackbarHostState.showSnackbar("漫画缺少标识")
+                            }
+                        }
+                    },
+                    header = {
                         Card(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             insideMargin = PaddingValues(0.dp),
                         ) {
                             GlassDropdownPreference(
@@ -144,9 +161,9 @@ fun RankScreen(
                                 },
                             )
                         }
-                    }
-                    if (docs.isEmpty()) {
-                        item(key = "empty") {
+                    },
+                    footer = if (docs.isEmpty()) {
+                        {
                             Text(
                                 text = "暂无排行数据",
                                 style = MiuixTheme.textStyles.body2,
@@ -155,28 +172,9 @@ fun RankScreen(
                             )
                         }
                     } else {
-                        itemsIndexed(
-                            docs,
-                            key = { index, doc -> "${doc.uid.ifBlank { doc.id ?: doc.title }}-$index" },
-                        ) { index, doc ->
-                            ComicRowCard(
-                                doc = doc,
-                                apiHost = apiHost,
-                                rank = index + 1,
-                                modifier = Modifier.padding(bottom = 10.dp),
-                                onClick = {
-                                    if (doc.uid.isNotBlank()) {
-                                        onOpenDetails(doc.uid)
-                                    } else {
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar("漫画缺少标识")
-                                        }
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
+                        null
+                    },
+                )
             }
         }
     }

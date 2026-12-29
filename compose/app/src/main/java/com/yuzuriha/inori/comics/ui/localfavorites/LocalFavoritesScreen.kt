@@ -37,11 +37,14 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.ComicBlockMode
+import com.yuzuriha.inori.comics.data.Doc
 import com.yuzuriha.inori.comics.data.LocalComic
 import com.yuzuriha.inori.comics.data.LocalFolder
 import com.yuzuriha.inori.comics.data.LocalFavoritesStore
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.ComicRowCard
+import com.yuzuriha.inori.comics.ui.components.ComicCollection
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
 import kotlinx.coroutines.launch
@@ -72,6 +75,8 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 fun LocalFavoritesScreen(
     store: LocalFavoritesStore,
     apiHost: ApiHost,
+    comicBlockMode: ComicBlockMode = ComicBlockMode.detailed,
+    scale: Float = 1.0f,
     onBack: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
@@ -190,114 +195,126 @@ fun LocalFavoritesScreen(
                     )
                 }
 
-                else -> LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        top = 8.dp,
-                        end = 16.dp,
-                        bottom = 28.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    item(key = "chips") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            FolderChip(
-                                text = "全部（$totalCount）",
-                                selected = selectedFolderId == -1,
-                                onClick = { selectedFolderId = -1 },
-                            )
-                            folders.forEach { folder ->
-                                FolderChip(
-                                    text = "${folder.name}（${folder.comicCount}）",
-                                    selected = selectedFolderId == folder.id,
-                                    onClick = { selectedFolderId = folder.id },
-                                )
-                            }
-                        }
-                    }
-                    item(key = "summary") {
-                        Text(
-                            text = when {
-                                selectedFolder != null ->
-                                    "「${selectedFolder.name}」· ${comics.size} 部漫画"
-
-                                totalCount > 0 -> "全部漫画 · 共 $totalCount 部"
-                                else -> "本地收藏夹"
-                            },
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                        )
-                    }
-                    if (comics.isEmpty()) {
-                        item(key = "empty") {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                insideMargin = PaddingValues(20.dp),
+                else -> {
+                    val headerContent: @Composable () -> Unit = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Column {
-                                    Text(
-                                        text = if (selectedFolder != null) {
-                                            "该收藏夹还没有漫画"
-                                        } else {
-                                            "还没有本地收藏"
-                                        },
-                                        style = MiuixTheme.textStyles.title4,
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        text = "打开漫画详情页，点击右上角的文件夹图标即可加入收藏夹。",
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                FolderChip(
+                                    text = "全部（$totalCount）",
+                                    selected = selectedFolderId == -1,
+                                    onClick = { selectedFolderId = -1 },
+                                )
+                                folders.forEach { folder ->
+                                    FolderChip(
+                                        text = "${folder.name}（${folder.comicCount}）",
+                                        selected = selectedFolderId == folder.id,
+                                        onClick = { selectedFolderId = folder.id },
                                     )
                                 }
                             }
+                            Text(
+                                text = when {
+                                    selectedFolder != null ->
+                                        "「${selectedFolder.name}」· ${comics.size} 部漫画"
+
+                                    totalCount > 0 -> "全部漫画 · 共 $totalCount 部"
+                                    else -> "本地收藏夹"
+                                },
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                            )
+                        }
+                    }
+                    val removeAction: (@Composable (Doc) -> Unit)? = if (selectedFolderId != -1) {
+                        { doc ->
+                            IconButton(
+                                onClick = {
+                                    val folderId = selectedFolderId
+                                    scope.launch {
+                                        val removed = runCatching {
+                                            store.removeComicFromFolder(doc.uid, folderId)
+                                        }.isSuccess
+                                        reloadKey++
+                                        snackbarHostState.showSnackbar(
+                                            if (removed) "已从收藏夹移除" else "移除失败",
+                                        )
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = MiuixIcons.Delete,
+                                    contentDescription = "从收藏夹移除",
+                                    modifier = Modifier.size(22.dp),
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
                         }
                     } else {
-                        items(comics, key = { it.cid }) { comic ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                ComicRowCard(
-                                    doc = comic.toDoc(),
-                                    apiHost = apiHost,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { onOpenDetails(comic.cid) },
-                                )
-                                if (selectedFolderId != -1) {
-                                    IconButton(
-                                        onClick = {
-                                            val folderId = selectedFolderId
-                                            scope.launch {
-                                                val removed = runCatching {
-                                                    store.removeComicFromFolder(comic.cid, folderId)
-                                                }.isSuccess
-                                                reloadKey++
-                                                snackbarHostState.showSnackbar(
-                                                    if (removed) "已从收藏夹移除" else "移除失败",
-                                                )
-                                            }
-                                        },
-                                    ) {
-                                        Icon(
-                                            imageVector = MiuixIcons.Delete,
-                                            contentDescription = "从收藏夹移除",
-                                            modifier = Modifier.size(22.dp),
-                                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        null
+                    }
+                    if (comics.isEmpty()) {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .nestedScroll(scrollBehavior.nestedScrollConnection),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                top = 8.dp,
+                                end = 16.dp,
+                                bottom = 28.dp,
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            item(key = "header") { headerContent() }
+                            item(key = "empty") {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    insideMargin = PaddingValues(20.dp),
+                                ) {
+                                    Column {
+                                        Text(
+                                            text = if (selectedFolder != null) {
+                                                "该收藏夹还没有漫画"
+                                            } else {
+                                                "还没有本地收藏"
+                                            },
+                                            style = MiuixTheme.textStyles.title4,
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = "打开漫画详情页，点击右上角的文件夹图标即可加入收藏夹。",
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         )
                                     }
                                 }
                             }
                         }
+                    } else {
+                        ComicCollection(
+                            docs = comics.map { it.toDoc() },
+                            apiHost = apiHost,
+                            simpleMode = comicBlockMode == ComicBlockMode.simple,
+                            scale = scale,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .nestedScroll(scrollBehavior.nestedScrollConnection),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                top = 8.dp,
+                                end = 16.dp,
+                                bottom = 28.dp,
+                            ),
+                            onOpen = { doc -> onOpenDetails(doc.uid) },
+                            itemAction = removeAction,
+                            header = headerContent,
+                        )
                     }
                 }
             }

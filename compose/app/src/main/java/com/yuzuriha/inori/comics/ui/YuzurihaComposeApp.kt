@@ -213,6 +213,12 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onImageQualityChange = { name ->
                     scope.launch { container.preferences.setImageQuality(name) }
                 },
+                onComicBlockModeChange = { title ->
+                    scope.launch { container.preferences.setComicBlockMode(title) }
+                },
+                onScaleChange = { value ->
+                    scope.launch { container.preferences.setScale(value) }
+                },
                 onLogout = {
                     scope.launch { container.auth.logout() }
                 },
@@ -241,6 +247,8 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 category = comicsCategory,
                 api = container.picaApi,
                 apiHost = current.apiHost,
+                comicBlockMode = current.comicBlockModeOption,
+                scale = current.scale,
                 onBack = { route = ROUTE_MAIN },
                 onOpenDetails = { id ->
                     detailComicId = id
@@ -252,6 +260,8 @@ fun YuzurihaComposeApp(container: AppContainer) {
             route == ROUTE_RANK -> RankScreen(
                 api = container.picaApi,
                 apiHost = current.apiHost,
+                comicBlockMode = current.comicBlockModeOption,
+                scale = current.scale,
                 onBack = { route = ROUTE_MAIN },
                 onOpenDetails = { id ->
                     detailComicId = id
@@ -266,6 +276,8 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 categories = searchCategories,
                 api = container.picaApi,
                 apiHost = current.apiHost,
+                comicBlockMode = current.comicBlockModeOption,
+                scale = current.scale,
                 onBack = { route = ROUTE_MAIN },
                 onOpenDetails = { id ->
                     detailComicId = id
@@ -350,6 +362,8 @@ fun YuzurihaComposeApp(container: AppContainer) {
             route == ROUTE_FAVORITES -> FavoritesScreen(
                 api = container.picaApi,
                 apiHost = current.apiHost,
+                comicBlockMode = current.comicBlockModeOption,
+                scale = current.scale,
                 onBack = { route = ROUTE_MAIN },
                 onOpenDetails = { id ->
                     detailComicId = id
@@ -392,6 +406,8 @@ fun YuzurihaComposeApp(container: AppContainer) {
             route == ROUTE_LOCAL_FAVORITES -> LocalFavoritesScreen(
                 store = container.localFavorites,
                 apiHost = current.apiHost,
+                comicBlockMode = current.comicBlockModeOption,
+                scale = current.scale,
                 onBack = { route = ROUTE_MAIN },
                 onOpenDetails = { id ->
                     detailComicId = id
@@ -410,6 +426,8 @@ fun YuzurihaComposeApp(container: AppContainer) {
             route == ROUTE_RANDOM -> RandomScreen(
                 api = container.picaApi,
                 apiHost = current.apiHost,
+                comicBlockMode = current.comicBlockModeOption,
+                scale = current.scale,
                 onBack = { route = ROUTE_MAIN },
                 onOpenDetails = { id ->
                     detailComicId = id

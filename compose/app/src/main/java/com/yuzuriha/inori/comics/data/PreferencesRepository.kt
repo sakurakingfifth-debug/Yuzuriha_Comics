@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -49,6 +50,8 @@ class PreferencesRepository(context: Context) {
         webdavUrl = prefs[Keys.webdavUrl] ?: "",
         webdavUser = prefs[Keys.webdavUser] ?: "",
         webdavPassword = prefs[Keys.webdavPassword] ?: "",
+        comicBlockMode = prefs[Keys.comicBlockMode] ?: "详细",
+        scale = (prefs[Keys.scale] ?: 1.0).toFloat().let(::normalizeComicBlockScale),
     )
 
     suspend fun saveLogin(email: String, password: String, token: String) {
@@ -116,6 +119,14 @@ class PreferencesRepository(context: Context) {
         }
     }
 
+    suspend fun setComicBlockMode(title: String) {
+        dataStore.edit { prefs -> prefs[Keys.comicBlockMode] = title }
+    }
+
+    suspend fun setScale(value: Float) {
+        dataStore.edit { prefs -> prefs[Keys.scale] = normalizeComicBlockScale(value).toDouble() }
+    }
+
     private fun decodeProgress(raw: String?): Map<String, ReadProgress> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching { json.decodeFromString<Map<String, ReadProgress>>(raw) }
@@ -137,6 +148,8 @@ class PreferencesRepository(context: Context) {
         val webdavUrl = stringPreferencesKey("webdavUrl")
         val webdavUser = stringPreferencesKey("webdavUser")
         val webdavPassword = stringPreferencesKey("webdavPassword")
+        val comicBlockMode = stringPreferencesKey("comicBlockMode")
+        val scale = doublePreferencesKey("scale")
     }
 
     companion object {

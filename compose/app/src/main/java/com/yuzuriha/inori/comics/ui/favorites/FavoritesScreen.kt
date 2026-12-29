@@ -24,11 +24,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.ComicBlockMode
 import com.yuzuriha.inori.comics.data.ComicSortType
 import com.yuzuriha.inori.comics.data.Doc
 import com.yuzuriha.inori.comics.data.PicaApi
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.ComicRowCard
+import com.yuzuriha.inori.comics.ui.components.ComicCollection
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
 import kotlinx.coroutines.launch
@@ -56,6 +58,8 @@ private val favoriteSortOptions = listOf(ComicSortType.dd, ComicSortType.da)
 fun FavoritesScreen(
     api: PicaApi,
     apiHost: ApiHost,
+    comicBlockMode: ComicBlockMode = ComicBlockMode.detailed,
+    scale: Float = 1.0f,
     onBack: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
@@ -174,7 +178,11 @@ fun FavoritesScreen(
                     )
                 }
 
-                else -> LazyColumn(
+                else -> ComicCollection(
+                    docs = docs,
+                    apiHost = apiHost,
+                    simpleMode = comicBlockMode == ComicBlockMode.simple,
+                    scale = scale,
                     modifier = Modifier
                         .fillMaxSize()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -184,24 +192,16 @@ fun FavoritesScreen(
                         end = 16.dp,
                         bottom = 28.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(docs, key = { it.uid.ifBlank { it.id ?: it.title } }) { doc ->
-                        ComicRowCard(
-                            doc = doc,
-                            apiHost = apiHost,
-                            onClick = {
-                                if (doc.uid.isNotBlank()) {
-                                    onOpenDetails(doc.uid)
-                                } else {
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar("漫画缺少标识")
-                                    }
-                                }
-                            },
-                        )
-                    }
-                    item(key = "footer") {
+                    onOpen = { doc ->
+                        if (doc.uid.isNotBlank()) {
+                            onOpenDetails(doc.uid)
+                        } else {
+                            scope.launch {
+                                snackbarHostState.showSnackbar("漫画缺少标识")
+                            }
+                        }
+                    },
+                    footer = {
                         if (page < pages) {
                             Button(
                                 onClick = { loadMore() },
@@ -222,8 +222,8 @@ fun FavoritesScreen(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                             )
                         }
-                    }
-                }
+                    },
+                )
             }
         }
     }

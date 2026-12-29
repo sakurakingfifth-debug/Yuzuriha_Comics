@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,13 +28,16 @@ import com.yuzuriha.inori.comics.BuildConfig
 import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.AppPreferences
 import com.yuzuriha.inori.comics.data.CacheUtils
+import com.yuzuriha.inori.comics.data.ComicBlockMode
 import com.yuzuriha.inori.comics.data.ImageQuality
 import com.yuzuriha.inori.comics.data.ReadMode
 import com.yuzuriha.inori.comics.data.ThemeColorOption
 import com.yuzuriha.inori.comics.data.ThemeModeOption
+import com.yuzuriha.inori.comics.data.normalizeComicBlockScale
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,6 +59,7 @@ import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
@@ -69,6 +74,8 @@ fun SettingsScreen(
     onApiChange: (String) -> Unit,
     onReadModeChange: (String) -> Unit,
     onImageQualityChange: (String) -> Unit,
+    onComicBlockModeChange: (String) -> Unit,
+    onScaleChange: (Float) -> Unit,
     onLogout: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -87,6 +94,13 @@ fun SettingsScreen(
     val imageQualityIndex = imageQualities
         .indexOf(ImageQuality.fromName(preferences.imageQuality))
         .coerceAtLeast(0)
+    val blockModes = ComicBlockMode.entries
+    val blockModeTitles = blockModes.map { it.title }
+    val blockModeIndex = blockModes.indexOf(preferences.comicBlockModeOption).coerceAtLeast(0)
+    var scaleDraft by remember { mutableFloatStateOf(preferences.scale) }
+    LaunchedEffect(preferences.scale) {
+        scaleDraft = preferences.scale
+    }
     val backdrop = rememberMiuixBackdrop()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -217,6 +231,40 @@ fun SettingsScreen(
                         onSelectedIndexChange = { index ->
                             onImageQualityChange(imageQualities[index].name)
                         },
+                    )
+                }
+
+                Text(
+                    text = "浏览",
+                    style = MiuixTheme.textStyles.subtitle,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    insideMargin = PaddingValues(0.dp),
+                ) {
+                    GlassDropdownPreference(
+                        items = blockModeTitles,
+                        selectedIndex = blockModeIndex,
+                        title = "漫画块",
+                        backdrop = backdrop,
+                        summary = "选择列表中漫画块的显示模式（详细 / 简洁）",
+                        onSelectedIndexChange = { index ->
+                            onComicBlockModeChange(blockModes[index].title)
+                        },
+                    )
+                    SliderPreference(
+                        value = (scaleDraft * 10f).coerceIn(5f, 20f),
+                        onValueChange = { raw ->
+                            scaleDraft = normalizeComicBlockScale(raw / 10f)
+                        },
+                        title = "简洁漫画块大小",
+                        summary = "仅在简洁漫画块模式下生效（0.5 – 2.0）",
+                        valueText = String.format(Locale.US, "%.1f", scaleDraft),
+                        valueRange = 5f..20f,
+                        steps = 14,
+                        onValueChangeFinished = { onScaleChange(scaleDraft) },
                     )
                 }
 
