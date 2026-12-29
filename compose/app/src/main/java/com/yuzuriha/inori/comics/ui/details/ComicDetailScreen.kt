@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.AppLog
 import com.yuzuriha.inori.comics.data.Chapter
 import com.yuzuriha.inori.comics.data.Comic
 import com.yuzuriha.inori.comics.data.Comment
@@ -41,6 +43,7 @@ import com.yuzuriha.inori.comics.data.PicaApi
 import com.yuzuriha.inori.comics.data.ReadRecord
 import com.yuzuriha.inori.comics.data.ReadingHistoryStore
 import com.yuzuriha.inori.comics.data.ReadingHistoryUtils
+import com.yuzuriha.inori.comics.data.RecommendationLoader
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
@@ -48,6 +51,7 @@ import com.yuzuriha.inori.comics.ui.components.RemoteImage
 import com.yuzuriha.inori.comics.ui.components.formatCount
 import com.yuzuriha.inori.comics.ui.comments.CommentCard
 import com.yuzuriha.inori.comics.ui.localfavorites.LocalFoldersDialog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -70,6 +74,7 @@ import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.icon.extended.Folder
+import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -83,6 +88,7 @@ fun ComicDetailScreen(
     onOpenChapter: ((Comic, List<Chapter>, Chapter, Int) -> Unit)? = null,
     onOpenDownload: ((Comic, List<Chapter>) -> Unit)? = null,
     onOpenSubComments: ((Comment) -> Unit)? = null,
+    onOpenComic: ((String) -> Unit)? = null,
 ) {
     var comic by remember { mutableStateOf<Comic?>(null) }
     var detailLoading by remember { mutableStateOf(true) }
@@ -106,6 +112,10 @@ fun ComicDetailScreen(
     var likeBusy by remember(comicId) { mutableStateOf(false) }
     var commentText by remember { mutableStateOf("") }
     var sendingComment by remember { mutableStateOf(false) }
+    var recommendations by remember(comicId) { mutableStateOf<List<Comic>>(emptyList()) }
+    var recommendationsLoading by remember(comicId) { mutableStateOf(false) }
+    var recommendationsError by remember(comicId) { mutableStateOf<String?>(null) }
+    var recommendationsReloadKey by remember(comicId) { mutableIntStateOf(0) }
     val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -308,6 +318,46 @@ fun ComicDetailScreen(
         }
     }
 
+    LaunchedEffect(comic?.id, recommendationsReloadKey) {
+        if (comic == null) return@LaunchedEffect
+        recommendationsLoading = true
+        recommendationsError = null
+        recommendations = emptyList()
+        coroutineScope {
+            launch {
+                try {
+                    val official = api.fetchComicRecommendations(comicId)
+                    AppLog.i("Fetch recommendation success", "comics=${official.size}")
+                    recommendations = recommendations + official
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (failure: Exception) {
+                    AppLog.e("Fetch recommendation error", failure)
+                    recommendationsError = failure.message ?: "加载失败"
+                } finally {
+                    recommendationsLoading = false
+                }
+            }
+            launch {
+                try {
+                    RecommendationLoader.loadExtraComics(
+                        comicId = comicId,
+                        fetchIds = { id, limit -> api.fetchExtraRecommendComicIds(id, limit) },
+                        fetchComic = { id -> api.fetchComicDetails(id) },
+                        onComic = { extra ->
+                            recommendations = recommendations + extra
+                            AppLog.i("Fetch extra recommendation success", extra.title)
+                        },
+                    )
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (failure: Exception) {
+                    AppLog.w("Fetch extra recommendation error", failure.message ?: "未知错误")
+                }
+            }
+        }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -422,6 +472,24 @@ fun ComicDetailScreen(
                                 color = MiuixTheme.colorScheme.onSurfaceSecondary,
                             )
                         }
+                    }
+                    item(key = "recommendations") {
+                        RelatedComicsSection(
+                            recommendations = recommendations,
+                            loading = recommendationsLoading,
+                            error = recommendationsError,
+                            apiHost = apiHost,
+                            onRetry = { recommendationsReloadKey++ },
+                            onOpenComic = { id ->
+                                if (onOpenComic != null) {
+                                    onOpenComic(id)
+                                } else {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("暂时无法打开该推荐")
+                                    }
+                                }
+                            },
+                        )
                     }
                     item(key = "chapters-title") {
                         SectionTitle(
@@ -631,6 +699,103 @@ private fun SectionTitle(text: String) {
         color = MiuixTheme.colorScheme.onBackgroundVariant,
         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
     )
+}
+
+@Composable
+private fun RelatedComicsSection(
+    recommendations: List<Comic>,
+    loading: Boolean,
+    error: String?,
+    apiHost: ApiHost,
+    onRetry: () -> Unit,
+    onOpenComic: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("相关推荐")
+        when {
+            error != null -> Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(192.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                IconButton(onClick = onRetry) {
+                    Icon(
+                        imageVector = MiuixIcons.Refresh,
+                        contentDescription = "刷新推荐",
+                        modifier = Modifier.size(22.dp),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+
+            loading && recommendations.isEmpty() -> LoadingStateCard("正在加载推荐")
+
+            recommendations.isEmpty() -> Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(192.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = MiuixIcons.Folder,
+                        contentDescription = null,
+                        modifier = Modifier.size(40.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "没有数据哦~",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+
+            else -> LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(192.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                itemsIndexed(
+                    recommendations,
+                    key = { index, item -> "recommend-${item.id}-$index" },
+                ) { _, item ->
+                    Card(
+                        modifier = Modifier.width(108.dp),
+                        cornerRadius = 16.dp,
+                        insideMargin = PaddingValues(0.dp),
+                        onClick = { onOpenComic(item.id) },
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            RemoteImage(
+                                url = item.thumb?.url(apiHost).orEmpty(),
+                                contentDescription = item.title,
+                                modifier = Modifier
+                                    .width(108.dp)
+                                    .height(136.dp),
+                            )
+                            Text(
+                                text = item.title,
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(
+                                    start = 9.dp,
+                                    top = 7.dp,
+                                    end = 9.dp,
+                                    bottom = 9.dp,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

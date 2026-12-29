@@ -157,6 +157,11 @@ data class ComicDetailEnvelopeData(
 )
 
 @Serializable
+data class RecommendComicsData(
+    val comics: List<Comic> = emptyList(),
+)
+
+@Serializable
 data class Chapter(
     @SerialName("_id") val uid: String = "",
     val title: String = "",

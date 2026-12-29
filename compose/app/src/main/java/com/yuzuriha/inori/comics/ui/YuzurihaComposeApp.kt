@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,6 +108,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
         var searchCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
         var detailComicId by rememberSaveable { mutableStateOf("") }
         var detailReturnRoute by rememberSaveable { mutableStateOf(ROUTE_MAIN) }
+        var detailHistory by remember { mutableStateOf<List<String>>(emptyList()) }
         var readerComicId by rememberSaveable { mutableStateOf("") }
         var readerComicTitle by rememberSaveable { mutableStateOf("") }
         var readerChapters by remember { mutableStateOf<List<Chapter>>(emptyList()) }
@@ -233,27 +235,39 @@ fun YuzurihaComposeApp(container: AppContainer) {
             }
         }
 
+        fun leaveDetail() {
+            if (detailHistory.isNotEmpty()) {
+                detailComicId = detailHistory.last()
+                detailHistory = detailHistory.dropLast(1)
+            } else {
+                route = detailReturnRoute
+            }
+        }
+
         BackHandler(enabled = route != ROUTE_MAIN) {
-            route = when (route) {
-                ROUTE_ABOUT -> ROUTE_SETTINGS
-                ROUTE_WEBDAV -> ROUTE_SETTINGS
-                ROUTE_VISIBLE_CATEGORIES -> ROUTE_SETTINGS
-                ROUTE_BLOCK_SETTINGS -> ROUTE_SETTINGS
-                ROUTE_NOTIFICATIONS -> ROUTE_MAIN
-                ROUTE_PERSONAL_COMMENTS -> ROUTE_MAIN
-                ROUTE_PROXY_SETTINGS -> ROUTE_SETTINGS
-                ROUTE_LOGS -> ROUTE_SETTINGS
-                ROUTE_SUB_COMMENTS -> subCommentsReturnRoute
-                ROUTE_RANDOM -> ROUTE_MAIN
-                ROUTE_BOARD_COMMENTS -> ROUTE_MAIN
-                ROUTE_DETAIL -> detailReturnRoute
-                ROUTE_READER -> readerReturnRoute
-                ROUTE_HISTORY -> ROUTE_MAIN
-                ROUTE_FAVORITES -> ROUTE_MAIN
-                ROUTE_DOWNLOAD_SELECT -> ROUTE_DETAIL
-                ROUTE_DOWNLOADS -> ROUTE_MAIN
-                ROUTE_LOCAL_FAVORITES -> ROUTE_MAIN
-                else -> ROUTE_MAIN
+            if (route == ROUTE_DETAIL) {
+                leaveDetail()
+            } else {
+                route = when (route) {
+                    ROUTE_ABOUT -> ROUTE_SETTINGS
+                    ROUTE_WEBDAV -> ROUTE_SETTINGS
+                    ROUTE_VISIBLE_CATEGORIES -> ROUTE_SETTINGS
+                    ROUTE_BLOCK_SETTINGS -> ROUTE_SETTINGS
+                    ROUTE_NOTIFICATIONS -> ROUTE_MAIN
+                    ROUTE_PERSONAL_COMMENTS -> ROUTE_MAIN
+                    ROUTE_PROXY_SETTINGS -> ROUTE_SETTINGS
+                    ROUTE_LOGS -> ROUTE_SETTINGS
+                    ROUTE_SUB_COMMENTS -> subCommentsReturnRoute
+                    ROUTE_RANDOM -> ROUTE_MAIN
+                    ROUTE_BOARD_COMMENTS -> ROUTE_MAIN
+                    ROUTE_READER -> readerReturnRoute
+                    ROUTE_HISTORY -> ROUTE_MAIN
+                    ROUTE_FAVORITES -> ROUTE_MAIN
+                    ROUTE_DOWNLOAD_SELECT -> ROUTE_DETAIL
+                    ROUTE_DOWNLOADS -> ROUTE_MAIN
+                    ROUTE_LOCAL_FAVORITES -> ROUTE_MAIN
+                    else -> ROUTE_MAIN
+                }
             }
         }
 
@@ -439,39 +453,47 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 },
             )
 
-            route == ROUTE_DETAIL -> ComicDetailScreen(
-                comicId = detailComicId,
-                api = container.picaApi,
-                apiHost = current.apiHost,
-                localFavorites = container.localFavorites,
-                historyStore = container.readingHistory,
-                onBack = { route = detailReturnRoute },
-                onOpenChapter = { comic, chapters, chapter, initialPage ->
-                    readerComicId = comic.id.ifBlank { detailComicId }
-                    readerComicTitle = comic.title
-                    readerChapters = chapters
-                    readerChapterIndex = chapters
-                        .indexOfFirst { it.uid == chapter.uid || it.order == chapter.order }
-                        .coerceAtLeast(0)
-                    readerInitialPage = initialPage
-                    readerReturnRoute = ROUTE_DETAIL
-                    route = ROUTE_READER
-                },
-                onOpenDownload = { comic, chapters ->
-                    downloadComicId = comic.id.ifBlank { detailComicId }
-                    downloadComicTitle = comic.title
-                    downloadCoverUrl = comic.thumb?.url(current.apiHost).orEmpty()
-                    downloadChapters = chapters.map {
-                        DownloadChapter(id = it.uid, title = it.title, order = it.order)
-                    }
-                    route = ROUTE_DOWNLOAD_SELECT
-                },
-                onOpenSubComments = { comment ->
-                    subCommentParent = comment
-                    subCommentsReturnRoute = ROUTE_DETAIL
-                    route = ROUTE_SUB_COMMENTS
-                },
-            )
+            route == ROUTE_DETAIL -> key(detailComicId) {
+                ComicDetailScreen(
+                    comicId = detailComicId,
+                    api = container.picaApi,
+                    apiHost = current.apiHost,
+                    localFavorites = container.localFavorites,
+                    historyStore = container.readingHistory,
+                    onBack = { leaveDetail() },
+                    onOpenChapter = { comic, chapters, chapter, initialPage ->
+                        readerComicId = comic.id.ifBlank { detailComicId }
+                        readerComicTitle = comic.title
+                        readerChapters = chapters
+                        readerChapterIndex = chapters
+                            .indexOfFirst { it.uid == chapter.uid || it.order == chapter.order }
+                            .coerceAtLeast(0)
+                        readerInitialPage = initialPage
+                        readerReturnRoute = ROUTE_DETAIL
+                        route = ROUTE_READER
+                    },
+                    onOpenDownload = { comic, chapters ->
+                        downloadComicId = comic.id.ifBlank { detailComicId }
+                        downloadComicTitle = comic.title
+                        downloadCoverUrl = comic.thumb?.url(current.apiHost).orEmpty()
+                        downloadChapters = chapters.map {
+                            DownloadChapter(id = it.uid, title = it.title, order = it.order)
+                        }
+                        route = ROUTE_DOWNLOAD_SELECT
+                    },
+                    onOpenSubComments = { comment ->
+                        subCommentParent = comment
+                        subCommentsReturnRoute = ROUTE_DETAIL
+                        route = ROUTE_SUB_COMMENTS
+                    },
+                    onOpenComic = { id ->
+                        if (id.isNotBlank() && id != detailComicId) {
+                            detailHistory = detailHistory + detailComicId
+                            detailComicId = id
+                        }
+                    },
+                )
+            }
 
             route == ROUTE_READER && readerChapters.isNotEmpty() -> ReaderScreen(
                 comicId = readerComicId,

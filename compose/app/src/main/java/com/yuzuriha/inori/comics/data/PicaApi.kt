@@ -4,6 +4,7 @@ import android.util.Log
 import java.io.IOException
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -176,6 +177,54 @@ class PicaApi(
         val raw = request("GET", "comics/$id")
         val envelope = json.decodeFromString<ApiEnvelope<ComicDetailEnvelopeData>>(raw)
         return envelope.data?.comic ?: throw ApiException("漫画详情响应为空")
+    }
+
+    suspend fun fetchComicRecommendations(id: String): List<Comic> {
+        val raw = request("GET", "comics/$id/recommendation")
+        val envelope = json.decodeFromString<ApiEnvelope<RecommendComicsData>>(raw)
+        return envelope.data?.comics ?: throw ApiException("推荐响应为空")
+    }
+
+    /**
+     * Extra recommendations live on a separate unauthenticated host with a
+     * non-PICACG envelope, so they are fetched without signing (matching
+     * Flutter's plain Dio call). Retries three times with 0s/2s delays as
+     * Flutter does; callers ignore failures.
+     */
+    suspend fun fetchExtraRecommendComicIds(
+        comicId: String,
+        limit: Int = RecommendationUtils.EXTRA_RECOMMEND_LIMIT,
+    ): List<String> = withContext(Dispatchers.IO) {
+        var lastError: Exception? = null
+        for (attempt in 0 until RecommendationUtils.EXTRA_RECOMMEND_MAX_RETRIES) {
+            try {
+                val url = RecommendationUtils.extraRecommendUrl(comicId, limit).toHttpUrl()
+                val httpRequest = Request.Builder()
+                    .url(url)
+                    .header("accept", "application/json")
+                    .get()
+                    .build()
+                client.newCall(httpRequest).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IOException("HTTP ${response.code}")
+                    }
+                    return@withContext RecommendationUtils.parseExtraRecommendIds(
+                        response.body.string(),
+                    )
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                lastError = failure
+                if (attempt < RecommendationUtils.EXTRA_RECOMMEND_MAX_RETRIES - 1) {
+                    delay(2_000L * attempt)
+                }
+            }
+        }
+        throw IOException(
+            "Failed to fetch extra recommend comics: ${lastError?.message}",
+            lastError,
+        )
     }
 
     suspend fun fetchChapters(id: String): List<Chapter> {
