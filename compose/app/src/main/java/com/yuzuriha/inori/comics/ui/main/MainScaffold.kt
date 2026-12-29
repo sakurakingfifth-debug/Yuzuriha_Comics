@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -120,6 +121,7 @@ fun MainScaffold(
     )
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val compactTopBar = LocalConfiguration.current.screenWidthDp < 320
 
     BackHandler(enabled = selectedTab != 0) { onSelectTab(0) }
 
@@ -128,8 +130,8 @@ fun MainScaffold(
         topBar = {
             when (selectedTab) {
                 0 -> TopAppBar(
-                    title = AppInfo.APP_NAME,
-                    largeTitle = AppInfo.APP_NAME,
+                    title = if (compactTopBar) "漫画" else AppInfo.APP_NAME,
+                    largeTitle = if (compactTopBar) "漫画" else AppInfo.APP_NAME,
                     subtitle = "发现喜欢的作品",
                     scrollBehavior = scrollBehaviors[0],
                     actions = {
@@ -160,7 +162,7 @@ fun MainScaffold(
                 else -> TopAppBar(
                     title = "我的",
                     largeTitle = "我的",
-                    subtitle = email.ifBlank { "账号与设置" },
+                    subtitle = if (compactTopBar) "账号与设置" else email.ifBlank { "账号与设置" },
                     scrollBehavior = scrollBehaviors[2],
                 )
             }
@@ -250,6 +252,8 @@ private fun HomeTab(
     var categoryError by remember { mutableStateOf<String?>(null) }
     var categoryReload by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
+    val gridColumns = if (compactLayout) 2 else 3
 
     LaunchedEffect(apiHost, categoryReload) {
         categories = null
@@ -288,6 +292,9 @@ private fun HomeTab(
                     text = "搜索漫画、作者或标签",
                     style = MiuixTheme.textStyles.body1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -383,7 +390,7 @@ private fun HomeTab(
             }
 
             else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                visibleData.chunked(3).forEach { rowItems ->
+                visibleData.chunked(gridColumns).forEach { rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -396,7 +403,7 @@ private fun HomeTab(
                                 onClick = { onOpenComics(category.title) },
                             )
                         }
-                        repeat(3 - rowItems.size) {
+                        repeat(gridColumns - rowItems.size) {
                             Spacer(Modifier.weight(1f))
                         }
                     }
@@ -487,6 +494,7 @@ private fun MineTab(
     onOpenDetails: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
     var profile by remember { mutableStateOf<UserProfile?>(null) }
     var profileLoading by remember { mutableStateOf(true) }
     var profileError by remember { mutableStateOf<String?>(null) }
@@ -544,72 +552,80 @@ private fun MineTab(
             modifier = Modifier.fillMaxWidth(),
             insideMargin = PaddingValues(18.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val avatarUrl = profile?.avatar?.url(apiHost).orEmpty()
-                if (avatarUrl.isNotBlank()) {
-                    RemoteImage(
-                        url = avatarUrl,
-                        contentDescription = profile?.name,
-                        modifier = Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)),
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(R.drawable.foreground),
-                        contentDescription = null,
-                        modifier = Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)),
-                    )
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = profile?.name?.takeIf { it.isNotBlank() }
-                            ?: email.ifBlank { "本地预览会话" },
-                        style = MiuixTheme.textStyles.title4,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = when {
-                            profile != null -> buildString {
-                                val loaded = profile
-                                if (loaded != null) {
-                                    if (loaded.title.isNotBlank()) append(loaded.title)
-                                    if (loaded.slogan.isNotBlank()) {
-                                        if (isNotEmpty()) append(" · ")
-                                        append(loaded.slogan)
+            val avatarUrl = profile?.avatar?.url(apiHost).orEmpty()
+            val avatarSize = if (compactLayout) 44.dp else 56.dp
+            val avatarShape = if (compactLayout) RoundedCornerShape(14.dp) else RoundedCornerShape(18.dp)
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (avatarUrl.isNotBlank()) {
+                        RemoteImage(
+                            url = avatarUrl,
+                            contentDescription = profile?.name,
+                            modifier = Modifier.size(avatarSize).clip(avatarShape),
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(R.drawable.foreground),
+                            contentDescription = null,
+                            modifier = Modifier.size(avatarSize).clip(avatarShape),
+                        )
+                    }
+                    Spacer(Modifier.width(if (compactLayout) 10.dp else 14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = profile?.name?.takeIf { it.isNotBlank() }
+                                ?: email.ifBlank { "本地预览会话" },
+                            style = MiuixTheme.textStyles.title4,
+                            maxLines = if (compactLayout) 2 else Int.MAX_VALUE,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = when {
+                                profile != null -> buildString {
+                                    val loaded = profile
+                                    if (loaded != null) {
+                                        if (loaded.title.isNotBlank()) append(loaded.title)
+                                        if (loaded.slogan.isNotBlank()) {
+                                            if (isNotEmpty()) append(" · ")
+                                            append(loaded.slogan)
+                                        }
+                                        if (loaded.level > 0) {
+                                            if (isNotEmpty()) append(" · ")
+                                            append("Lv.${loaded.level}")
+                                        }
                                     }
-                                    if (loaded.level > 0) {
-                                        if (isNotEmpty()) append(" · ")
-                                        append("Lv.${loaded.level}")
-                                    }
-                                }
-                            }.ifBlank { email.ifBlank { "已登录" } }
-                            profileLoading -> "正在加载个人资料…"
-                            profileError != null -> "个人资料加载失败，可点击右侧刷新重试"
-                            else -> email.ifBlank { "本地预览会话" }
-                        },
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (profile != null) {
-                    IconButton(onClick = onOpenProfileEditor) {
-                        Icon(
-                            imageVector = MiuixIcons.Edit,
-                            contentDescription = "编辑资料",
-                            modifier = Modifier.size(22.dp),
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                }.ifBlank { email.ifBlank { "已登录" } }
+                                profileLoading -> "正在加载个人资料…"
+                                profileError != null -> "个人资料加载失败，可点击右侧刷新重试"
+                                else -> email.ifBlank { "本地预览会话" }
+                            },
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            maxLines = if (compactLayout) 3 else 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (!compactLayout) {
+                        ProfileActions(
+                            hasProfile = profile != null,
+                            onOpenProfileEditor = onOpenProfileEditor,
+                            onRefresh = { profileReload++ },
                         )
                     }
                 }
-                IconButton(onClick = { profileReload++ }) {
-                    Icon(
-                        imageVector = MiuixIcons.Refresh,
-                        contentDescription = "刷新个人资料",
-                        modifier = Modifier.size(22.dp),
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
+                if (compactLayout) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Spacer(Modifier.weight(1f))
+                        ProfileActions(
+                            hasProfile = profile != null,
+                            onOpenProfileEditor = onOpenProfileEditor,
+                            onRefresh = { profileReload++ },
+                        )
+                    }
                 }
             }
         }
@@ -822,5 +838,31 @@ private fun MineTab(
             )
         }
 
+    }
+}
+
+@Composable
+private fun ProfileActions(
+    hasProfile: Boolean,
+    onOpenProfileEditor: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    if (hasProfile) {
+        IconButton(onClick = onOpenProfileEditor) {
+            Icon(
+                imageVector = MiuixIcons.Edit,
+                contentDescription = "编辑资料",
+                modifier = Modifier.size(22.dp),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+    IconButton(onClick = onRefresh) {
+        Icon(
+            imageVector = MiuixIcons.Refresh,
+            contentDescription = "刷新个人资料",
+            modifier = Modifier.size(22.dp),
+            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
     }
 }
