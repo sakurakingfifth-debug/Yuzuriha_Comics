@@ -260,6 +260,11 @@ data class UserProfileEnvelopeData(
 )
 
 @Serializable
+data class RandomEnvelopeData(
+    val comics: List<Doc> = emptyList(),
+)
+
+@Serializable
 data class ActionData(
     val action: String = "",
 )

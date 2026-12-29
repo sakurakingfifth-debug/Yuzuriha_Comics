@@ -34,6 +34,7 @@ import com.yuzuriha.inori.comics.data.DownloadChapter
 import com.yuzuriha.inori.comics.data.UpdateCheckResult
 import com.yuzuriha.inori.comics.ui.about.AboutScreen
 import com.yuzuriha.inori.comics.ui.comics.ComicsScreen
+import com.yuzuriha.inori.comics.ui.comments.ComicCommentsScreen
 import com.yuzuriha.inori.comics.ui.comments.SubCommentsScreen
 import com.yuzuriha.inori.comics.ui.details.ComicDetailScreen
 import com.yuzuriha.inori.comics.ui.downloads.DownloadSelectScreen
@@ -44,6 +45,7 @@ import com.yuzuriha.inori.comics.ui.localfavorites.LocalFavoritesScreen
 import com.yuzuriha.inori.comics.ui.login.LoginScreen
 import com.yuzuriha.inori.comics.ui.main.MainScaffold
 import com.yuzuriha.inori.comics.ui.rank.RankScreen
+import com.yuzuriha.inori.comics.ui.random.RandomScreen
 import com.yuzuriha.inori.comics.ui.reader.ReaderScreen
 import com.yuzuriha.inori.comics.ui.register.RegisterScreen
 import com.yuzuriha.inori.comics.ui.search.SearchResultsScreen
@@ -85,6 +87,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
         var comicsCategory by rememberSaveable { mutableStateOf<String?>(null) }
         var searchKeyword by rememberSaveable { mutableStateOf("") }
         var searchSortName by rememberSaveable { mutableStateOf(ComicSortType.dd.value) }
+        var searchCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
         var detailComicId by rememberSaveable { mutableStateOf("") }
         var detailReturnRoute by rememberSaveable { mutableStateOf(ROUTE_MAIN) }
         var readerComicId by rememberSaveable { mutableStateOf("") }
@@ -98,6 +101,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
         var downloadCoverUrl by rememberSaveable { mutableStateOf("") }
         var downloadChapters by remember { mutableStateOf<List<DownloadChapter>>(emptyList()) }
         var subCommentParent by remember { mutableStateOf<Comment?>(null) }
+        var subCommentsReturnRoute by rememberSaveable { mutableStateOf(ROUTE_DETAIL) }
         var startupChecked by rememberSaveable { mutableStateOf(false) }
         var updateVersion by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
@@ -149,7 +153,9 @@ fun YuzurihaComposeApp(container: AppContainer) {
             route = when (route) {
                 ROUTE_ABOUT -> ROUTE_SETTINGS
                 ROUTE_WEBDAV -> ROUTE_SETTINGS
-                ROUTE_SUB_COMMENTS -> ROUTE_DETAIL
+                ROUTE_SUB_COMMENTS -> subCommentsReturnRoute
+                ROUTE_RANDOM -> ROUTE_MAIN
+                ROUTE_BOARD_COMMENTS -> ROUTE_MAIN
                 ROUTE_DETAIL -> detailReturnRoute
                 ROUTE_READER -> readerReturnRoute
                 ROUTE_HISTORY -> ROUTE_MAIN
@@ -257,6 +263,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
             route == ROUTE_SEARCH_RESULTS -> SearchResultsScreen(
                 keyword = searchKeyword,
                 initialSortName = searchSortName,
+                categories = searchCategories,
                 api = container.picaApi,
                 apiHost = current.apiHost,
                 onBack = { route = ROUTE_MAIN },
@@ -296,6 +303,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 },
                 onOpenSubComments = { comment ->
                     subCommentParent = comment
+                    subCommentsReturnRoute = ROUTE_DETAIL
                     route = ROUTE_SUB_COMMENTS
                 },
             )
@@ -396,7 +404,30 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 parent = subCommentParent!!,
                 api = container.picaApi,
                 apiHost = current.apiHost,
-                onBack = { route = ROUTE_DETAIL },
+                onBack = { route = subCommentsReturnRoute },
+            )
+
+            route == ROUTE_RANDOM -> RandomScreen(
+                api = container.picaApi,
+                apiHost = current.apiHost,
+                onBack = { route = ROUTE_MAIN },
+                onOpenDetails = { id ->
+                    detailComicId = id
+                    detailReturnRoute = ROUTE_RANDOM
+                    route = ROUTE_DETAIL
+                },
+            )
+
+            route == ROUTE_BOARD_COMMENTS -> ComicCommentsScreen(
+                comicId = BOARD_COMIC_ID,
+                api = container.picaApi,
+                apiHost = current.apiHost,
+                onBack = { route = ROUTE_MAIN },
+                onOpenSubComments = { comment ->
+                    subCommentParent = comment
+                    subCommentsReturnRoute = ROUTE_BOARD_COMMENTS
+                    route = ROUTE_SUB_COMMENTS
+                },
             )
 
             else -> MainScaffold(
@@ -411,6 +442,8 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     route = ROUTE_COMICS
                 },
                 onOpenRank = { route = ROUTE_RANK },
+                onOpenRandom = { route = ROUTE_RANDOM },
+                onOpenBoard = { route = ROUTE_BOARD_COMMENTS },
                 searchHistory = current.searchHistory,
                 onAddSearchHistory = { keyword ->
                     scope.launch { container.preferences.addSearchHistory(keyword) }
@@ -418,9 +451,10 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onClearSearchHistory = {
                     scope.launch { container.preferences.clearSearchHistory() }
                 },
-                onStartSearch = { keyword, sortName ->
+                onStartSearch = { keyword, sortName, categories ->
                     searchKeyword = keyword
                     searchSortName = sortName
+                    searchCategories = categories
                     route = ROUTE_SEARCH_RESULTS
                 },
                 historyStore = container.readingHistory,
@@ -501,3 +535,6 @@ private const val ROUTE_DOWNLOADS = "downloads"
 private const val ROUTE_LOCAL_FAVORITES = "local_favorites"
 private const val ROUTE_WEBDAV = "webdav"
 private const val ROUTE_SUB_COMMENTS = "sub_comments"
+private const val ROUTE_RANDOM = "random"
+private const val ROUTE_BOARD_COMMENTS = "board_comments"
+private const val BOARD_COMIC_ID = "5822a6e3ad7ede654696e482"

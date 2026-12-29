@@ -90,10 +90,12 @@ fun MainScaffold(
     onOpenSettings: () -> Unit,
     onOpenComics: (String?) -> Unit,
     onOpenRank: () -> Unit,
+    onOpenRandom: () -> Unit,
+    onOpenBoard: () -> Unit,
     searchHistory: List<String>,
     onAddSearchHistory: (String) -> Unit,
     onClearSearchHistory: () -> Unit,
-    onStartSearch: (keyword: String, sortName: String) -> Unit,
+    onStartSearch: (keyword: String, sortName: String, categories: Set<String>) -> Unit,
     historyStore: ReadingHistoryStore,
     onOpenHistory: () -> Unit,
     onOpenFavorites: () -> Unit,
@@ -108,10 +110,6 @@ fun MainScaffold(
     )
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-
-    fun pending(feature: String) {
-        scope.launch { snackbarHostState.showSnackbar("$feature 将在后续阶段迁移") }
-    }
 
     BackHandler(enabled = selectedTab != 0) { onSelectTab(0) }
 
@@ -188,7 +186,8 @@ fun MainScaffold(
                     onOpenSearch = { onSelectTab(1) },
                     onOpenComics = onOpenComics,
                     onOpenRank = onOpenRank,
-                    onPending = ::pending,
+                    onOpenRandom = onOpenRandom,
+                    onOpenBoard = onOpenBoard,
                     api = picaApi,
                     apiHost = apiHost,
                 )
@@ -225,7 +224,8 @@ private fun HomeTab(
     onOpenSearch: () -> Unit,
     onOpenComics: (String?) -> Unit,
     onOpenRank: () -> Unit,
-    onPending: (String) -> Unit,
+    onOpenRandom: () -> Unit,
+    onOpenBoard: () -> Unit,
     api: PicaApi,
     apiHost: ApiHost,
 ) {
@@ -295,7 +295,7 @@ private fun HomeTab(
                 title = "留言板",
                 summary = "查看站点公告与大家的讨论",
                 icon = MiuixIcons.Messages,
-                onClick = { onPending("留言板") },
+                onClick = onOpenBoard,
             )
             QuickEntry(
                 title = "最近更新",
@@ -307,7 +307,7 @@ private fun HomeTab(
                 title = "随机本子",
                 summary = "试试手气，发现一部没看过的作品",
                 icon = MiuixIcons.Promotions,
-                onClick = { onPending("随机本子") },
+                onClick = onOpenRandom,
             )
         }
 

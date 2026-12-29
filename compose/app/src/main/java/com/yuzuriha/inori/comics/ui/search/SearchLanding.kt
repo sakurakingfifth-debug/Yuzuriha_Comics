@@ -3,6 +3,7 @@
 package com.yuzuriha.inori.comics.ui.search
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,10 +13,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -30,12 +35,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.ComicCategories
 import com.yuzuriha.inori.comics.data.ComicSortType
 import com.yuzuriha.inori.comics.data.PicaApi
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
@@ -68,11 +76,13 @@ fun SearchLanding(
     searchHistory: List<String>,
     onAddHistory: (String) -> Unit,
     onClearHistory: () -> Unit,
-    onSearch: (keyword: String, sortName: String) -> Unit,
+    onSearch: (keyword: String, sortName: String, categories: Set<String>) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var sortName by rememberSaveable { mutableStateOf(ComicSortType.dd.value) }
     val sortType = ComicSortType.entries.firstOrNull { it.value == sortName } ?: ComicSortType.dd
+    var selectedCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val filtering = sortType != ComicSortType.dd || selectedCategories.isNotEmpty()
     var showSortDialog by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var hotWords by remember { mutableStateOf<List<String>?>(null) }
@@ -96,7 +106,7 @@ fun SearchLanding(
         focusManager.clearFocus()
         query = keyword
         onAddHistory(keyword)
-        onSearch(keyword, sortType.value)
+        onSearch(keyword, sortType.value, selectedCategories)
     }
 
     Column(
@@ -143,7 +153,7 @@ fun SearchLanding(
                 minWidth = 48.dp,
                 minHeight = 48.dp,
                 cornerRadius = 24.dp,
-                backgroundColor = if (sortType != ComicSortType.dd) {
+                backgroundColor = if (filtering) {
                     MiuixTheme.colorScheme.primary
                 } else {
                     MiuixTheme.colorScheme.surfaceContainerHigh
@@ -153,7 +163,7 @@ fun SearchLanding(
                     imageVector = MiuixIcons.Filter,
                     contentDescription = "筛选",
                     modifier = Modifier.size(22.dp),
-                    tint = if (sortType != ComicSortType.dd) {
+                    tint = if (filtering) {
                         MiuixTheme.colorScheme.onPrimary
                     } else {
                         MiuixTheme.colorScheme.onSurface
@@ -161,9 +171,15 @@ fun SearchLanding(
                 )
             }
         }
-        if (sortType != ComicSortType.dd) {
+        if (filtering) {
+            val summary = buildList {
+                if (sortType != ComicSortType.dd) add("排序：${sortType.title}")
+                if (selectedCategories.isNotEmpty()) {
+                    add("分类：${selectedCategories.joinToString("、")}")
+                }
+            }.joinToString(" · ")
             Text(
-                text = "排序：${sortType.title}",
+                text = summary,
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 8.dp),
@@ -239,28 +255,90 @@ fun SearchLanding(
 
     WindowDialog(
         show = showSortDialog,
-        title = "排序方式",
+        title = "筛选",
         onDismissRequest = { showSortDialog = false },
     ) {
-        Column {
-            ComicSortType.entries.forEach { option ->
-                BasicComponent(
-                    title = option.title,
-                    endActions = {
-                        if (option == sortType) {
-                            Icon(
-                                imageVector = MiuixIcons.Ok,
-                                contentDescription = "已选择",
-                                modifier = Modifier.size(20.dp),
-                                tint = MiuixTheme.colorScheme.primary,
-                            )
-                        }
-                    },
-                    onClick = {
-                        sortName = option.value
-                        showSortDialog = false
-                    },
+        Column(
+            modifier = Modifier
+                .heightIn(max = 520.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "排序：${sortType.title} · 已选分类 ${selectedCategories.size} 个",
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            Text(
+                text = "排序方式",
+                style = MiuixTheme.textStyles.subtitle,
+                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ComicSortType.entries.forEach { option ->
+                    FilterPill(
+                        text = option.title,
+                        selected = option == sortType,
+                        onClick = { sortName = option.value },
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "限定分类",
+                    style = MiuixTheme.textStyles.subtitle,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 2.dp),
                 )
+                TextButton(
+                    text = "清空",
+                    onClick = { selectedCategories = emptySet() },
+                    enabled = selectedCategories.isNotEmpty(),
+                    colors = ButtonDefaults.textButtonColors(
+                        color = Color.Transparent,
+                        disabledColor = Color.Transparent,
+                        textColor = MiuixTheme.colorScheme.primary,
+                        disabledTextColor = MiuixTheme.colorScheme.disabledOnSurface,
+                    ),
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterPill(
+                    text = "不限分类",
+                    selected = selectedCategories.isEmpty(),
+                    onClick = { selectedCategories = emptySet() },
+                )
+                ComicCategories.ALL.forEach { category ->
+                    FilterPill(
+                        text = category,
+                        selected = category in selectedCategories,
+                        onClick = {
+                            selectedCategories = if (category in selectedCategories) {
+                                selectedCategories - category
+                            } else {
+                                selectedCategories + category
+                            }
+                        },
+                    )
+                }
+            }
+            Button(
+                onClick = { showSortDialog = false },
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text("完成", style = MiuixTheme.textStyles.button)
             }
         }
     }
@@ -309,6 +387,38 @@ private fun SearchChip(
         Text(
             text = text,
             style = MiuixTheme.textStyles.body2,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun FilterPill(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val background = if (selected) {
+        MiuixTheme.colorScheme.primary
+    } else {
+        MiuixTheme.colorScheme.surfaceContainerHigh
+    }
+    val contentColor = if (selected) {
+        MiuixTheme.colorScheme.onPrimary
+    } else {
+        MiuixTheme.colorScheme.onSurface
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(background)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.body2,
+            color = contentColor,
             maxLines = 1,
         )
     }

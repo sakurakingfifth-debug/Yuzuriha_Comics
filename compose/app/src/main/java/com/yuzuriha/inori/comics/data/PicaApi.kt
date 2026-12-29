@@ -263,6 +263,12 @@ class PicaApi(private val preferences: PreferencesRepository) {
         return envelope.data?.comments ?: throw ApiException("子评论响应为空")
     }
 
+    suspend fun fetchRandomComics(): List<Doc> {
+        val raw = request("GET", "comics/random")
+        val envelope = json.decodeFromString<ApiEnvelope<RandomEnvelopeData>>(raw)
+        return envelope.data?.comics.orEmpty()
+    }
+
     private suspend fun request(
         method: String,
         path: String,

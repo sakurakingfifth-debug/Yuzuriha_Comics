@@ -53,6 +53,7 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 fun SearchResultsScreen(
     keyword: String,
     initialSortName: String,
+    categories: Set<String> = emptySet(),
     api: PicaApi,
     apiHost: ApiHost,
     onBack: () -> Unit,
@@ -84,7 +85,12 @@ fun SearchResultsScreen(
         docs = emptyList()
         hasLoaded = false
         try {
-            val result = api.searchComics(keyword = keyword, page = 1, sort = sortType)
+            val result = api.searchComics(
+                keyword = keyword,
+                page = 1,
+                sort = sortType,
+                categories = categories,
+            )
             docs = result.docs.map { it.toDoc() }
             page = result.page.coerceAtLeast(1)
             pages = result.pages.coerceAtLeast(1)
@@ -103,7 +109,12 @@ fun SearchResultsScreen(
             loadingMore = true
             try {
                 val nextPage = page + 1
-                val result = api.searchComics(keyword = keyword, page = nextPage, sort = sortType)
+                val result = api.searchComics(
+                    keyword = keyword,
+                    page = nextPage,
+                    sort = sortType,
+                    categories = categories,
+                )
                 docs = docs + result.docs.map { it.toDoc() }
                 page = result.page.coerceAtLeast(nextPage)
                 pages = result.pages.coerceAtLeast(pages)
@@ -126,7 +137,7 @@ fun SearchResultsScreen(
             TopAppBar(
                 title = "搜索",
                 largeTitle = "搜索",
-                subtitle = keyword,
+                subtitle = if (categories.isEmpty()) keyword else "$keyword · 已限定 ${categories.size} 个分类",
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
                 actions = {
