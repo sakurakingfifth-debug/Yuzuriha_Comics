@@ -90,9 +90,11 @@ android {
         resValues = true
     }
 
+    // miuix-nav 0.9.5-beta02 ships JVM 21 bytecode (its public `entry<T>` DSL is inline),
+    // so callers must compile with the same JVM target.
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     signingConfigs {
@@ -145,7 +147,7 @@ android {
 
 kotlin {
     compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
+        jvmTarget.set(JvmTarget.JVM_21)
     }
 }
 

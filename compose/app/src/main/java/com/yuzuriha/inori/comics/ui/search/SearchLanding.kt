@@ -41,6 +41,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.data.ApiHost
@@ -79,6 +80,7 @@ fun SearchLanding(
     onAddHistory: (String) -> Unit,
     onClearHistory: () -> Unit,
     onSearch: (keyword: String, sortName: String, categories: Set<String>) -> Unit,
+    extraBottomPadding: Dp = 0.dp,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var sortName by rememberSaveable { mutableStateOf(ComicSortType.dd.value) }
@@ -128,7 +130,7 @@ fun SearchLanding(
             .nestedScroll(scrollBehavior.nestedScrollConnection)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
-            .padding(top = 8.dp, bottom = if (compactLayout) 24.dp else 28.dp),
+            .padding(top = 8.dp, bottom = (if (compactLayout) 24.dp else 28.dp) + extraBottomPadding),
         verticalArrangement = Arrangement.spacedBy(if (compactLayout) 10.dp else 12.dp),
     ) {
         Row(

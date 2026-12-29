@@ -1,6 +1,5 @@
 package com.yuzuriha.inori.comics.ui.main
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,18 +7,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +42,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.R
 import com.yuzuriha.inori.comics.data.ApiHost
@@ -52,7 +62,11 @@ import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
 import com.yuzuriha.inori.comics.ui.components.RemoteImage
 import com.yuzuriha.inori.comics.ui.history.HistoryEntryCard
 import com.yuzuriha.inori.comics.ui.search.SearchLanding
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -60,8 +74,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.NavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SnackbarHost
@@ -69,11 +81,12 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Alarm
-import top.yukonga.miuix.kmp.icon.extended.Album
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
-import top.yukonga.miuix.kmp.icon.extended.ContactsCircle
 import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.Favorites
@@ -84,12 +97,23 @@ import top.yukonga.miuix.kmp.icon.extended.Recent
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.Settings
+import top.yukonga.miuix.kmp.icon.glass.ContactsCircle
+import top.yukonga.miuix.kmp.icon.glass.HomeOutline
+import top.yukonga.miuix.kmp.icon.glass.Search
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
+import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
+import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
+import top.yukonga.miuix.kmp.utils.pagerGestureOverride
+import top.yukonga.miuix.kmp.utils.springAnimateToPage
+
+private const val TAB_HOME = 0
+private const val TAB_SEARCH = 1
+private const val TAB_MINE = 2
+private const val TAB_COUNT = 3
 
 @Composable
 fun MainScaffold(
-    selectedTab: Int,
-    onSelectTab: (Int) -> Unit,
     email: String,
     picaApi: PicaApi,
     apiHost: ApiHost,
@@ -113,6 +137,7 @@ fun MainScaffold(
     onOpenNotifications: () -> Unit,
     onOpenProfileEditor: () -> Unit,
     onOpenDetails: (String) -> Unit,
+    backEnabled: Boolean = true,
 ) {
     val scrollBehaviors = listOf(
         MiuixScrollBehavior(),
@@ -123,115 +148,226 @@ fun MainScaffold(
     val scope = rememberCoroutineScope()
     val compactTopBar = LocalConfiguration.current.screenWidthDp < 320
 
-    BackHandler(enabled = selectedTab != 0) { onSelectTab(0) }
+    // Main tabs live in a HorizontalPager driven by Miuix's spring tab animation,
+    // like the official sample: the bottom bar selects a tab, the whole page
+    // (including its own TopAppBar) slides over with a spring settle, and the
+    // floating glass bar stays above the page backdrop.
+    val pagerState = rememberPagerState(pageCount = { TAB_COUNT })
+    val tabState = remember(pagerState, scope) { MainTabState(pagerState, scope) }
+    LaunchedEffect(pagerState.currentPage) { tabState.syncPage() }
+    val flingBehavior = PagerDefaults.flingBehavior(
+        state = pagerState,
+        snapAnimationSpec = PagerNavigationSpringSpec,
+    )
+
+    // System back on a non-home tab returns to the home tab (same pattern as the
+    // sample's MainScreenBackHandler). Disabled whenever another entry is on top.
+    val navEventState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = navEventState,
+        isBackEnabled = backEnabled && tabState.selectedTab != TAB_HOME,
+        onBackCompleted = { tabState.animateToTab(TAB_HOME) },
+    )
+
+    val backdrop = rememberMiuixBackdrop()
+    val tabItems = remember {
+        listOf(
+            GlassNavigationItem(icon = MiuixIcons.Glass.HomeOutline, label = "漫画"),
+            GlassNavigationItem(icon = MiuixIcons.Glass.Search, label = "搜索"),
+            GlassNavigationItem(icon = MiuixIcons.Glass.ContactsCircle, label = "我的"),
+        )
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        topBar = {
-            when (selectedTab) {
-                0 -> TopAppBar(
-                    title = if (compactTopBar) "漫画" else AppInfo.APP_NAME,
-                    largeTitle = if (compactTopBar) "漫画" else AppInfo.APP_NAME,
-                    subtitle = "发现喜欢的作品",
-                    scrollBehavior = scrollBehaviors[0],
-                    actions = {
-                        IconButton(onClick = { onSelectTab(1) }) {
-                            Icon(
-                                imageVector = MiuixIcons.Search,
-                                contentDescription = "搜索",
-                                modifier = Modifier.size(24.dp),
-                                tint = MiuixTheme.colorScheme.onBackground,
-                            )
-                        }
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(
-                                imageVector = MiuixIcons.Settings,
-                                contentDescription = "设置",
-                                modifier = Modifier.size(24.dp),
-                                tint = MiuixTheme.colorScheme.onBackground,
-                            )
-                        }
-                    },
-                )
-                1 -> TopAppBar(
-                    title = "搜索",
-                    largeTitle = "搜索",
-                    subtitle = "查找漫画、作者或标签",
-                    scrollBehavior = scrollBehaviors[1],
-                )
-                else -> TopAppBar(
-                    title = "我的",
-                    largeTitle = "我的",
-                    subtitle = if (compactTopBar) "账号与设置" else email.ifBlank { "账号与设置" },
-                    scrollBehavior = scrollBehaviors[2],
-                )
-            }
-        },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { onSelectTab(0) },
-                    icon = MiuixIcons.Album,
-                    label = "漫画",
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { onSelectTab(1) },
-                    icon = MiuixIcons.Search,
-                    label = "搜索",
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { onSelectTab(2) },
-                    icon = MiuixIcons.ContactsCircle,
-                    label = "我的",
-                )
-            }
+            GlassNavigationBar(
+                items = tabItems,
+                selectedIndex = tabState.selectedTab,
+                onSelect = { index -> tabState.animateToTab(index) },
+                backdrop = backdrop,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            )
         },
-        snackbarHost = { SnackbarHost(state = snackbarHostState) },
+    ) { innerPadding ->
+        val bottomInset = innerPadding.calculateBottomPadding()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .imePadding()
+                    .pagerGestureOverride(
+                        pagerState = pagerState,
+                        flingBehavior = flingBehavior,
+                        mode = PagerInterceptionMode.CrossAxis,
+                        enabled = true,
+                    ),
+                userScrollEnabled = false,
+                pageNestedScrollConnection = PagerGestureNestedScrollConnection,
+                verticalAlignment = Alignment.Top,
+                flingBehavior = flingBehavior,
+                beyondViewportPageCount = 2,
+            ) { page ->
+                when (page) {
+                    TAB_HOME -> TabScaffold(
+                        topBar = {
+                            TopAppBar(
+                                title = if (compactTopBar) "漫画" else AppInfo.APP_NAME,
+                                largeTitle = if (compactTopBar) "漫画" else AppInfo.APP_NAME,
+                                subtitle = "发现喜欢的作品",
+                                scrollBehavior = scrollBehaviors[0],
+                                actions = {
+                                    IconButton(onClick = { tabState.animateToTab(TAB_SEARCH) }) {
+                                        Icon(
+                                            imageVector = MiuixIcons.Search,
+                                            contentDescription = "搜索",
+                                            modifier = Modifier.size(24.dp),
+                                            tint = MiuixTheme.colorScheme.onBackground,
+                                        )
+                                    }
+                                    IconButton(onClick = onOpenSettings) {
+                                        Icon(
+                                            imageVector = MiuixIcons.Settings,
+                                            contentDescription = "设置",
+                                            modifier = Modifier.size(24.dp),
+                                            tint = MiuixTheme.colorScheme.onBackground,
+                                        )
+                                    }
+                                },
+                            )
+                        },
+                    ) {
+                        HomeTab(
+                            scrollBehavior = scrollBehaviors[0],
+                            onOpenSearch = { tabState.animateToTab(TAB_SEARCH) },
+                            onOpenComics = onOpenComics,
+                            onOpenRank = onOpenRank,
+                            onOpenRandom = onOpenRandom,
+                            onOpenBoard = onOpenBoard,
+                            api = picaApi,
+                            apiHost = apiHost,
+                            visibleCategories = visibleCategories,
+                            extraBottomPadding = bottomInset,
+                        )
+                    }
+
+                    TAB_SEARCH -> TabScaffold(
+                        topBar = {
+                            TopAppBar(
+                                title = "搜索",
+                                largeTitle = "搜索",
+                                subtitle = "查找漫画、作者或标签",
+                                scrollBehavior = scrollBehaviors[1],
+                            )
+                        },
+                    ) {
+                        SearchLanding(
+                            scrollBehavior = scrollBehaviors[1],
+                            api = picaApi,
+                            apiHost = apiHost,
+                            blockedCategories = blockedCategories,
+                            searchHistory = searchHistory,
+                            onAddHistory = onAddSearchHistory,
+                            onClearHistory = onClearSearchHistory,
+                            onSearch = onStartSearch,
+                            extraBottomPadding = bottomInset,
+                        )
+                    }
+
+                    else -> TabScaffold(
+                        topBar = {
+                            TopAppBar(
+                                title = "我的",
+                                largeTitle = "我的",
+                                subtitle = if (compactTopBar) "账号与设置" else email.ifBlank { "账号与设置" },
+                                scrollBehavior = scrollBehaviors[2],
+                            )
+                        },
+                        snackbarHost = { SnackbarHost(state = snackbarHostState) },
+                    ) {
+                        MineTab(
+                            scrollBehavior = scrollBehaviors[2],
+                            email = email,
+                            onOpenSettings = onOpenSettings,
+                            api = picaApi,
+                            apiHost = apiHost,
+                            historyStore = historyStore,
+                            onOpenHistory = onOpenHistory,
+                            onOpenFavorites = onOpenFavorites,
+                            onOpenDownloads = onOpenDownloads,
+                            onOpenLocalFavorites = onOpenLocalFavorites,
+                            onOpenPersonalComments = onOpenPersonalComments,
+                            onOpenNotifications = onOpenNotifications,
+                            snackbarHostState = snackbarHostState,
+                            onOpenProfileEditor = onOpenProfileEditor,
+                            onOpenDetails = onOpenDetails,
+                            extraBottomPadding = bottomInset,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Scaffold for one pager page: holds the tab's own TopAppBar (so the top bar
+ * slides together with the page, matching the official sample) while the outer
+ * scaffold owns the floating glass navigation bar.
+ */
+@Composable
+private fun TabScaffold(
+    topBar: @Composable () -> Unit,
+    snackbarHost: @Composable () -> Unit = {},
+    content: @Composable () -> Unit,
+) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = topBar,
+        snackbarHost = snackbarHost,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            when (selectedTab) {
-                0 -> HomeTab(
-                    scrollBehavior = scrollBehaviors[0],
-                    onOpenSearch = { onSelectTab(1) },
-                    onOpenComics = onOpenComics,
-                    onOpenRank = onOpenRank,
-                    onOpenRandom = onOpenRandom,
-                    onOpenBoard = onOpenBoard,
-                    api = picaApi,
-                    apiHost = apiHost,
-                    visibleCategories = visibleCategories,
-                )
-                1 -> SearchLanding(
-                    scrollBehavior = scrollBehaviors[1],
-                    api = picaApi,
-                    apiHost = apiHost,
-                    blockedCategories = blockedCategories,
-                    searchHistory = searchHistory,
-                    onAddHistory = onAddSearchHistory,
-                    onClearHistory = onClearSearchHistory,
-                    onSearch = onStartSearch,
-                )
-                else -> MineTab(
-                    scrollBehavior = scrollBehaviors[2],
-                    email = email,
-                    onOpenSettings = onOpenSettings,
-                    api = picaApi,
-                    apiHost = apiHost,
-                    historyStore = historyStore,
-                    onOpenHistory = onOpenHistory,
-                    onOpenFavorites = onOpenFavorites,
-                    onOpenDownloads = onOpenDownloads,
-                    onOpenLocalFavorites = onOpenLocalFavorites,
-                    onOpenPersonalComments = onOpenPersonalComments,
-                    onOpenNotifications = onOpenNotifications,
-                    snackbarHostState = snackbarHostState,
-                    onOpenProfileEditor = onOpenProfileEditor,
-                    onOpenDetails = onOpenDetails,
-                )
+            content()
+        }
+    }
+}
+
+/** Selected tab + spring pager navigation, mirroring the Miuix sample's MainPagerState. */
+@Stable
+private class MainTabState(
+    val pagerState: PagerState,
+    private val scope: CoroutineScope,
+) {
+    var selectedTab by mutableIntStateOf(pagerState.currentPage)
+        private set
+    private var navJob: Job? = null
+
+    fun animateToTab(targetIndex: Int) {
+        if (targetIndex == selectedTab) return
+        navJob?.cancel()
+        selectedTab = targetIndex
+        navJob = scope.launch {
+            val myJob = coroutineContext.job
+            try {
+                pagerState.springAnimateToPage(targetIndex)
+            } finally {
+                if (navJob === myJob && pagerState.currentPage != targetIndex) {
+                    selectedTab = pagerState.currentPage
+                }
             }
+        }
+    }
+
+    fun syncPage() {
+        if (pagerState.currentPage != selectedTab) {
+            selectedTab = pagerState.currentPage
         }
     }
 }
@@ -247,6 +383,7 @@ private fun HomeTab(
     api: PicaApi,
     apiHost: ApiHost,
     visibleCategories: List<String>,
+    extraBottomPadding: Dp = 0.dp,
 ) {
     var categories by remember { mutableStateOf<List<Category>?>(null) }
     var categoryError by remember { mutableStateOf<String?>(null) }
@@ -271,7 +408,7 @@ private fun HomeTab(
             .nestedScroll(scrollBehavior.nestedScrollConnection)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(top = 8.dp, bottom = 28.dp),
+            .padding(top = 8.dp, bottom = 28.dp + extraBottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Card(
@@ -492,6 +629,7 @@ private fun MineTab(
     snackbarHostState: SnackbarHostState,
     onOpenProfileEditor: () -> Unit,
     onOpenDetails: (String) -> Unit,
+    extraBottomPadding: Dp = 0.dp,
 ) {
     val scope = rememberCoroutineScope()
     val compactLayout = LocalConfiguration.current.screenWidthDp < 320
@@ -545,7 +683,7 @@ private fun MineTab(
             .nestedScroll(scrollBehavior.nestedScrollConnection)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(top = 8.dp, bottom = 28.dp),
+            .padding(top = 8.dp, bottom = 28.dp + extraBottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Card(
