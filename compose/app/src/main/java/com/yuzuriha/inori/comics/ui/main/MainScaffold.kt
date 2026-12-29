@@ -68,6 +68,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Album
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.ContactsCircle
+import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.Messages
 import top.yukonga.miuix.kmp.icon.extended.Promotions
@@ -94,6 +95,7 @@ fun MainScaffold(
     readProgress: Map<String, ReadProgress>,
     onOpenHistory: () -> Unit,
     onOpenFavorites: () -> Unit,
+    onOpenDownloads: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
     val scrollBehaviors = listOf(
@@ -205,6 +207,7 @@ fun MainScaffold(
                     readProgress = readProgress,
                     onOpenHistory = onOpenHistory,
                     onOpenFavorites = onOpenFavorites,
+                    onOpenDownloads = onOpenDownloads,
                     onOpenDetails = onOpenDetails,
                 )
             }
@@ -427,6 +430,7 @@ private fun MineTab(
     readProgress: Map<String, ReadProgress>,
     onOpenHistory: () -> Unit,
     onOpenFavorites: () -> Unit,
+    onOpenDownloads: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
     var profile by remember { mutableStateOf<UserProfile?>(null) }
@@ -547,6 +551,33 @@ private fun MineTab(
             )
         }
 
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            BasicComponent(
+                title = "下载管理",
+                summary = "查看下载任务与离线漫画",
+                startAction = {
+                    Icon(
+                        imageVector = MiuixIcons.Download,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                },
+                endActions = {
+                    Icon(
+                        imageVector = MiuixIcons.ChevronForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                },
+                onClick = onOpenDownloads,
+            )
+        }
+
         Text(
             text = "阅读历史",
             style = MiuixTheme.textStyles.subtitle,
@@ -625,7 +656,7 @@ private fun MineTab(
             insideMargin = PaddingValues(24.dp),
         ) {
             Text(
-                text = "下载、本地收藏夹与评论将在后续阶段逐步接入。",
+                text = "本地收藏夹、WebDAV 备份与评论将在后续阶段逐步接入。",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )

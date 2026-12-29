@@ -29,11 +29,14 @@ import com.yuzuriha.inori.comics.AppContainer
 import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.data.ComicSortType
 import com.yuzuriha.inori.comics.data.Chapter
+import com.yuzuriha.inori.comics.data.DownloadChapter
 import com.yuzuriha.inori.comics.data.ImageDetail
 import com.yuzuriha.inori.comics.data.UpdateCheckResult
 import com.yuzuriha.inori.comics.ui.about.AboutScreen
 import com.yuzuriha.inori.comics.ui.comics.ComicsScreen
 import com.yuzuriha.inori.comics.ui.details.ComicDetailScreen
+import com.yuzuriha.inori.comics.ui.downloads.DownloadSelectScreen
+import com.yuzuriha.inori.comics.ui.downloads.DownloadsScreen
 import com.yuzuriha.inori.comics.ui.favorites.FavoritesScreen
 import com.yuzuriha.inori.comics.ui.history.HistoryScreen
 import com.yuzuriha.inori.comics.ui.login.LoginScreen
@@ -87,6 +90,11 @@ fun YuzurihaComposeApp(container: AppContainer) {
         var readerChapterIndex by rememberSaveable { mutableIntStateOf(0) }
         var readerInitialPage by rememberSaveable { mutableIntStateOf(0) }
         var readerComicThumb by remember { mutableStateOf<ImageDetail?>(null) }
+        var readerReturnRoute by rememberSaveable { mutableStateOf(ROUTE_DETAIL) }
+        var downloadComicId by rememberSaveable { mutableStateOf("") }
+        var downloadComicTitle by rememberSaveable { mutableStateOf("") }
+        var downloadCoverUrl by rememberSaveable { mutableStateOf("") }
+        var downloadChapters by remember { mutableStateOf<List<DownloadChapter>>(emptyList()) }
         var startupChecked by rememberSaveable { mutableStateOf(false) }
         var updateVersion by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
@@ -129,9 +137,11 @@ fun YuzurihaComposeApp(container: AppContainer) {
             route = when (route) {
                 ROUTE_ABOUT -> ROUTE_SETTINGS
                 ROUTE_DETAIL -> detailReturnRoute
-                ROUTE_READER -> ROUTE_DETAIL
+                ROUTE_READER -> readerReturnRoute
                 ROUTE_HISTORY -> ROUTE_MAIN
                 ROUTE_FAVORITES -> ROUTE_MAIN
+                ROUTE_DOWNLOAD_SELECT -> ROUTE_DETAIL
+                ROUTE_DOWNLOADS -> ROUTE_MAIN
                 else -> ROUTE_MAIN
             }
         }
@@ -244,7 +254,17 @@ fun YuzurihaComposeApp(container: AppContainer) {
                         .indexOfFirst { it.uid == chapter.uid || it.order == chapter.order }
                         .coerceAtLeast(0)
                     readerInitialPage = initialPage
+                    readerReturnRoute = ROUTE_DETAIL
                     route = ROUTE_READER
+                },
+                onOpenDownload = { comic, chapters ->
+                    downloadComicId = comic.id.ifBlank { detailComicId }
+                    downloadComicTitle = comic.title
+                    downloadCoverUrl = comic.thumb?.url(current.apiHost).orEmpty()
+                    downloadChapters = chapters.map {
+                        DownloadChapter(id = it.uid, title = it.title, order = it.order)
+                    }
+                    route = ROUTE_DOWNLOAD_SELECT
                 },
             )
 
@@ -257,7 +277,8 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 readModeName = current.readMode,
                 api = container.picaApi,
                 apiHost = current.apiHost,
-                onBack = { route = ROUTE_DETAIL },
+                downloads = container.downloads,
+                onBack = { route = readerReturnRoute },
                 onReadModeChange = { name ->
                     scope.launch { container.preferences.setReadMode(name) }
                 },
@@ -296,6 +317,38 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 },
             )
 
+            route == ROUTE_DOWNLOAD_SELECT -> DownloadSelectScreen(
+                comicId = downloadComicId,
+                comicTitle = downloadComicTitle,
+                coverUrl = downloadCoverUrl,
+                chapters = downloadChapters,
+                downloads = container.downloads,
+                onBack = { route = ROUTE_DETAIL },
+                onQueued = { route = ROUTE_DOWNLOADS },
+            )
+
+            route == ROUTE_DOWNLOADS -> DownloadsScreen(
+                downloads = container.downloads,
+                apiHost = current.apiHost,
+                onBack = { route = ROUTE_MAIN },
+                onOpenReader = { task ->
+                    val ordered = task.chapters.sortedBy { it.order }
+                    val firstLocal = ordered.indexOfFirst {
+                        container.downloads.localChapterImages(task.comic.id, it.order).isNotEmpty()
+                    }.coerceAtLeast(0)
+                    readerComicId = task.comic.id
+                    readerComicTitle = task.comic.title
+                    readerComicThumb = null
+                    readerChapters = ordered.map {
+                        Chapter(uid = it.id, id = it.id, title = it.title, order = it.order)
+                    }
+                    readerChapterIndex = firstLocal
+                    readerInitialPage = 0
+                    readerReturnRoute = ROUTE_DOWNLOADS
+                    route = ROUTE_READER
+                },
+            )
+
             else -> MainScaffold(
                 selectedTab = selectedTab,
                 onSelectTab = { selectedTab = it },
@@ -323,6 +376,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 readProgress = current.readProgress,
                 onOpenHistory = { route = ROUTE_HISTORY },
                 onOpenFavorites = { route = ROUTE_FAVORITES },
+                onOpenDownloads = { route = ROUTE_DOWNLOADS },
                 onOpenDetails = { id ->
                     detailComicId = id
                     detailReturnRoute = ROUTE_MAIN
@@ -391,3 +445,5 @@ private const val ROUTE_DETAIL = "detail"
 private const val ROUTE_READER = "reader"
 private const val ROUTE_HISTORY = "history"
 private const val ROUTE_FAVORITES = "favorites"
+private const val ROUTE_DOWNLOAD_SELECT = "download_select"
+private const val ROUTE_DOWNLOADS = "downloads"

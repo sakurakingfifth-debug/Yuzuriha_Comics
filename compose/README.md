@@ -19,7 +19,8 @@
 - **设置与关于**：主题模式/主题颜色/线路/翻页模式使用 miuix `GlassDropdownPreference` + `rememberLayerBackdrop` 玻璃下拉（弹层背景会采样并模糊当前页面内容，与官方示例一致；选择即时生效并持久化）；排行榜筛选也使用玻璃下拉。关于页显示版本 `1.2.21`、项目简介、自有仓库 GitHub 链接、`SwitchPreference`「启动时检查更新」与手动检查更新（jsDelivr → GitHub raw，版本比较忽略 `+build`；离线/失败提示「获取版本信息失败」，最新提示「当前已是最新版本」）。启动时若开启开关且远端版本更新，会弹出 miuix `WindowDialog` 提供取消/前往 Releases。
 - **我的与阅读历史**：`GET users/profile` 展示头像、昵称、头衔/签名/等级（离线或失败时回退显示登录邮箱并可刷新重试）；「我的」页展示最近 2 条阅读历史与「查看全部」，独立阅读历史页按更新时间倒序展示封面、标题、章节/页码与时间，点击回到漫画详情继续阅读。阅读进度新增封面 `thumb`（旧进度兼容）。
 - **在线收藏（进行中）**：详情页新增「收藏/已收藏」按钮，点击乐观更新并调用 `POST comics/{id}/favourite`，失败回滚并提示；「我的」页新增「收藏漫画」入口，收藏列表页调用 `GET users/favourite?page=N&s=dd|da`，支持「新到旧 / 旧到新」排序弹窗、分页加载更多、空态与失败重试，卡片可进入详情并按来源返回。
-  - **单元测试**：`PicaProtocolTest` 校验 POST/GET 签名测试向量及 SemVer 版本比较；`CatalogProtocolTest` 校验分类/漫画/排行 JSON 解析、宽松默认值、查询参数与图片线路重写；`SearchProtocolTest` 校验搜索响应解析（忽略字符串型 likesCount/totalLikes）与 Flutter 字符串列表编码；`DetailProtocolTest` 校验详情/章节/评论 JSON 解析与默认值；`ReaderProtocolTest` 校验章节图片 JSON/URL、ReadMode 名称兼容与阅读进度序列化；`ProfileProtocolTest` 校验个人资料解析与最小字段默认值；`FavoriteProtocolTest` 校验收藏列表、收藏/取消收藏动作响应与排序值。
+- **离线下载（进行中）**：详情页新增「下载」按钮进入章节选择页（`CheckboxPreference`，支持全选/取消全选、「下载全部/下载未下载」与「下载所选」，已加入下载的章节自动勾选并禁用）。下载任务保存在 `files/download_tasks.json`，图片保存在 `<应用外部专属目录>/downloads/<漫画名>/<order>_<章节名>/0001.jpg`（与 Flutter 版目录结构一致，沿用 FAT 文件名合法化与自然排序）。下载管理器支持暂停/继续/重试/删除、进度持久化，进程重启后未完成任务恢复为「已暂停」可续传（跳过已存在图片）。「我的」页新增「下载管理」入口，任务卡片展示状态与进度条，已完成任务可「离线阅读」；阅读器加载章节时优先读取本地已下载图片（通过 `file://` URI 由 Coil 加载），否则回退远程接口。
+  - **单元测试**：`PicaProtocolTest` 校验 POST/GET 签名测试向量及 SemVer 版本比较；`CatalogProtocolTest` 校验分类/漫画/排行 JSON 解析、宽松默认值、查询参数与图片线路重写；`SearchProtocolTest` 校验搜索响应解析（忽略字符串型 likesCount/totalLikes）与 Flutter 字符串列表编码；`DetailProtocolTest` 校验详情/章节/评论 JSON 解析与默认值；`ReaderProtocolTest` 校验章节图片 JSON/URL、ReadMode 名称兼容与阅读进度序列化；`ProfileProtocolTest` 校验个人资料解析与最小字段默认值；`FavoriteProtocolTest` 校验收藏列表、收藏/取消收藏动作响应与排序值；`DownloadUtilsTest` 校验文件名合法化、章节目录与图片文件命名、图片自然排序、章节去重合并与下载任务 JSON 序列化。
 
 ## 验证记录
 
@@ -35,6 +36,7 @@
 - 玻璃下拉实机验证（OPPO PLG110，Android 17）：设置页「主题颜色」改为 `GlassDropdownPreference` 后，弹出菜单背景可见被采样的页面内容模糊与半透明玻璃化效果，外观与官方示例的 Color Mode 下拉一致；选择 `Red` 后菜单收起、设置行更新为 Red，无崩溃；其余主题模式/线路/翻页模式与排行榜榜单下拉同样使用该玻璃组件。低版本设备（无 runtime shader 支持）由 `rememberMiuixBackdrop()` 返回 null 回退不透明菜单。
   - 「我的」页离线验证：预览会话进入「我的」tab，资料卡显示本地邮箱与「正在加载个人资料…」并带刷新按钮（离线请求失败后可重试），阅读历史显示空态卡片，设置入口与底部提示正常，无布局溢出。真实个人资料与历史列表渲染（有进度数据时）待有效 token / 实际阅读后验证。
   - 在线收藏离线验证：预览会话进入「我的」tab，新增「收藏漫画」入口渲染正常；进入收藏页显示标题、排序按钮与加载卡片，离线请求失败后正确显示「收藏加载失败 / connection closed / 重新加载」；排序弹窗正常显示「新到旧（已选）/旧到新」；返回键回到「我的」页。真实收藏列表数据、详情页收藏按钮切换与收藏成功提示仍待有效 token 验证，协议解析由 `FavoriteProtocolTest` 覆盖。
+  - 离线下载与离线阅读实机验证（OPPO PLG110，Android 17，飞行模式）：向应用外部专属目录注入 2 话共 5 张测试 PNG（目录名与 Flutter 规则一致：`测试漫画/1_第1话/0001.png…`）及 `download_tasks.json`（已完成、已暂停 3/10、出错 2/8 三个任务）并加载预览会话。验证：「我的 → 下载管理」入口与 3 个任务卡片、状态文案、进度条、`离线阅读/继续/重试/删除` 按钮均正常；点击「离线阅读」进入阅读器，第 1 话显示 3 页本地图片（`1 / 3`）、上滑后页码更新为 `2 / 3` 且渲染第 2 页；点击「下一话」切换至第 2 话并加载其 2 张本地图片（`1 / 2`、「下一话」禁用）；返回键回到下载管理页。对已暂停任务点击「继续」先显示「下载中」与暂停按钮，离线失败后转为「下载出错」并保留 `3/10` 进度，持久化文件同步为 `error`；对出错任务「删除」弹出确认弹窗，确认后任务与记录移除（持久化剩 2 项）。强制停止并重启应用后任务恢复为 2 项且状态保持。真实联网下载链路的图片抓取与写入步骤（需有效 token 获取章节图片列表）尚未实机走查，由协议/工具单测与上述本地文件路径验证覆盖。
 - 调试阶段截图在 `E:\haka-work\device\final\`（`compose-login.png`、`compose-offline-home.png`、`compose-offline-settings2.png`、`compose-offline-dropdown2.png`、`compose-offline-about.png`、`compose-online-about-check.png` 等）。
 
 ## 构建
@@ -58,5 +60,5 @@ Set-Location E:\haka-work\project\compose
 1. **核心补全**：代理设置、随机本子、留言板、搜索与筛选、真实账号登录成功验证。
 2. **漫画目录后续**：真实数据渲染实机确认、搜索分类筛选、随机本子/留言板、详情跳转。
 3. **详情与阅读**：详情页与阅读器实机验收（真实 token）、评论发送/点赞/子评论、图片预加载与下载、阅读历史列表。
-4. **本地能力**：本地收藏夹、下载任务、WebDAV 备份、导入导出、通知与生物识别锁。
+4. **本地能力**：本地收藏夹、下载存储路径/导入导出、WebDAV 备份、通知与生物识别锁。
 5. **对等发布**：R8 精简 Release、版本迭代 0.0.01 规则、正式包名/签名与旧数据迁移、功能对等后替换 Flutter 版。

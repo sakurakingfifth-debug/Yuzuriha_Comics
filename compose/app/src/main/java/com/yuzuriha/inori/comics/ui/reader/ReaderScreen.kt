@@ -3,6 +3,7 @@ package com.yuzuriha.inori.comics.ui.reader
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,9 +52,10 @@ import androidx.core.view.WindowCompat
 import coil3.compose.SubcomposeAsyncImage
 import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.Chapter
-import com.yuzuriha.inori.comics.data.ChapterImage
+import com.yuzuriha.inori.comics.data.DownloadManager
 import com.yuzuriha.inori.comics.data.PicaApi
 import com.yuzuriha.inori.comics.data.ReadMode
+import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -84,6 +86,7 @@ fun ReaderScreen(
     readModeName: String,
     api: PicaApi,
     apiHost: ApiHost,
+    downloads: DownloadManager,
     onBack: () -> Unit,
     onReadModeChange: (String) -> Unit,
     onSaveProgress: (comicTitle: String, chapterOrder: Int, page: Int) -> Unit,
@@ -110,7 +113,7 @@ fun ReaderScreen(
     var chapterIndex by rememberSaveable { mutableIntStateOf(safeInitialIndex) }
     val chapter = chapters[chapterIndex.coerceIn(0, chapters.lastIndex)]
     val readMode = ReadMode.fromName(readModeName)
-    var images by remember { mutableStateOf<List<ChapterImage>>(emptyList()) }
+    var pages by remember { mutableStateOf<List<ReaderPage>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
@@ -123,7 +126,7 @@ fun ReaderScreen(
     val context = LocalContext.current
     val latestOrder by rememberUpdatedState(chapter.order)
     val latestPage by rememberUpdatedState(currentPage)
-    val hasImages by rememberUpdatedState(images.isNotEmpty())
+    val hasImages by rememberUpdatedState(pages.isNotEmpty())
 
     DisposableEffect(Unit) {
         val window = context.findActivity()?.window
@@ -144,11 +147,23 @@ fun ReaderScreen(
     LaunchedEffect(chapterIndex, reloadKey, apiHost) {
         loading = true
         error = null
-        images = emptyList()
+        pages = emptyList()
         try {
-            val result = api.fetchChapterImages(comicId, chapter.order)
-            images = result
-            currentPage = pendingInitialPage.coerceIn(0, (result.size - 1).coerceAtLeast(0))
+            val localPaths = downloads.localChapterImages(comicId, chapter.order)
+            val loaded = if (localPaths.isNotEmpty()) {
+                localPaths.map { path ->
+                    ReaderPage(uid = path, url = Uri.fromFile(File(path)).toString())
+                }
+            } else {
+                api.fetchChapterImages(comicId, chapter.order).mapIndexed { index, image ->
+                    val uid = image.uid.ifBlank {
+                        image.id?.takeIf { it.isNotBlank() } ?: "page-$index"
+                    }
+                    ReaderPage(uid = uid, url = image.media.url(apiHost))
+                }
+            }
+            pages = loaded
+            currentPage = pendingInitialPage.coerceIn(0, (loaded.size - 1).coerceAtLeast(0))
             pendingInitialPage = 0
             fetchToken++
         } catch (failure: Exception) {
@@ -158,8 +173,8 @@ fun ReaderScreen(
         }
     }
 
-    LaunchedEffect(chapterIndex, currentPage, images.size) {
-        if (images.isNotEmpty()) {
+    LaunchedEffect(chapterIndex, currentPage, pages.size) {
+        if (pages.isNotEmpty()) {
             delay(300)
             onSaveProgress(comicTitle, chapter.order, currentPage)
         }
@@ -169,7 +184,7 @@ fun ReaderScreen(
         if (target !in chapters.indices || target == chapterIndex) return
         pendingInitialPage = 0
         currentPage = 0
-        images = emptyList()
+        pages = emptyList()
         chapterIndex = target
     }
 
@@ -220,7 +235,7 @@ fun ReaderScreen(
             ReaderBottomBar(
                 readMode = readMode,
                 currentPage = currentPage,
-                imageCount = images.size,
+                imageCount = pages.size,
                 chapterIndex = chapterIndex,
                 chapterCount = chapters.size,
                 onPreviousChapter = { switchChapter(chapterIndex - 1) },
@@ -236,7 +251,7 @@ fun ReaderScreen(
             contentAlignment = Alignment.Center,
         ) {
             when {
-                loading && images.isEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                loading && pages.isEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(size = 28.dp, strokeWidth = 2.5.dp)
                     Spacer(Modifier.height(12.dp))
                     Text(
@@ -246,7 +261,7 @@ fun ReaderScreen(
                     )
                 }
 
-                error != null && images.isEmpty() -> Column(
+                error != null && pages.isEmpty() -> Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(24.dp),
@@ -266,7 +281,7 @@ fun ReaderScreen(
                     }
                 }
 
-                images.isEmpty() -> Text(
+                pages.isEmpty() -> Text(
                     text = "本章节没有图片",
                     style = MiuixTheme.textStyles.body2,
                     color = Color.White.copy(alpha = 0.7f),
@@ -274,8 +289,7 @@ fun ReaderScreen(
 
                 else -> key(fetchToken, readMode) {
                     ReaderContent(
-                        images = images,
-                        apiHost = apiHost,
+                        pages = pages,
                         readMode = readMode,
                         initialPage = currentPage,
                         onPageChanged = { currentPage = it },
@@ -409,21 +423,25 @@ private fun ReaderBottomBar(
     }
 }
 
+private data class ReaderPage(
+    val uid: String,
+    val url: String,
+)
+
 @Composable
 private fun ReaderContent(
-    images: List<ChapterImage>,
-    apiHost: ApiHost,
+    pages: List<ReaderPage>,
     readMode: ReadMode,
     initialPage: Int,
     onPageChanged: (Int) -> Unit,
 ) {
     if (readMode.isVertical) {
         val listState = rememberLazyListState(
-            initialFirstVisibleItemIndex = initialPage.coerceIn(0, images.lastIndex),
+            initialFirstVisibleItemIndex = initialPage.coerceIn(0, pages.lastIndex),
         )
         LaunchedEffect(listState) {
             snapshotFlow { listState.firstVisibleItemIndex }.collect { index ->
-                onPageChanged(index.coerceIn(0, images.lastIndex))
+                onPageChanged(index.coerceIn(0, pages.lastIndex))
             }
         }
         LazyColumn(
@@ -431,23 +449,22 @@ private fun ReaderContent(
             modifier = Modifier.fillMaxSize().background(Color.Black),
         ) {
             itemsIndexed(
-                images,
-                key = { index, image -> "image-${image.uid}-$index" },
-            ) { _, image ->
+                pages,
+                key = { index, page -> "image-${page.uid}-$index" },
+            ) { _, page ->
                 ReaderImage(
-                    image = image,
-                    apiHost = apiHost,
+                    page = page,
                     fit = false,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
     } else {
-        val pageCount = if (readMode.isDoublePage) (images.size + 1) / 2 else images.size
+        val pageCount = if (readMode.isDoublePage) (pages.size + 1) / 2 else pages.size
         val initialPagerPage = if (readMode.isDoublePage) {
-            initialPage.coerceIn(0, images.lastIndex) / 2
+            initialPage.coerceIn(0, pages.lastIndex) / 2
         } else {
-            initialPage.coerceIn(0, images.lastIndex)
+            initialPage.coerceIn(0, pages.lastIndex)
         }
         val pagerState = rememberPagerState(
             initialPage = initialPagerPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)),
@@ -456,7 +473,7 @@ private fun ReaderContent(
         LaunchedEffect(pagerState, readMode) {
             snapshotFlow { pagerState.currentPage }.collect { pagerPage ->
                 val mapped = if (readMode.isDoublePage) pagerPage * 2 else pagerPage
-                onPageChanged(mapped.coerceIn(0, images.lastIndex))
+                onPageChanged(mapped.coerceIn(0, pages.lastIndex))
             }
         }
         HorizontalPager(
@@ -467,22 +484,20 @@ private fun ReaderContent(
             if (readMode.isDoublePage) {
                 val firstIndex = pagerPage * 2
                 val secondIndex = firstIndex + 1
-                val first = images.getOrNull(firstIndex)
-                val second = images.getOrNull(secondIndex)
+                val first = pages.getOrNull(firstIndex)
+                val second = pages.getOrNull(secondIndex)
                 Row(modifier = Modifier.fillMaxSize()) {
                     if (readMode.isReverse) {
                         if (second != null) {
                             ReaderImage(
-                                image = second,
-                                apiHost = apiHost,
+                                page = second,
                                 fit = true,
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                         }
                         if (first != null) {
                             ReaderImage(
-                                image = first,
-                                apiHost = apiHost,
+                                page = first,
                                 fit = true,
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
@@ -490,16 +505,14 @@ private fun ReaderContent(
                     } else {
                         if (first != null) {
                             ReaderImage(
-                                image = first,
-                                apiHost = apiHost,
+                                page = first,
                                 fit = true,
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                         }
                         if (second != null) {
                             ReaderImage(
-                                image = second,
-                                apiHost = apiHost,
+                                page = second,
                                 fit = true,
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
@@ -507,11 +520,10 @@ private fun ReaderContent(
                     }
                 }
             } else {
-                val image = images.getOrNull(pagerPage)
-                if (image != null) {
+                val page = pages.getOrNull(pagerPage)
+                if (page != null) {
                     ReaderImage(
-                        image = image,
-                        apiHost = apiHost,
+                        page = page,
                         fit = true,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -523,12 +535,11 @@ private fun ReaderContent(
 
 @Composable
 private fun ReaderImage(
-    image: ChapterImage,
-    apiHost: ApiHost,
+    page: ReaderPage,
     fit: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val url = image.media.url(apiHost)
+    val url = page.url
     if (url.isBlank()) {
         Box(modifier = modifier.background(Color(0xFF181818)))
         return

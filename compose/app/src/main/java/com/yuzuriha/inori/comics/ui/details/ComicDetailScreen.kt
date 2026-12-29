@@ -57,6 +57,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -69,6 +70,7 @@ fun ComicDetailScreen(
     onBack: () -> Unit,
     readProgress: ReadProgress? = null,
     onOpenChapter: ((Comic, List<Chapter>, Chapter, Int) -> Unit)? = null,
+    onOpenDownload: ((Comic, List<Chapter>) -> Unit)? = null,
 ) {
     var comic by remember { mutableStateOf<Comic?>(null) }
     var detailLoading by remember { mutableStateOf(true) }
@@ -274,6 +276,19 @@ fun ComicDetailScreen(
                             favoriteBusy = favoriteBusy,
                             onStartReading = { startReading() },
                             onToggleFavorite = { toggleFavorite() },
+                            onDownload = {
+                                if (onOpenDownload == null) {
+                                    scope.launch { snackbarHostState.showSnackbar("下载功能暂不可用") }
+                                } else if (chapters.isEmpty()) {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            if (chaptersLoading) "章节正在加载，请稍候" else "暂无可下载章节",
+                                        )
+                                    }
+                                } else {
+                                    onOpenDownload(loaded, chapters.sortedBy { it.order })
+                                }
+                            },
                         )
                     }
                     item(key = "description") {
@@ -435,6 +450,7 @@ private fun DetailHeader(
     favoriteBusy: Boolean,
     onStartReading: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onDownload: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -502,20 +518,22 @@ private fun DetailHeader(
             }
         }
         Spacer(Modifier.height(14.dp))
+        Button(
+            onClick = onStartReading,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColorsPrimary(),
+        ) {
+            Text("开始阅读", style = MiuixTheme.textStyles.button)
+        }
+        Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Button(
-                onClick = onStartReading,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColorsPrimary(),
-            ) {
-                Text("开始阅读", style = MiuixTheme.textStyles.button)
-            }
-            Button(
                 onClick = onToggleFavorite,
                 enabled = !favoriteBusy,
+                modifier = Modifier.weight(1f),
                 colors = if (isFavorite) {
                     ButtonDefaults.buttonColorsPrimary()
                 } else {
@@ -532,6 +550,19 @@ private fun DetailHeader(
                     text = if (isFavorite) "已收藏" else "收藏",
                     style = MiuixTheme.textStyles.button,
                 )
+            }
+            Button(
+                onClick = onDownload,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(),
+            ) {
+                Icon(
+                    imageVector = MiuixIcons.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(5.dp))
+                Text("下载", style = MiuixTheme.textStyles.button)
             }
         }
     }
