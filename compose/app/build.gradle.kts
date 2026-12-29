@@ -25,6 +25,43 @@ val releaseSigningProperties = Properties().apply {
 val hasReleaseSigning = releaseSigningPropertiesFile.exists() &&
     releaseSigningProperties.getProperty("storeFile")?.isNotBlank() == true
 
+// Development builds keep the `.compose` application id and the 1.2.21 / 3
+// version pair so they can be installed alongside the Flutter baseline.
+// Release rehearsals and the final package switch can override these without
+// editing this file, e.g.:
+//   -PcomposeApplicationId=com.yuzuriha.inori.comics
+//   -PcomposeVersionCode=4 -PcomposeVersionName=1.2.22
+val composeApplicationId = providers.gradleProperty("composeApplicationId").orNull
+    ?.trim()
+    .orEmpty()
+    .ifEmpty { "com.yuzuriha.inori.comics.compose" }
+val composeVersionCode = providers.gradleProperty("composeVersionCode").orNull
+    ?.trim()
+    ?.toIntOrNull()
+    ?: 3
+val composeVersionName = providers.gradleProperty("composeVersionName").orNull
+    ?.trim()
+    .orEmpty()
+    .ifEmpty { "1.2.21" }
+require(composeVersionCode > 0) { "composeVersionCode must be a positive integer" }
+require(
+    Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$").matches(composeApplicationId),
+) { "composeApplicationId is not a valid application id: $composeApplicationId" }
+
+// Launcher label follows the package switch: the dev id keeps the "Dev"
+// suffix so both clients can be told apart, while the official package uses
+// the Flutter-compatible production name. Override with -PcomposeAppLabel=...
+val composeAppLabel = providers.gradleProperty("composeAppLabel").orNull
+    ?.trim()
+    .orEmpty()
+    .ifEmpty {
+        if (composeApplicationId == "com.yuzuriha.inori.comics") {
+            "Yuzuriha  Comics"
+        } else {
+            "Yuzuriha  Comics Dev"
+        }
+    }
+
 android {
     namespace = "com.yuzuriha.inori.comics"
     compileSdk {
@@ -34,18 +71,23 @@ android {
     }
 
     defaultConfig {
-        // Development id so the native rewrite can be installed alongside the
-        // Flutter baseline. Switch to com.yuzuriha.inori.comics at parity.
-        applicationId = "com.yuzuriha.inori.comics.compose"
+        // Defaults to the development id so the native rewrite can be
+        // installed alongside the Flutter baseline. Override with
+        // -PcomposeApplicationId=com.yuzuriha.inori.comics at parity.
+        applicationId = composeApplicationId
         minSdk = 28
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2.21"
+        versionCode = composeVersionCode
+        versionName = composeVersionName
+        // Quoted so Android keeps the intentional double space in the name
+        // (the Flutter baseline label is "Yuzuriha  Comics").
+        resValue("string", "app_name", "\"$composeAppLabel\"")
     }
 
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
 
     compileOptions {
