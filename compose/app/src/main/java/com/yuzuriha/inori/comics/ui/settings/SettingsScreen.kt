@@ -59,6 +59,7 @@ import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Filter
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.extended.Lock
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
@@ -80,6 +81,7 @@ fun SettingsScreen(
     onScaleChange: (Float) -> Unit,
     onOpenVisibleCategories: () -> Unit,
     onOpenBlockSettings: () -> Unit,
+    onChangePassword: suspend (String) -> Unit,
     onLogout: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -113,6 +115,7 @@ fun SettingsScreen(
     var cacheSize by remember { mutableStateOf<Long?>(null) }
     var clearingCache by remember { mutableStateOf(false) }
     var showClearCacheDialog by remember { mutableStateOf(false) }
+    var showChangePasswordDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(cacheDir) {
         cacheSize = withContext(Dispatchers.IO) { CacheUtils.calculateSize(cacheDir) }
@@ -194,6 +197,19 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     insideMargin = PaddingValues(0.dp),
                 ) {
+                    BasicComponent(
+                        title = "修改密码",
+                        summary = "修改当前账号的登录密码",
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Lock,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        },
+                        onClick = { showChangePasswordDialog = true },
+                    )
                     GlassDropdownPreference(
                         items = apiTitles,
                         selectedIndex = apiIndex,
@@ -451,4 +467,14 @@ fun SettingsScreen(
             }
         }
     }
+
+    ChangePasswordDialog(
+        show = showChangePasswordDialog,
+        onDismissRequest = { showChangePasswordDialog = false },
+        onChangePassword = onChangePassword,
+        onSuccess = {
+            showChangePasswordDialog = false
+            scope.launch { snackbarHostState.showSnackbar("修改成功") }
+        },
+    )
 }

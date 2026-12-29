@@ -269,6 +269,33 @@ class PicaApi(private val preferences: PreferencesRepository) {
         return envelope.data?.comics.orEmpty()
     }
 
+    suspend fun fetchNotifications(page: Int): NotificationsData {
+        val raw = request(
+            "GET",
+            "users/notifications",
+            query = mapOf("page" to page.toString()),
+        )
+        val envelope = json.decodeFromString<ApiEnvelope<NotificationsEnvelopeData>>(raw)
+        return envelope.data?.notifications ?: throw ApiException("通知响应为空")
+    }
+
+    suspend fun fetchPersonalComments(page: Int): PersonalCommentsData {
+        val raw = request(
+            "GET",
+            "users/my-comments",
+            query = mapOf("page" to page.toString()),
+        )
+        val envelope = json.decodeFromString<ApiEnvelope<PersonalCommentsEnvelopeData>>(raw)
+        return envelope.data?.comments ?: throw ApiException("我的评论响应为空")
+    }
+
+    suspend fun updatePassword(oldPassword: String, newPassword: String) {
+        val body = json.encodeToString(
+            UpdatePasswordPayload(oldPassword = oldPassword, newPassword = newPassword),
+        )
+        request("PUT", "users/password", body = body)
+    }
+
     private suspend fun request(
         method: String,
         path: String,

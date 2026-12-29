@@ -67,6 +67,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Alarm
 import top.yukonga.miuix.kmp.icon.extended.Album
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.ContactsCircle
@@ -104,6 +105,8 @@ fun MainScaffold(
     onOpenFavorites: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenLocalFavorites: () -> Unit,
+    onOpenPersonalComments: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
     val scrollBehaviors = listOf(
@@ -216,6 +219,8 @@ fun MainScaffold(
                     onOpenFavorites = onOpenFavorites,
                     onOpenDownloads = onOpenDownloads,
                     onOpenLocalFavorites = onOpenLocalFavorites,
+                    onOpenPersonalComments = onOpenPersonalComments,
+                    onOpenNotifications = onOpenNotifications,
                     onOpenDetails = onOpenDetails,
                 )
             }
@@ -469,6 +474,8 @@ private fun MineTab(
     onOpenFavorites: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenLocalFavorites: () -> Unit,
+    onOpenPersonalComments: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
     var profile by remember { mutableStateOf<UserProfile?>(null) }
@@ -654,6 +661,60 @@ private fun MineTab(
             )
         }
 
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            BasicComponent(
+                title = "我的评论",
+                summary = "查看发表过的评论与回复",
+                startAction = {
+                    Icon(
+                        imageVector = MiuixIcons.Messages,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                },
+                endActions = {
+                    Icon(
+                        imageVector = MiuixIcons.ChevronForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                },
+                onClick = onOpenPersonalComments,
+            )
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            BasicComponent(
+                title = "通知",
+                summary = "查看系统与互动通知",
+                startAction = {
+                    Icon(
+                        imageVector = MiuixIcons.Alarm,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                },
+                endActions = {
+                    Icon(
+                        imageVector = MiuixIcons.ChevronForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                },
+                onClick = onOpenNotifications,
+            )
+        }
+
         Text(
             text = "最近浏览",
             style = MiuixTheme.textStyles.subtitle,
@@ -727,15 +788,5 @@ private fun MineTab(
             )
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            insideMargin = PaddingValues(24.dp),
-        ) {
-            Text(
-                text = "WebDAV 备份与评论将在后续阶段逐步接入。",
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        }
     }
 }

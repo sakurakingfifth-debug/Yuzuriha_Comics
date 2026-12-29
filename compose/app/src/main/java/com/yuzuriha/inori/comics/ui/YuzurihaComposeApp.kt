@@ -46,6 +46,8 @@ import com.yuzuriha.inori.comics.ui.history.HistoryScreen
 import com.yuzuriha.inori.comics.ui.localfavorites.LocalFavoritesScreen
 import com.yuzuriha.inori.comics.ui.login.LoginScreen
 import com.yuzuriha.inori.comics.ui.main.MainScaffold
+import com.yuzuriha.inori.comics.ui.mine.PersonalCommentsScreen
+import com.yuzuriha.inori.comics.ui.notifications.NotificationsScreen
 import com.yuzuriha.inori.comics.ui.rank.RankScreen
 import com.yuzuriha.inori.comics.ui.random.RandomScreen
 import com.yuzuriha.inori.comics.ui.reader.ReaderScreen
@@ -158,6 +160,8 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 ROUTE_WEBDAV -> ROUTE_SETTINGS
                 ROUTE_VISIBLE_CATEGORIES -> ROUTE_SETTINGS
                 ROUTE_BLOCK_SETTINGS -> ROUTE_SETTINGS
+                ROUTE_NOTIFICATIONS -> ROUTE_MAIN
+                ROUTE_PERSONAL_COMMENTS -> ROUTE_MAIN
                 ROUTE_SUB_COMMENTS -> subCommentsReturnRoute
                 ROUTE_RANDOM -> ROUTE_MAIN
                 ROUTE_BOARD_COMMENTS -> ROUTE_MAIN
@@ -226,6 +230,12 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 },
                 onOpenVisibleCategories = { route = ROUTE_VISIBLE_CATEGORIES },
                 onOpenBlockSettings = { route = ROUTE_BLOCK_SETTINGS },
+                onChangePassword = { newPassword ->
+                    container.picaApi.updatePassword(
+                        oldPassword = current.password,
+                        newPassword = newPassword,
+                    )
+                },
                 onLogout = {
                     scope.launch { container.auth.logout() }
                 },
@@ -472,6 +482,28 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 },
             )
 
+            route == ROUTE_NOTIFICATIONS -> NotificationsScreen(
+                api = container.picaApi,
+                apiHost = current.apiHost,
+                onBack = { route = ROUTE_MAIN },
+            )
+
+            route == ROUTE_PERSONAL_COMMENTS -> PersonalCommentsScreen(
+                api = container.picaApi,
+                apiHost = current.apiHost,
+                onBack = { route = ROUTE_MAIN },
+                onOpenDetails = { id ->
+                    detailComicId = id
+                    detailReturnRoute = ROUTE_PERSONAL_COMMENTS
+                    route = ROUTE_DETAIL
+                },
+                onOpenSubComments = { comment ->
+                    subCommentParent = comment
+                    subCommentsReturnRoute = ROUTE_PERSONAL_COMMENTS
+                    route = ROUTE_SUB_COMMENTS
+                },
+            )
+
             else -> MainScaffold(
                 selectedTab = selectedTab,
                 onSelectTab = { selectedTab = it },
@@ -506,6 +538,8 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onOpenFavorites = { route = ROUTE_FAVORITES },
                 onOpenDownloads = { route = ROUTE_DOWNLOADS },
                 onOpenLocalFavorites = { route = ROUTE_LOCAL_FAVORITES },
+                onOpenPersonalComments = { route = ROUTE_PERSONAL_COMMENTS },
+                onOpenNotifications = { route = ROUTE_NOTIFICATIONS },
                 onOpenDetails = { id ->
                     detailComicId = id
                     detailReturnRoute = ROUTE_MAIN
@@ -583,4 +617,6 @@ private const val ROUTE_RANDOM = "random"
 private const val ROUTE_BOARD_COMMENTS = "board_comments"
 private const val ROUTE_VISIBLE_CATEGORIES = "visible_categories"
 private const val ROUTE_BLOCK_SETTINGS = "block_settings"
+private const val ROUTE_NOTIFICATIONS = "notifications"
+private const val ROUTE_PERSONAL_COMMENTS = "personal_comments"
 private const val BOARD_COMIC_ID = "5822a6e3ad7ede654696e482"
