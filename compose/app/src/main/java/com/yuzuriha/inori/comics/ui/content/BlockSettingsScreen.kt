@@ -3,6 +3,8 @@ package com.yuzuriha.inori.comics.ui.content
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +51,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BlockSettingsScreen(
     repository: ContentBlockRepository,
@@ -61,6 +65,7 @@ fun BlockSettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val tabs = listOf("分类", "标签", "标题关键词")
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -79,22 +84,39 @@ fun BlockSettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
                 .padding(top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                tabs.forEachIndexed { index, title ->
-                    val selected = tab == index
-                    SelectionPill(
-                        text = title,
-                        selected = selected,
-                        modifier = Modifier.weight(1f),
-                        onClick = { tab = index },
-                    )
+            if (compactLayout) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    tabs.forEachIndexed { index, title ->
+                        SelectionPill(
+                            text = title,
+                            selected = tab == index,
+                            compact = true,
+                            onClick = { tab = index },
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    tabs.forEachIndexed { index, title ->
+                        val selected = tab == index
+                        SelectionPill(
+                            text = title,
+                            selected = selected,
+                            modifier = Modifier.weight(1f),
+                            onClick = { tab = index },
+                        )
+                    }
                 }
             }
             when (tab) {
@@ -106,13 +128,17 @@ fun BlockSettingsScreen(
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                        val columns = (maxWidth.value / 180f).toInt().coerceIn(2, 6)
+                        val columns = if (compactLayout) {
+                            2
+                        } else {
+                            (maxWidth.value / 180f).toInt().coerceIn(2, 6)
+                        }
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(columns),
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 8.dp),
                         ) {
                             items(ComicCategories.ALL, key = { it }) { category ->
                                 val blocked = category in blocks.blacklist
@@ -120,6 +146,7 @@ fun BlockSettingsScreen(
                                     text = category,
                                     selected = blocked,
                                     modifier = Modifier.fillMaxWidth(),
+                                    compact = compactLayout,
                                     onClick = {
                                         val updated = if (blocked) {
                                             blocks.blacklist - category
@@ -140,6 +167,7 @@ fun BlockSettingsScreen(
                     emptyText = "还没有屏蔽的标签",
                     addText = "添加标签",
                     onAdd = { showTagDialog = true },
+                    compact = compactLayout,
                     onDelete = { value ->
                         scope.launch {
                             runCatching { repository.deleteTag(value) }
@@ -157,6 +185,7 @@ fun BlockSettingsScreen(
                     emptyText = "还没有屏蔽的关键词",
                     addText = "添加关键词",
                     onAdd = { showWordDialog = true },
+                    compact = compactLayout,
                     onDelete = { value ->
                         scope.launch {
                             runCatching { repository.deleteWord(value) }
@@ -230,32 +259,51 @@ private fun BlockListSection(
     addText: String,
     onAdd: () -> Unit,
     onDelete: (String) -> Unit,
+    compact: Boolean = false,
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "已屏蔽 ${items.size} 个$label",
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-            )
-            Button(
-                onClick = onAdd,
-                colors = ButtonDefaults.buttonColorsPrimary(),
+        if (compact) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "已屏蔽 ${items.size} 个$label",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                Button(
+                    onClick = onAdd,
+                    modifier = Modifier.align(Alignment.End),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(addText, style = MiuixTheme.textStyles.button)
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(addText, style = MiuixTheme.textStyles.button)
+                Text(
+                    text = "已屏蔽 ${items.size} 个$label",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                )
+                Button(
+                    onClick = onAdd,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(addText, style = MiuixTheme.textStyles.button)
+                }
             }
         }
         if (items.isEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                insideMargin = PaddingValues(24.dp),
+                insideMargin = PaddingValues(if (compact) 16.dp else 24.dp),
             ) {
                 Text(
                     text = emptyText,
@@ -277,7 +325,10 @@ private fun BlockListSection(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 20.dp, end = 8.dp),
+                                .padding(
+                                    start = if (compact) 12.dp else 20.dp,
+                                    end = if (compact) 4.dp else 8.dp,
+                                ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(

@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -77,6 +78,12 @@ fun WebDavScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
+    val textFieldInsideMargin = if (compactLayout) {
+        DpSize(12.dp, 10.dp)
+    } else {
+        DpSize(16.dp, 12.dp)
+    }
 
     fun validate(): Boolean {
         if (url.isBlank() || user.isBlank() || password.isBlank()) {
@@ -155,14 +162,14 @@ fun WebDavScreen(
                 .padding(innerPadding)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
                 .padding(top = 8.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compactLayout) 10.dp else 12.dp),
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 16.dp,
-                insideMargin = PaddingValues(16.dp),
+                insideMargin = PaddingValues(if (compactLayout) 12.dp else 16.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -175,7 +182,7 @@ fun WebDavScreen(
                         onValueChange = { url = it },
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = 16.dp,
-                        insideMargin = DpSize(16.dp, 12.dp),
+                        insideMargin = textFieldInsideMargin,
                         label = "URL",
                         useLabelAsPlaceholder = true,
                         singleLine = true,
@@ -194,7 +201,7 @@ fun WebDavScreen(
                         onValueChange = { user = it },
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = 16.dp,
-                        insideMargin = DpSize(16.dp, 12.dp),
+                        insideMargin = textFieldInsideMargin,
                         label = "用户名",
                         useLabelAsPlaceholder = true,
                         singleLine = true,
@@ -205,7 +212,7 @@ fun WebDavScreen(
                         onValueChange = { password = it },
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = 16.dp,
-                        insideMargin = DpSize(16.dp, 12.dp),
+                        insideMargin = textFieldInsideMargin,
                         label = "密码",
                         useLabelAsPlaceholder = true,
                         singleLine = true,
@@ -239,7 +246,7 @@ fun WebDavScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 16.dp,
-                insideMargin = PaddingValues(16.dp),
+                insideMargin = PaddingValues(if (compactLayout) 12.dp else 16.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -303,7 +310,7 @@ fun WebDavScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = 16.dp,
-                    insideMargin = PaddingValues(16.dp),
+                    insideMargin = PaddingValues(if (compactLayout) 12.dp else 16.dp),
                 ) {
                     Text(
                         text = message,
@@ -316,7 +323,7 @@ fun WebDavScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = 16.dp,
-                    insideMargin = PaddingValues(16.dp),
+                    insideMargin = PaddingValues(if (compactLayout) 12.dp else 16.dp),
                 ) {
                     Text(
                         text = message,

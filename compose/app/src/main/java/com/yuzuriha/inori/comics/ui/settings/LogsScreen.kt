@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,6 +67,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun LogsScreen(onBack: () -> Unit) {
     val scrollBehavior = MiuixScrollBehavior()
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
     var logs by remember { mutableStateOf<List<AppLogEntry>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
@@ -135,7 +137,10 @@ fun LogsScreen(onBack: () -> Unit) {
             val data = logs
             when {
                 data == null && error != null -> Box(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(
+                        horizontal = if (compactLayout) 12.dp else 16.dp,
+                        vertical = 8.dp,
+                    ),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     ErrorStateCard(
@@ -146,14 +151,17 @@ fun LogsScreen(onBack: () -> Unit) {
                 }
 
                 data == null -> Box(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(
+                        horizontal = if (compactLayout) 12.dp else 16.dp,
+                        vertical = 8.dp,
+                    ),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     LoadingStateCard("正在读取日志")
                 }
 
                 data.isEmpty() -> Box(
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    modifier = Modifier.fillMaxSize().padding(if (compactLayout) 16.dp else 24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -177,9 +185,9 @@ fun LogsScreen(onBack: () -> Unit) {
                         .fillMaxSize()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 12.dp,
+                        start = if (compactLayout) 8.dp else 12.dp,
                         top = 8.dp,
-                        end = 12.dp,
+                        end = if (compactLayout) 8.dp else 12.dp,
                         bottom = 28.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -188,6 +196,7 @@ fun LogsScreen(onBack: () -> Unit) {
                         val entry = data[data.lastIndex - position]
                         LogCard(
                             entry = entry,
+                            compact = compactLayout,
                             onCopy = {
                                 clipboard.setPrimaryClip(
                                     ClipData.newPlainText("log", entry.toDisplayString()),
@@ -206,6 +215,7 @@ fun LogsScreen(onBack: () -> Unit) {
 private fun LogCard(
     entry: AppLogEntry,
     onCopy: () -> Unit,
+    compact: Boolean = false,
 ) {
     val colors = MiuixTheme.colorScheme
     val dark = colors.surface.luminance() < 0.5f
@@ -248,7 +258,12 @@ private fun LogCard(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 12.dp, top = 8.dp, end = 6.dp, bottom = 12.dp),
+                    .padding(
+                        start = if (compact) 10.dp else 12.dp,
+                        top = 8.dp,
+                        end = if (compact) 4.dp else 6.dp,
+                        bottom = if (compact) 10.dp else 12.dp,
+                    ),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -258,7 +273,7 @@ private fun LogCard(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(bgColor)
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
@@ -310,6 +325,7 @@ private fun LogCard(
                         background = colors.errorContainer.copy(alpha = 0.28f),
                         titleColor = colors.error,
                         textColor = colors.onErrorContainer,
+                        compact = compact,
                     )
                 }
                 if (!entry.stackTrace.isNullOrBlank()) {
@@ -320,6 +336,7 @@ private fun LogCard(
                         background = colors.surfaceContainerHighest,
                         titleColor = colors.onSurfaceVariantSummary,
                         textColor = colors.onSurface,
+                        compact = compact,
                     )
                 }
             }
@@ -334,13 +351,14 @@ private fun LogDetailBlock(
     background: Color,
     titleColor: Color,
     textColor: Color,
+    compact: Boolean = false,
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(background)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(

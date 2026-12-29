@@ -22,6 +22,7 @@ fun SelectionPill(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val background = if (selected) {
         MiuixTheme.colorScheme.primary
@@ -38,7 +39,7 @@ fun SelectionPill(
             .clip(RoundedCornerShape(50))
             .background(background)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 12.dp),
+            .padding(horizontal = if (compact) 6.dp else 10.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

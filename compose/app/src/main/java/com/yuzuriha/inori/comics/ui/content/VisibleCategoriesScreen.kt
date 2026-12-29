@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.data.ComicCategories
 import com.yuzuriha.inori.comics.ui.components.BackButton
@@ -33,6 +34,7 @@ fun VisibleCategoriesScreen(
     onBack: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
     var selected by remember {
         mutableStateOf(
             if (visibleCategories.isEmpty()) {
@@ -59,7 +61,7 @@ fun VisibleCategoriesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
                 .padding(top = 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -67,16 +69,20 @@ fun VisibleCategoriesScreen(
                 text = "点击切换首页的分类与快捷入口；全部取消时恢复显示全部。",
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(horizontal = 8.dp),
+                modifier = Modifier.padding(horizontal = if (compactLayout) 4.dp else 8.dp),
             )
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val columns = (maxWidth.value / 180f).toInt().coerceIn(2, 6)
+                val columns = if (compactLayout) {
+                    2
+                } else {
+                    (maxWidth.value / 180f).toInt().coerceIn(2, 6)
+                }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 8.dp),
                 ) {
                     items(ComicCategories.VISIBLE_OPTIONS, key = { it }) { title ->
                         val checked = title in selected
@@ -84,6 +90,7 @@ fun VisibleCategoriesScreen(
                             text = title,
                             selected = checked,
                             modifier = Modifier.fillMaxWidth(),
+                            compact = compactLayout,
                             onClick = {
                                 val updated = if (checked) selected - title else selected + title
                                 selected = updated
