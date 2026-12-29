@@ -563,6 +563,11 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     readerReturnRoute = ROUTE_DOWNLOADS
                     route = ROUTE_READER
                 },
+                onOpenDetails = { id ->
+                    detailComicId = id
+                    detailReturnRoute = ROUTE_DOWNLOADS
+                    route = ROUTE_DETAIL
+                },
             )
 
             route == ROUTE_LOCAL_FAVORITES -> LocalFavoritesScreen(

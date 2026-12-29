@@ -1,10 +1,15 @@
 package com.yuzuriha.inori.comics.ui.downloads
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,11 +37,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,10 +83,15 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.ListPopupDefaults
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
@@ -83,15 +103,22 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Clear
 import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.extended.Copy
+import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Import
+import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Replace
 import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.SelectAll
 import top.yukonga.miuix.kmp.icon.extended.Sort
 import top.yukonga.miuix.kmp.icon.extended.Tasks
+import top.yukonga.miuix.kmp.theme.LocalDismissState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
+import top.yukonga.miuix.kmp.window.WindowListPopup
+import kotlin.math.roundToInt
 
 @Composable
 fun DownloadsScreen(
@@ -101,6 +128,7 @@ fun DownloadsScreen(
     onSortOrderChange: (String) -> Unit,
     onBack: () -> Unit,
     onOpenReader: (DownloadTask) -> Unit,
+    onOpenDetails: (String) -> Unit,
 ) {
     val tasks by downloads.tasks.collectAsStateWithLifecycle()
     val sortOrder = DownloadTaskSortOrder.fromName(sortOrderName)
@@ -112,10 +140,16 @@ fun DownloadsScreen(
     var selecting by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var exporting by remember { mutableStateOf<ComicExportType?>(null) }
+    var contextTask by remember { mutableStateOf<DownloadTask?>(null) }
+    var contextMenuVisible by remember { mutableStateOf(false) }
+    var contextAnchor by remember { mutableStateOf(Offset.Zero) }
+    var contextMenuAlign by remember { mutableStateOf(PopupPositionProvider.Align.TopEnd) }
+    var contextOrigin by remember { mutableStateOf(Offset.Zero) }
     val scrollBehavior = MiuixScrollBehavior()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     var importing by remember { mutableStateOf(false) }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
@@ -171,6 +205,53 @@ fun DownloadsScreen(
     fun exitSearch() {
         searching = false
         query = ""
+    }
+
+    fun notify(message: String) {
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
+
+    fun openContextMenu(
+        task: DownloadTask,
+        anchor: Offset,
+        trigger: String,
+        align: PopupPositionProvider.Align,
+    ) {
+        contextTask = task
+        contextAnchor = anchor
+        contextMenuAlign = align
+        contextMenuVisible = true
+        AppLog.d(
+            "Download context menu",
+            "open task=${task.comic.id} trigger=$trigger " +
+                "anchor=${anchor.x.roundToInt()},${anchor.y.roundToInt()}",
+        )
+    }
+
+    fun handleContextAction(action: String, task: DownloadTask) {
+        AppLog.d("Download context menu", "action=$action task=${task.comic.id}")
+        when (action) {
+            "copy" -> {
+                val title = task.comic.title
+                clipboard?.setPrimaryClip(ClipData.newPlainText("comic_title", title))
+                notify("已复制")
+            }
+
+            "select" -> {
+                selecting = true
+                selectedIds = selectedIds + task.comic.id
+            }
+
+            "details" -> {
+                if (task.source == DownloadSource.IMPORT) {
+                    notify("导入漫画没有详情")
+                } else {
+                    onOpenDetails(task.comic.id)
+                }
+            }
+
+            "delete" -> pendingDelete = task
+        }
     }
 
     fun exportSelected(type: ComicExportType) {
@@ -243,8 +324,13 @@ fun DownloadsScreen(
         }
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { contextOrigin = it.positionInWindow() },
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = if (selecting) "已选择 ${selectedIds.size} 项" else "下载管理",
@@ -487,6 +573,18 @@ fun DownloadsScreen(
                                         scope.launch { snackbarHostState.showSnackbar("任务未完成") }
                                     }
                                 },
+                                onOpenContextMenu = { anchor, trigger ->
+                                    openContextMenu(
+                                        task = task,
+                                        anchor = anchor,
+                                        trigger = trigger,
+                                        align = if (trigger == "secondary") {
+                                            PopupPositionProvider.Align.TopStart
+                                        } else {
+                                            PopupPositionProvider.Align.TopEnd
+                                        },
+                                    )
+                                },
                                 onDelete = { pendingDelete = task },
                             )
                         }
@@ -494,13 +592,69 @@ fun DownloadsScreen(
                 }
             }
         }
+        Box(
+            modifier = Modifier
+                .offset {
+                    IntOffset(
+                        (contextAnchor.x - contextOrigin.x).roundToInt(),
+                        (contextAnchor.y - contextOrigin.y).roundToInt(),
+                    )
+                }
+                .size(1.dp),
+        ) {
+            WindowListPopup(
+                show = contextMenuVisible,
+                popupPositionProvider = ListPopupDefaults.ContextMenuPositionProvider,
+                alignment = contextMenuAlign,
+                onDismissRequest = { contextMenuVisible = false },
+                onDismissFinished = {
+                    if (!contextMenuVisible) contextTask = null
+                },
+            ) {
+                val task = contextTask
+                val dismiss = LocalDismissState.current
+                if (task != null) {
+                    val options = listOf(
+                        DownloadMenuOption("copy", "复制标题", MiuixIcons.Copy),
+                        DownloadMenuOption("select", "选中该项", MiuixIcons.SelectAll),
+                        DownloadMenuOption("details", "查看详情", MiuixIcons.Info),
+                        DownloadMenuOption("delete", "删除任务", MiuixIcons.Delete),
+                    )
+                    ListPopupColumn {
+                        options.forEachIndexed { index, option ->
+                            DropdownImpl(
+                                item = DropdownItem(
+                                    text = option.label,
+                                    icon = { modifier ->
+                                        Icon(
+                                            imageVector = option.icon,
+                                            contentDescription = null,
+                                            modifier = modifier.size(22.dp),
+                                            tint = MiuixTheme.colorScheme.onSurfaceContainer,
+                                        )
+                                    },
+                                ),
+                                optionSize = options.size,
+                                isSelected = false,
+                                index = index,
+                                onSelectedIndexChange = {
+                                    dismiss?.invoke()
+                                    handleContextAction(option.action, task)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
     }
 
     val deleting = pendingDelete
     WindowDialog(
         show = deleting != null,
-        title = "删除下载",
-        summary = deleting?.let { "将删除《${it.comic.title.ifBlank { it.comic.id }}》已下载的全部图片与任务记录。" },
+        title = "确认删除",
+        summary = "是否删除该下载任务？",
         onDismissRequest = { pendingDelete = null },
     ) {
         Row(
@@ -519,9 +673,13 @@ fun DownloadsScreen(
                     val target = deleting
                     pendingDelete = null
                     if (target != null) downloads.remove(target.comic.id)
+                    scope.launch { snackbarHostState.showSnackbar("已删除") }
                 },
                 modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColorsPrimary(),
+                colors = ButtonDefaults.buttonColors(
+                    color = MiuixTheme.colorScheme.error,
+                    contentColor = MiuixTheme.colorScheme.onError,
+                ),
             ) {
                 Text("删除", style = MiuixTheme.textStyles.button)
             }
@@ -728,14 +886,46 @@ private fun DownloadTaskCard(
     onResume: () -> Unit,
     onRead: () -> Unit,
     onCardClick: () -> Unit,
+    onOpenContextMenu: (anchor: Offset, trigger: String) -> Unit,
     onDelete: () -> Unit,
 ) {
     val status = DownloadStatus.fromName(task.status)
+    var cardOrigin by remember { mutableStateOf(Offset.Zero) }
+    var cardBottomRight by remember { mutableStateOf(Offset.Zero) }
+    var moreBottomRight by remember { mutableStateOf(Offset.Zero) }
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned {
+                val bounds = it.boundsInWindow()
+                cardOrigin = bounds.topLeft
+                cardBottomRight = bounds.bottomRight
+            }
+            .pointerInput(selecting) {
+                if (selecting) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val event = currentEvent
+                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                        down.consume()
+                        onOpenContextMenu(cardOrigin + down.position, "secondary")
+                        do {
+                            val next = awaitPointerEvent()
+                            next.changes.forEach { change ->
+                                if (change.pressed) change.consume()
+                            }
+                        } while (next.changes.any { it.pressed })
+                    }
+                }
+            },
         cornerRadius = 16.dp,
         insideMargin = PaddingValues(14.dp),
         onClick = if (selecting) onToggleSelect else onCardClick,
+        onLongPress = if (selecting) {
+            null
+        } else {
+            { onOpenContextMenu(cardBottomRight, "longPress") }
+        },
     ) {
         Row(verticalAlignment = Alignment.Top) {
             if (selecting) {
@@ -838,12 +1028,41 @@ private fun DownloadTaskCard(
                             }
                         }
                         ActionTextButton("删除", onDelete, primary = false)
+                        Spacer(Modifier.weight(1f))
+                        IconButton(
+                            onClick = {
+                                val anchor = if (moreBottomRight == Offset.Zero) {
+                                    cardBottomRight
+                                } else {
+                                    moreBottomRight
+                                }
+                                onOpenContextMenu(anchor, "more")
+                            },
+                            modifier = Modifier.onGloballyPositioned {
+                                moreBottomRight = it.boundsInWindow().bottomRight
+                            },
+                            minWidth = 36.dp,
+                            minHeight = 36.dp,
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.More,
+                                contentDescription = "更多操作",
+                                modifier = Modifier.size(22.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
                     }
                 }
             }
         }
     }
 }
+
+private data class DownloadMenuOption(
+    val action: String,
+    val label: String,
+    val icon: ImageVector,
+)
 
 @Composable
 private fun ActionTextButton(
