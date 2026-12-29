@@ -56,6 +56,7 @@ import com.yuzuriha.inori.comics.ui.localfavorites.LocalFavoritesScreen
 import com.yuzuriha.inori.comics.ui.login.LoginScreen
 import com.yuzuriha.inori.comics.ui.main.MainScaffold
 import com.yuzuriha.inori.comics.ui.mine.PersonalCommentsScreen
+import com.yuzuriha.inori.comics.ui.mine.ProfileEditorScreen
 import com.yuzuriha.inori.comics.ui.notifications.NotificationsScreen
 import com.yuzuriha.inori.comics.ui.rank.RankScreen
 import com.yuzuriha.inori.comics.ui.random.RandomScreen
@@ -642,6 +643,12 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 },
             )
 
+            route == ROUTE_PROFILE_EDITOR -> ProfileEditorScreen(
+                api = container.picaApi,
+                apiHost = current.apiHost,
+                onBack = { route = ROUTE_MAIN },
+            )
+
             else -> MainScaffold(
                 selectedTab = selectedTab,
                 onSelectTab = { selectedTab = it },
@@ -678,6 +685,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onOpenLocalFavorites = { route = ROUTE_LOCAL_FAVORITES },
                 onOpenPersonalComments = { route = ROUTE_PERSONAL_COMMENTS },
                 onOpenNotifications = { route = ROUTE_NOTIFICATIONS },
+                onOpenProfileEditor = { route = ROUTE_PROFILE_EDITOR },
                 onOpenDetails = { id ->
                     detailComicId = id
                     detailReturnRoute = ROUTE_MAIN
@@ -764,4 +772,5 @@ private const val ROUTE_NOTIFICATIONS = "notifications"
 private const val ROUTE_PERSONAL_COMMENTS = "personal_comments"
 private const val ROUTE_PROXY_SETTINGS = "proxy_settings"
 private const val ROUTE_LOGS = "logs"
+private const val ROUTE_PROFILE_EDITOR = "profile_editor"
 private const val BOARD_COMIC_ID = "5822a6e3ad7ede654696e482"

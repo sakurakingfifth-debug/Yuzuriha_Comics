@@ -72,6 +72,12 @@ private data class SearchRequest(
 @Serializable
 private data class SendCommentRequest(val content: String)
 
+@Serializable
+private data class UpdateAvatarRequest(val avatar: String)
+
+@Serializable
+private data class UpdateProfileRequest(val slogan: String)
+
 /**
  * Port of the Flutter client's PICACG request signing and login endpoint.
  * Only the calls needed by the current migration stage are implemented here.
@@ -298,6 +304,22 @@ class PicaApi(
             UpdatePasswordPayload(oldPassword = oldPassword, newPassword = newPassword),
         )
         request("PUT", "users/password", body = body)
+    }
+
+    suspend fun punchIn() {
+        request("POST", "users/punch-in")
+    }
+
+    suspend fun updateAvatar(base64: String) {
+        val body = json.encodeToString(
+            UpdateAvatarRequest(avatar = ProfileEditUtils.avatarDataUrl(base64)),
+        )
+        request("PUT", "users/avatar", body = body)
+    }
+
+    suspend fun updateProfile(slogan: String) {
+        val body = json.encodeToString(UpdateProfileRequest(slogan = slogan))
+        request("PUT", "users/profile", body = body)
     }
 
     private suspend fun request(

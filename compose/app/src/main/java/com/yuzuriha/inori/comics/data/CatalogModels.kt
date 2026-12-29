@@ -249,6 +249,7 @@ data class UserProfile(
     val avatar: ImageDetail? = null,
     val isPunched: Boolean = false,
     val character: String = "",
+    val characters: List<String> = emptyList(),
     val comicsUploaded: Int = 0,
     val birthday: String = "",
     val gender: String = "m",

@@ -28,6 +28,9 @@ fun TextInputDialog(
     initialValue: String = "",
     confirmText: String = "确定",
     validate: ((String) -> String?)? = null,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else 8,
     onDismissRequest: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
@@ -50,7 +53,9 @@ fun TextInputDialog(
                 insideMargin = DpSize(16.dp, 12.dp),
                 label = label,
                 useLabelAsPlaceholder = true,
-                singleLine = true,
+                singleLine = singleLine,
+                minLines = minLines,
+                maxLines = maxLines,
             )
             val message = error
             if (message != null) {

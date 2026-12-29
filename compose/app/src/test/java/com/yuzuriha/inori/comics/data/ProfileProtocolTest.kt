@@ -36,6 +36,7 @@ class ProfileProtocolTest {
         assertEquals("萌新", user?.title)
         assertEquals(4, user?.level)
         assertTrue(user?.verified == true)
+        assertEquals(listOf("a"), user?.characters)
         assertEquals(
             "https://storage.picacomic.com/static/avatar.jpg",
             user?.avatar?.url(ApiHost.picacomic),

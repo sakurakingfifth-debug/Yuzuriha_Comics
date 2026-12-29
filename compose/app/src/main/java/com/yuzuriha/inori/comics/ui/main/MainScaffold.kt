@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.R
 import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.AppLog
 import com.yuzuriha.inori.comics.data.ComicCategories
 import com.yuzuriha.inori.comics.data.Category
 import com.yuzuriha.inori.comics.data.HistoryEntry
@@ -50,6 +51,7 @@ import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
 import com.yuzuriha.inori.comics.ui.components.RemoteImage
 import com.yuzuriha.inori.comics.ui.history.HistoryEntryCard
 import com.yuzuriha.inori.comics.ui.search.SearchLanding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -72,6 +74,7 @@ import top.yukonga.miuix.kmp.icon.extended.Album
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.ContactsCircle
 import top.yukonga.miuix.kmp.icon.extended.Download
+import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.icon.extended.Messages
@@ -107,6 +110,7 @@ fun MainScaffold(
     onOpenLocalFavorites: () -> Unit,
     onOpenPersonalComments: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenProfileEditor: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
     val scrollBehaviors = listOf(
@@ -221,6 +225,8 @@ fun MainScaffold(
                     onOpenLocalFavorites = onOpenLocalFavorites,
                     onOpenPersonalComments = onOpenPersonalComments,
                     onOpenNotifications = onOpenNotifications,
+                    snackbarHostState = snackbarHostState,
+                    onOpenProfileEditor = onOpenProfileEditor,
                     onOpenDetails = onOpenDetails,
                 )
             }
@@ -476,8 +482,11 @@ private fun MineTab(
     onOpenLocalFavorites: () -> Unit,
     onOpenPersonalComments: () -> Unit,
     onOpenNotifications: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+    onOpenProfileEditor: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     var profile by remember { mutableStateOf<UserProfile?>(null) }
     var profileLoading by remember { mutableStateOf(true) }
     var profileError by remember { mutableStateOf<String?>(null) }
@@ -489,7 +498,22 @@ private fun MineTab(
         profileLoading = true
         profileError = null
         try {
-            profile = api.fetchProfile()
+            val loaded = api.fetchProfile()
+            profile = loaded
+            AppLog.i("Fetched user profile successfully", loaded.name)
+            if (!loaded.isPunched) {
+                scope.launch {
+                    try {
+                        api.punchIn()
+                        AppLog.i("Punched in successfully", "Punched in successfully")
+                        snackbarHostState.showSnackbar("打卡成功")
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (failure: Exception) {
+                        AppLog.e("Failed to punch in", failure)
+                    }
+                }
+            }
         } catch (failure: Exception) {
             profileError = failure.message ?: "加载失败"
         } finally {
@@ -568,6 +592,16 @@ private fun MineTab(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+                if (profile != null) {
+                    IconButton(onClick = onOpenProfileEditor) {
+                        Icon(
+                            imageVector = MiuixIcons.Edit,
+                            contentDescription = "编辑资料",
+                            modifier = Modifier.size(22.dp),
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
                 }
                 IconButton(onClick = { profileReload++ }) {
                     Icon(
