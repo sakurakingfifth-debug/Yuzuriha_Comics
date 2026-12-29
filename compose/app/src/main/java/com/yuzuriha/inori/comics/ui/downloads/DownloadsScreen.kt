@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -48,6 +49,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -155,6 +157,7 @@ fun DownloadsScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
     LaunchedEffect(Unit) {
         storageError = runCatching { onCheckDownloadStorage() }.getOrNull()
     }
@@ -341,8 +344,16 @@ fun DownloadsScreen(
             modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = if (selecting) "已选择 ${selectedIds.size} 项" else "下载管理",
-                largeTitle = if (selecting) "已选择 ${selectedIds.size} 项" else "下载管理",
+                title = when {
+                    selecting && compactLayout -> "已选 ${selectedIds.size}"
+                    selecting -> "已选择 ${selectedIds.size} 项"
+                    else -> "下载管理"
+                },
+                largeTitle = when {
+                    selecting && compactLayout -> "已选 ${selectedIds.size}"
+                    selecting -> "已选择 ${selectedIds.size} 项"
+                    else -> "下载管理"
+                },
                 subtitle = when {
                     selecting -> "已选任务"
                     importing -> "正在导入本地漫画…"
@@ -384,6 +395,7 @@ fun DownloadsScreen(
                 },
                 scrollBehavior = scrollBehavior,
                 actions = {
+                    if (!compactLayout) {
                     if (selecting) {
                         IconButton(
                             onClick = { selectedIds = emptySet() },
@@ -485,6 +497,7 @@ fun DownloadsScreen(
                             )
                         }
                     }
+                    }
                 },
             )
         },
@@ -492,6 +505,7 @@ fun DownloadsScreen(
             if (selecting) {
                 SelectionBottomBar(
                     exporting = exporting,
+                    compact = compactLayout,
                     canExport = canExport && exporting == null,
                     canDelete = selectedIds.isNotEmpty() && exporting == null,
                     onExportPdf = { exportSelected(ComicExportType.pdf) },
@@ -507,6 +521,48 @@ fun DownloadsScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            if (compactLayout) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 2.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (selecting) {
+                        CompactActionButton(MiuixIcons.Clear, "取消全选", Modifier.weight(1f)) {
+                            selectedIds = emptySet()
+                        }
+                        CompactActionButton(MiuixIcons.SelectAll, "全选", Modifier.weight(1f)) {
+                            selectedIds = displayedTasks.map { it.comic.id }.toSet()
+                        }
+                        CompactActionButton(MiuixIcons.Replace, "反选", Modifier.weight(1f)) {
+                            val all = displayedTasks.map { it.comic.id }.toSet()
+                            selectedIds = all - selectedIds
+                        }
+                    } else {
+                        if (!searching) {
+                            CompactActionButton(MiuixIcons.Search, "按标题筛选", Modifier.weight(1f)) {
+                                searching = true
+                            }
+                            CompactActionButton(
+                                MiuixIcons.Import,
+                                "导入漫画",
+                                Modifier.weight(1f),
+                                onClick = startImport,
+                            )
+                        }
+                        CompactActionButton(MiuixIcons.Sort, "排序", Modifier.weight(1f)) {
+                            showSortDialog = true
+                        }
+                        CompactActionButton(MiuixIcons.Tasks, "批量选择", Modifier.weight(1f)) {
+                            selecting = true
+                            selectedIds = emptySet()
+                        }
+                    }
+                }
+            }
             if (searching && !selecting) {
                 TextField(
                     value = query,
@@ -843,6 +899,7 @@ private fun FilteredEmptyState(onClear: () -> Unit) {
 @Composable
 private fun SelectionBottomBar(
     exporting: ComicExportType?,
+    compact: Boolean,
     canExport: Boolean,
     canDelete: Boolean,
     onExportPdf: () -> Unit,
@@ -854,7 +911,7 @@ private fun SelectionBottomBar(
             .fillMaxWidth()
             .background(MiuixTheme.colorScheme.surface)
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = if (compact) 10.dp else 16.dp, vertical = 10.dp),
     ) {
         if (exporting != null) {
             Row(
@@ -873,23 +930,39 @@ private fun SelectionBottomBar(
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
         ) {
+            val insideMargin = PaddingValues(
+                horizontal = if (compact) 6.dp else 16.dp,
+                vertical = 10.dp,
+            )
             Button(
                 onClick = onExportPdf,
                 modifier = Modifier.weight(1f),
                 enabled = canExport,
                 colors = ButtonDefaults.buttonColorsPrimary(),
+                insideMargin = insideMargin,
             ) {
-                Text("PDF", style = MiuixTheme.textStyles.button)
+                Text(
+                    "PDF",
+                    style = MiuixTheme.textStyles.button,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
             Button(
                 onClick = onExportZip,
                 modifier = Modifier.weight(1f),
                 enabled = canExport,
                 colors = ButtonDefaults.buttonColors(),
+                insideMargin = insideMargin,
             ) {
-                Text("ZIP", style = MiuixTheme.textStyles.button)
+                Text(
+                    "ZIP",
+                    style = MiuixTheme.textStyles.button,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
             Button(
                 onClick = onDelete,
@@ -899,8 +972,14 @@ private fun SelectionBottomBar(
                     color = MiuixTheme.colorScheme.error,
                     contentColor = MiuixTheme.colorScheme.onError,
                 ),
+                insideMargin = insideMargin,
             ) {
-                Text("删除", style = MiuixTheme.textStyles.button)
+                Text(
+                    "删除",
+                    style = MiuixTheme.textStyles.button,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
     }
@@ -925,7 +1004,6 @@ private fun DownloadTaskCard(
     val status = DownloadStatus.fromName(task.status)
     var cardOrigin by remember { mutableStateOf(Offset.Zero) }
     var cardBottomRight by remember { mutableStateOf(Offset.Zero) }
-    var moreBottomRight by remember { mutableStateOf(Offset.Zero) }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -960,7 +1038,12 @@ private fun DownloadTaskCard(
             { onOpenContextMenu(cardBottomRight, "longPress") }
         },
     ) {
-        Row(verticalAlignment = Alignment.Top) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val compact = maxWidth < 250.dp
+            val coverWidth = if (compact) 56.dp else 72.dp
+            val coverHeight = if (compact) 78.dp else 100.dp
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.Top) {
             if (selecting) {
                 Box(
                     modifier = Modifier
@@ -992,15 +1075,17 @@ private fun DownloadTaskCard(
                 }
                 Spacer(Modifier.width(10.dp))
             }
-            RemoteImage(
-                url = coverUrl,
-                contentDescription = task.comic.title,
-                modifier = Modifier
-                    .width(72.dp)
-                    .height(100.dp)
-                    .clip(RoundedCornerShape(10.dp)),
-            )
-            Spacer(Modifier.width(12.dp))
+            if (!(compact && selecting)) {
+                RemoteImage(
+                    url = coverUrl,
+                    contentDescription = task.comic.title,
+                    modifier = Modifier
+                        .width(coverWidth)
+                        .height(coverHeight)
+                        .clip(RoundedCornerShape(10.dp)),
+                )
+                Spacer(Modifier.width(12.dp))
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = task.comic.title.ifBlank { task.comic.id },
@@ -1025,66 +1110,35 @@ private fun DownloadTaskCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (!selecting) {
+                if (!selecting && !compact) {
                     Spacer(Modifier.height(8.dp))
-                    val fraction = if (task.total > 0) {
-                        (task.completed.toFloat() / task.total).coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    }
-                    LinearProgressIndicator(
-                        progress = { fraction },
-                        modifier = Modifier.fillMaxWidth(),
-                        height = 6.dp,
+                    DownloadTaskProgressAndActions(
+                        task = task,
+                        status = status,
+                        compact = false,
+                        fallbackAnchor = cardBottomRight,
+                        onPause = onPause,
+                        onResume = onResume,
+                        onRead = onRead,
+                        onDelete = onDelete,
+                        onMoreClick = { anchor -> onOpenContextMenu(anchor, "more") },
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        when (status) {
-                            DownloadStatus.queued, DownloadStatus.downloading -> {
-                                ActionTextButton("暂停", onPause, primary = false)
-                            }
-
-                            DownloadStatus.paused -> {
-                                ActionTextButton("继续", onResume, primary = true)
-                            }
-
-                            DownloadStatus.error -> {
-                                ActionTextButton("重试", onResume, primary = true)
-                            }
-
-                            DownloadStatus.completed -> {
-                                ActionTextButton("离线阅读", onRead, primary = true)
-                            }
-                        }
-                        ActionTextButton("删除", onDelete, primary = false)
-                        Spacer(Modifier.weight(1f))
-                        IconButton(
-                            onClick = {
-                                val anchor = if (moreBottomRight == Offset.Zero) {
-                                    cardBottomRight
-                                } else {
-                                    moreBottomRight
-                                }
-                                onOpenContextMenu(anchor, "more")
-                            },
-                            modifier = Modifier.onGloballyPositioned {
-                                moreBottomRight = it.boundsInWindow().bottomRight
-                            },
-                            minWidth = 36.dp,
-                            minHeight = 36.dp,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.More,
-                                contentDescription = "更多操作",
-                                modifier = Modifier.size(22.dp),
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        }
-                    }
+                }
+            }
+        }
+                if (!selecting && compact) {
+                    Spacer(Modifier.height(10.dp))
+                    DownloadTaskProgressAndActions(
+                        task = task,
+                        status = status,
+                        compact = true,
+                        fallbackAnchor = cardBottomRight,
+                        onPause = onPause,
+                        onResume = onResume,
+                        onRead = onRead,
+                        onDelete = onDelete,
+                        onMoreClick = { anchor -> onOpenContextMenu(anchor, "more") },
+                    )
                 }
             }
         }
@@ -1134,5 +1188,133 @@ private fun statusSummary(
         DownloadStatus.paused -> "${prefix}已暂停 ${task.completed}/${task.total} 张 · 共 $chapterCount 话"
         DownloadStatus.completed -> "${prefix}已完成 · 共 $chapterCount 话"
         DownloadStatus.error -> "${prefix}下载出错 ${task.completed}/${task.total} 张"
+    }
+}
+
+@Composable
+private fun CompactActionButton(
+    icon: ImageVector,
+    description: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier,
+        minWidth = 40.dp,
+        minHeight = 40.dp,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            modifier = Modifier.size(24.dp),
+            tint = MiuixTheme.colorScheme.onBackground,
+        )
+    }
+}
+
+@Composable
+private fun DownloadTaskProgressAndActions(
+    task: DownloadTask,
+    status: DownloadStatus,
+    compact: Boolean,
+    fallbackAnchor: Offset,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onRead: () -> Unit,
+    onDelete: () -> Unit,
+    onMoreClick: (Offset) -> Unit,
+) {
+    val fraction = if (task.total > 0) {
+        (task.completed.toFloat() / task.total).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    LinearProgressIndicator(
+        progress = { fraction },
+        modifier = Modifier.fillMaxWidth(),
+        height = 6.dp,
+    )
+    Spacer(Modifier.height(8.dp))
+    if (compact) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DownloadPrimaryAction(status, onPause, onResume, onRead)
+                Spacer(Modifier.weight(1f))
+                DownloadMoreButton(fallbackAnchor, onMoreClick)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ActionTextButton("删除", onDelete, primary = false)
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            DownloadPrimaryAction(status, onPause, onResume, onRead)
+            ActionTextButton("删除", onDelete, primary = false)
+            Spacer(Modifier.weight(1f))
+            DownloadMoreButton(fallbackAnchor, onMoreClick)
+        }
+    }
+}
+
+@Composable
+private fun DownloadPrimaryAction(
+    status: DownloadStatus,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onRead: () -> Unit,
+) {
+    when (status) {
+        DownloadStatus.queued, DownloadStatus.downloading ->
+            ActionTextButton("暂停", onPause, primary = false)
+
+        DownloadStatus.paused ->
+            ActionTextButton("继续", onResume, primary = true)
+
+        DownloadStatus.error ->
+            ActionTextButton("重试", onResume, primary = true)
+
+        DownloadStatus.completed ->
+            ActionTextButton("离线阅读", onRead, primary = true)
+    }
+}
+
+@Composable
+private fun DownloadMoreButton(
+    fallbackAnchor: Offset,
+    onMoreClick: (Offset) -> Unit,
+) {
+    var moreButtonBottomRight by remember { mutableStateOf(Offset.Zero) }
+    IconButton(
+        onClick = {
+            val anchor = if (moreButtonBottomRight == Offset.Zero) {
+                fallbackAnchor
+            } else {
+                moreButtonBottomRight
+            }
+            onMoreClick(anchor)
+        },
+        modifier = Modifier.onGloballyPositioned {
+            moreButtonBottomRight = it.boundsInWindow().bottomRight
+        },
+        minWidth = 36.dp,
+        minHeight = 36.dp,
+    ) {
+        Icon(
+            imageVector = MiuixIcons.More,
+            contentDescription = "更多操作",
+            modifier = Modifier.size(22.dp),
+            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
     }
 }
