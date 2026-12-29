@@ -190,6 +190,22 @@ class PicaApi(private val preferences: PreferencesRepository) {
         return envelope.data?.comments ?: throw ApiException("评论响应为空")
     }
 
+    suspend fun fetchChapterImages(comicId: String, order: Int): List<ChapterImage> {
+        val path = "comics/$comicId/order/$order/pages"
+        val firstRaw = request("GET", path, query = mapOf("page" to "1"))
+        val first = json.decodeFromString<ApiEnvelope<ChapterImagesEnvelopeData>>(firstRaw)
+            .data?.pages ?: throw ApiException("章节图片响应为空")
+        val all = first.docs.toMutableList()
+        val pages = first.pages.coerceAtLeast(1)
+        for (page in 2..pages) {
+            val raw = request("GET", path, query = mapOf("page" to page.toString()))
+            val data = json.decodeFromString<ApiEnvelope<ChapterImagesEnvelopeData>>(raw)
+                .data?.pages
+            if (data != null) all.addAll(data.docs)
+        }
+        return all
+    }
+
     private suspend fun request(
         method: String,
         path: String,

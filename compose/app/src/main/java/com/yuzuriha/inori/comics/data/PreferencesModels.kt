@@ -1,5 +1,7 @@
 package com.yuzuriha.inori.comics.data
 
+import kotlinx.serialization.Serializable
+
 enum class ThemeModeOption(val title: String) {
     System("System"),
     Light("Light"),
@@ -69,8 +71,37 @@ data class AppPreferences(
     val api: String = "go2778",
     val checkUpdate: Boolean = true,
     val searchHistory: List<String> = emptyList(),
+    val readMode: String = "vertical",
+    val readProgress: Map<String, ReadProgress> = emptyMap(),
 ) {
     val isLoggedIn: Boolean get() = token.isNotEmpty()
     val apiHost: ApiHost get() = ApiHost.fromName(api)
     val imageQualityOption: ImageQuality get() = ImageQuality.fromName(imageQuality)
+}
+
+@Serializable
+data class ReadProgress(
+    val title: String = "",
+    val chapterOrder: Int = 0,
+    val page: Int = 0,
+    val updatedAt: Long = 0L,
+)
+
+enum class ReadMode(val title: String) {
+    vertical("连续从上到下"),
+    leftToRight("单页从左到右"),
+    rightToLeft("单页从右到左"),
+    doubleLeftToRight("双页从左到右"),
+    doubleRightToLeft("双页从右到左");
+
+    val isVertical: Boolean get() = this == vertical
+    val isDoublePage: Boolean
+        get() = this == doubleLeftToRight || this == doubleRightToLeft
+    val isReverse: Boolean
+        get() = this == rightToLeft || this == doubleRightToLeft
+
+    companion object {
+        fun fromName(value: String?): ReadMode =
+            entries.firstOrNull { it.name == value } ?: vertical
+    }
 }

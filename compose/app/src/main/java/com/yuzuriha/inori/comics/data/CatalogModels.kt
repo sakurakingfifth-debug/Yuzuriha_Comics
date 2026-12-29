@@ -208,6 +208,26 @@ data class CommentsEnvelopeData(
     val comments: CommentsData = CommentsData(),
 )
 
+@Serializable
+data class ChapterImage(
+    @SerialName("_id") val uid: String = "",
+    val id: String? = null,
+    val media: ImageDetail = ImageDetail(),
+)
+
+@Serializable
+data class ChapterImagesData(
+    val docs: List<ChapterImage> = emptyList(),
+    val total: Int = 0,
+    val limit: Int = 0,
+    val pages: Int = 1,
+)
+
+@Serializable
+data class ChapterImagesEnvelopeData(
+    val pages: ChapterImagesData = ChapterImagesData(),
+)
+
 enum class ComicSortType(val title: String, val value: String) {
     dd("新到旧", "dd"),
     da("旧到新", "da"),

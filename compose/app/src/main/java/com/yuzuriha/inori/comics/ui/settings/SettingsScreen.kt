@@ -17,6 +17,7 @@ import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.BuildConfig
 import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.AppPreferences
+import com.yuzuriha.inori.comics.data.ReadMode
 import com.yuzuriha.inori.comics.data.ThemeColorOption
 import com.yuzuriha.inori.comics.data.ThemeModeOption
 import com.yuzuriha.inori.comics.ui.components.BackButton
@@ -41,6 +42,7 @@ fun SettingsScreen(
     onThemeModeChange: (String) -> Unit,
     onPrimaryColorChange: (String) -> Unit,
     onApiChange: (String) -> Unit,
+    onReadModeChange: (String) -> Unit,
     onLogout: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -51,6 +53,9 @@ fun SettingsScreen(
     val apiHosts = ApiHost.entries
     val apiTitles = apiHosts.map { it.title }
     val apiIndex = apiHosts.indexOf(preferences.apiHost).coerceAtLeast(0)
+    val readModes = ReadMode.entries
+    val readModeTitles = readModes.map { it.title }
+    val readModeIndex = readModes.indexOf(ReadMode.fromName(preferences.readMode)).coerceAtLeast(0)
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -120,6 +125,27 @@ fun SettingsScreen(
                     summary = "选择 API 线路",
                     onSelectedIndexChange = { index ->
                         onApiChange(apiHosts[index].name)
+                    },
+                )
+            }
+
+            Text(
+                text = "阅读",
+                style = MiuixTheme.textStyles.subtitle,
+                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                insideMargin = PaddingValues(0.dp),
+            ) {
+                WindowDropdownPreference(
+                    items = readModeTitles,
+                    selectedIndex = readModeIndex,
+                    title = "翻页模式",
+                    summary = "连续滚动或单页/双页翻页",
+                    onSelectedIndexChange = { index ->
+                        onReadModeChange(readModes[index].name)
                     },
                 )
             }

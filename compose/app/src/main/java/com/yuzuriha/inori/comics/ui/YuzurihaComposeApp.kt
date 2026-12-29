@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuzuriha.inori.comics.AppContainer
 import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.data.ComicSortType
+import com.yuzuriha.inori.comics.data.Chapter
 import com.yuzuriha.inori.comics.data.UpdateCheckResult
 import com.yuzuriha.inori.comics.ui.about.AboutScreen
 import com.yuzuriha.inori.comics.ui.comics.ComicsScreen
@@ -35,6 +36,7 @@ import com.yuzuriha.inori.comics.ui.details.ComicDetailScreen
 import com.yuzuriha.inori.comics.ui.login.LoginScreen
 import com.yuzuriha.inori.comics.ui.main.MainScaffold
 import com.yuzuriha.inori.comics.ui.rank.RankScreen
+import com.yuzuriha.inori.comics.ui.reader.ReaderScreen
 import com.yuzuriha.inori.comics.ui.register.RegisterScreen
 import com.yuzuriha.inori.comics.ui.search.SearchResultsScreen
 import com.yuzuriha.inori.comics.ui.settings.SettingsScreen
@@ -76,6 +78,11 @@ fun YuzurihaComposeApp(container: AppContainer) {
         var searchSortName by rememberSaveable { mutableStateOf(ComicSortType.dd.value) }
         var detailComicId by rememberSaveable { mutableStateOf("") }
         var detailReturnRoute by rememberSaveable { mutableStateOf(ROUTE_MAIN) }
+        var readerComicId by rememberSaveable { mutableStateOf("") }
+        var readerComicTitle by rememberSaveable { mutableStateOf("") }
+        var readerChapters by remember { mutableStateOf<List<Chapter>>(emptyList()) }
+        var readerChapterIndex by rememberSaveable { mutableIntStateOf(0) }
+        var readerInitialPage by rememberSaveable { mutableIntStateOf(0) }
         var startupChecked by rememberSaveable { mutableStateOf(false) }
         var updateVersion by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
@@ -108,10 +115,17 @@ fun YuzurihaComposeApp(container: AppContainer) {
             }
         }
 
+        LaunchedEffect(route, readerChapters) {
+            if (route == ROUTE_READER && readerChapters.isEmpty()) {
+                route = ROUTE_MAIN
+            }
+        }
+
         BackHandler(enabled = route != ROUTE_MAIN) {
             route = when (route) {
                 ROUTE_ABOUT -> ROUTE_SETTINGS
                 ROUTE_DETAIL -> detailReturnRoute
+                ROUTE_READER -> ROUTE_DETAIL
                 else -> ROUTE_MAIN
             }
         }
@@ -154,6 +168,9 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 },
                 onApiChange = { name ->
                     scope.launch { container.preferences.setApi(name) }
+                },
+                onReadModeChange = { name ->
+                    scope.launch { container.preferences.setReadMode(name) }
                 },
                 onLogout = {
                     scope.launch { container.auth.logout() }
@@ -211,6 +228,42 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 api = container.picaApi,
                 apiHost = current.apiHost,
                 onBack = { route = detailReturnRoute },
+                readProgress = current.readProgress[detailComicId],
+                onOpenChapter = { comic, chapters, chapter, initialPage ->
+                    readerComicId = comic.id.ifBlank { detailComicId }
+                    readerComicTitle = comic.title
+                    readerChapters = chapters
+                    readerChapterIndex = chapters
+                        .indexOfFirst { it.uid == chapter.uid || it.order == chapter.order }
+                        .coerceAtLeast(0)
+                    readerInitialPage = initialPage
+                    route = ROUTE_READER
+                },
+            )
+
+            route == ROUTE_READER && readerChapters.isNotEmpty() -> ReaderScreen(
+                comicId = readerComicId,
+                comicTitle = readerComicTitle,
+                chapters = readerChapters,
+                initialChapterIndex = readerChapterIndex,
+                initialPage = readerInitialPage,
+                readModeName = current.readMode,
+                api = container.picaApi,
+                apiHost = current.apiHost,
+                onBack = { route = ROUTE_DETAIL },
+                onReadModeChange = { name ->
+                    scope.launch { container.preferences.setReadMode(name) }
+                },
+                onSaveProgress = { title, chapterOrder, page ->
+                    scope.launch {
+                        container.preferences.saveReadProgress(
+                            comicId = readerComicId,
+                            title = title,
+                            chapterOrder = chapterOrder,
+                            page = page,
+                        )
+                    }
+                },
             )
 
             else -> MainScaffold(
@@ -297,3 +350,4 @@ private const val ROUTE_COMICS = "comics"
 private const val ROUTE_RANK = "rank"
 private const val ROUTE_SEARCH_RESULTS = "search_results"
 private const val ROUTE_DETAIL = "detail"
+private const val ROUTE_READER = "reader"

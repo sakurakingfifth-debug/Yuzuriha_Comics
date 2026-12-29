@@ -36,6 +36,7 @@ import com.yuzuriha.inori.comics.data.Chapter
 import com.yuzuriha.inori.comics.data.Comic
 import com.yuzuriha.inori.comics.data.Comment
 import com.yuzuriha.inori.comics.data.PicaApi
+import com.yuzuriha.inori.comics.data.ReadProgress
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
@@ -64,7 +65,8 @@ fun ComicDetailScreen(
     api: PicaApi,
     apiHost: ApiHost,
     onBack: () -> Unit,
-    onOpenChapter: ((Chapter) -> Unit)? = null,
+    readProgress: ReadProgress? = null,
+    onOpenChapter: ((Comic, List<Chapter>, Chapter, Int) -> Unit)? = null,
 ) {
     var comic by remember { mutableStateOf<Comic?>(null) }
     var detailLoading by remember { mutableStateOf(true) }
@@ -144,17 +146,36 @@ fun ComicDetailScreen(
     }
 
     fun startReading() {
-        val first = chapters.minByOrNull { it.order } ?: chapters.firstOrNull()
-        if (first != null && onOpenChapter != null) {
-            onOpenChapter(first)
+        val loaded = comic
+        val sorted = chapters.sortedBy { it.order }
+        val savedOrder = readProgress?.chapterOrder
+        val target = sorted.firstOrNull { it.order == savedOrder } ?: sorted.firstOrNull()
+        if (loaded != null && target != null && onOpenChapter != null) {
+            val initialPage = if (readProgress?.chapterOrder == target.order) {
+                readProgress?.page ?: 0
+            } else {
+                0
+            }
+            onOpenChapter(loaded, sorted, target, initialPage.coerceAtLeast(0))
         } else {
             scope.launch { snackbarHostState.showSnackbar("阅读器将在下一阶段迁移") }
         }
     }
 
     fun openChapter(chapter: Chapter) {
-        if (onOpenChapter != null) {
-            onOpenChapter(chapter)
+        val loaded = comic
+        if (loaded != null && onOpenChapter != null) {
+            val initialPage = if (readProgress?.chapterOrder == chapter.order) {
+                readProgress?.page ?: 0
+            } else {
+                0
+            }
+            onOpenChapter(
+                loaded,
+                chapters.sortedBy { it.order },
+                chapter,
+                initialPage.coerceAtLeast(0),
+            )
         } else {
             scope.launch { snackbarHostState.showSnackbar("阅读器将在下一阶段迁移") }
         }

@@ -13,6 +13,9 @@ import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /**
  * Uses the same DataStore file name and key names as the Flutter client so
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.map
  * switched at parity. During development the `.compose` id keeps it isolated.
  */
 class PreferencesRepository(context: Context) {
+    private val json = Json { ignoreUnknownKeys = true }
     private val dataStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
         produceFile = { context.applicationContext.preferencesDataStoreFile(STORE_NAME) },
     )
@@ -40,6 +44,8 @@ class PreferencesRepository(context: Context) {
         api = prefs[Keys.api] ?: "go2778",
         checkUpdate = prefs[Keys.checkUpdate] ?: true,
         searchHistory = FlutterStringListCodec.decode(prefs[Keys.searchHistory]),
+        readMode = prefs[Keys.readMode] ?: "vertical",
+        readProgress = decodeProgress(prefs[Keys.readProgress]),
     )
 
     suspend fun saveLogin(email: String, password: String, token: String) {
@@ -91,6 +97,35 @@ class PreferencesRepository(context: Context) {
         }
     }
 
+    suspend fun setReadMode(name: String) {
+        dataStore.edit { prefs -> prefs[Keys.readMode] = name }
+    }
+
+    suspend fun saveReadProgress(
+        comicId: String,
+        title: String,
+        chapterOrder: Int,
+        page: Int,
+    ) {
+        if (comicId.isEmpty()) return
+        dataStore.edit { prefs ->
+            val progress = decodeProgress(prefs[Keys.readProgress]).toMutableMap()
+            progress[comicId] = ReadProgress(
+                title = title,
+                chapterOrder = chapterOrder,
+                page = page,
+                updatedAt = System.currentTimeMillis(),
+            )
+            prefs[Keys.readProgress] = json.encodeToString(progress.toMap())
+        }
+    }
+
+    private fun decodeProgress(raw: String?): Map<String, ReadProgress> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching { json.decodeFromString<Map<String, ReadProgress>>(raw) }
+            .getOrDefault(emptyMap())
+    }
+
     private object Keys {
         val email = stringPreferencesKey("email")
         val password = stringPreferencesKey("password")
@@ -101,6 +136,8 @@ class PreferencesRepository(context: Context) {
         val api = stringPreferencesKey("api")
         val checkUpdate = booleanPreferencesKey("checkUpdate")
         val searchHistory = stringPreferencesKey("search_history")
+        val readMode = stringPreferencesKey("readMode")
+        val readProgress = stringPreferencesKey("read_progress")
     }
 
     companion object {

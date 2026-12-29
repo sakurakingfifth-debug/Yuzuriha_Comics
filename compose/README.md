@@ -14,9 +14,10 @@
 - **主框架**：miuix 大标题顶栏 + `NavigationBar` 三 tab（漫画/搜索/我的）；首页为搜索入口 + 快捷入口 + 真实分类网格；我的页展示登录邮箱并提供设置入口；搜索 tab 仍为占位，等待下一阶段接入。
 - **漫画目录（进行中）**：接入 `GET categories`（过滤 `isWeb`）、`GET comics`（分类/分页/排序）与 `GET comics/leaderboard`（日榜/周榜/月榜），使用 Coil 3 加载封面图；首页分类网格带加载/失败/重试状态，点击分类进入漫画列表；「最近更新」进入全部漫画列表，支持新到旧/旧到新/最多喜欢/最多观看排序与分页「加载更多」；「排行榜」页面可切换日/周/月榜并展示带名次的漫画卡片。漫画详情跳转仍为占位提示。
 - **搜索**：搜索 tab 提供搜索框、排序筛选弹窗（排序按钮在非默认排序时高亮）、`GET keywords` 热门搜索词（加载/失败重试）；搜索历史保存在 DataStore 的 `search_history` 键（与 Flutter 版相同的 `VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIGxpc3Qu!`+JSON 数组编码，最多 20 条、去重置顶、可确认清除）。提交后进入搜索结果页，调用 `POST comics/advanced-search?page=N`，支持排序切换、分页「加载更多」、加载/失败重试/空结果状态。分类筛选暂未接入。
-- **漫画详情（进行中）**：`GET comics/{id}` 获取详情、`GET comics/{id}/eps` 分页拉取全部章节、`GET comics/{id}/comments` 分页获取评论；详情页展示封面、标题、作者/汉化组、状态/话数/页数/浏览量、分类标签、简介、「开始阅读」按钮、章节列表与评论列表（支持加载更多评论、各区域独立加载/失败重试）。漫画列表、排行榜、搜索结果中的卡片均已接入详情跳转并按来源返回；章节/开始阅读暂提示「阅读器将在下一阶段迁移」。
+- **漫画详情（进行中）**：`GET comics/{id}` 获取详情、`GET comics/{id}/eps` 分页拉取全部章节、`GET comics/{id}/comments` 分页获取评论；详情页展示封面、标题、作者/汉化组、状态/话数/页数/浏览量、分类标签、简介、「开始阅读」按钮、章节列表与评论列表（支持加载更多评论、各区域独立加载/失败重试）。漫画列表、排行榜、搜索结果中的卡片均已接入详情跳转并按来源返回；「开始阅读」/章节点击已接入阅读器，并按已保存的章节/页码恢复进度。
+- **阅读器（进行中）**：`GET comics/{id}/order/{order}/pages` 分页拉取章节全部图片，使用 Coil 加载；支持 5 种翻页模式（连续从上到下、单页从左到右/右到左、双页从左到右/右到左），底部栏可切换上一话/下一话并显示页码与模式；右上角可切换翻页模式与打开章节列表；阅读进度写入 DataStore `read_progress`（按漫画 ID 保存标题/章节 order/页码/更新时间），设置页新增「阅读 → 翻页模式」并与 `readMode` 键保持 Flutter 兼容。进入阅读器时临时将系统栏图标设为浅色，退出恢复。
 - **设置与关于**：主题模式/主题颜色使用 miuix `WindowDropdownPreference` 锚定下拉（选择 System/Light/Dark 与主题颜色即时生效并持久化）；关于页显示版本 `1.2.21`、项目简介、自有仓库 GitHub 链接、`SwitchPreference`「启动时检查更新」与手动检查更新（jsDelivr → GitHub raw，版本比较忽略 `+build`；离线/失败提示「获取版本信息失败」，最新提示「当前已是最新版本」）。启动时若开启开关且远端版本更新，会弹出 miuix `WindowDialog` 提供取消/前往 Releases。
-- **单元测试**：`PicaProtocolTest` 校验 POST/GET 签名测试向量及 SemVer 版本比较；`CatalogProtocolTest` 校验分类/漫画/排行 JSON 解析、宽松默认值、查询参数与图片线路重写；`SearchProtocolTest` 校验搜索响应解析（忽略字符串型 likesCount/totalLikes）与 Flutter 字符串列表编码；`DetailProtocolTest` 校验详情/章节/评论 JSON 解析与默认值。
+- **单元测试**：`PicaProtocolTest` 校验 POST/GET 签名测试向量及 SemVer 版本比较；`CatalogProtocolTest` 校验分类/漫画/排行 JSON 解析、宽松默认值、查询参数与图片线路重写；`SearchProtocolTest` 校验搜索响应解析（忽略字符串型 likesCount/totalLikes）与 Flutter 字符串列表编码；`DetailProtocolTest` 校验详情/章节/评论 JSON 解析与默认值；`ReaderProtocolTest` 校验章节图片 JSON/URL、ReadMode 名称兼容与阅读进度序列化。
 
 ## 验证记录
 
@@ -28,6 +29,7 @@
 - 目录页面离线验证：飞行模式下进入主页，分类区域显示「正在加载分类」（离线重试超时后切换失败卡片），可正常进入「排行榜」（日榜/周榜/月榜）与「最近更新」页面；请求失败后正确显示「排行榜加载失败 / 漫画加载失败」与「重新加载」按钮，漫画列表右上角排序弹窗可正常展开并显示当前选中项，返回键正常。真实分类/漫画/排行数据渲染与图片加载因缺少可用账号 token 尚未实机确认，协议解析由单元测试覆盖。
 - 搜索离线验证：飞行模式 + 预览 token 进入搜索 tab，搜索框、筛选按钮与热门搜索加载/失败重试卡片显示正常；输入 `test` 并通过搜索图标提交后进入「正在搜索 test」结果页，返回后搜索历史出现 `test` 标签；清除历史确认弹窗可用，确认后历史标签与「搜索历史」分组消失。真实搜索结果/热门词数据渲染与图片加载同样待有效 token 验证。
 - 详情模块验证：`gradlew :app:testDebugUnitTest :app:assembleDebug` 通过（新增详情/章节/评论解析单测）；安装最新 Debug 包后干净启动登录页正常、无崩溃。由于进入详情页需要真实漫画卡片 ID，而当前无有效账号 token，详情页/章节/评论的真实数据渲染尚未实机走查，协议解析由单元测试覆盖。
+- 阅读器相关验证：设置页新增「阅读 → 翻页模式」显示正常，展开下拉可见 5 种模式（连续从上到下、单页从左到右/右到左、双页从左到右/右到左），选择「单页从左到右」后设置行更新（写回 DataStore `readMode`）。阅读器页面需要详情页的真实章节与图片数据，当前无有效 token，阅读器画面/翻页手势/进度恢复尚未实机走查，协议与模式/进度序列化由单测覆盖。
 - 调试阶段截图在 `E:\haka-work\device\final\`（`compose-login.png`、`compose-offline-home.png`、`compose-offline-settings2.png`、`compose-offline-dropdown2.png`、`compose-offline-about.png`、`compose-online-about-check.png` 等）。
 
 ## 构建
@@ -50,6 +52,6 @@ Set-Location E:\haka-work\project\compose
 
 1. **核心补全**：代理设置、随机本子、留言板、搜索与筛选、真实账号登录成功验证。
 2. **漫画目录后续**：真实数据渲染实机确认、搜索分类筛选、随机本子/留言板、详情跳转。
-3. **详情与阅读**：详情页实机验收、评论发送/点赞/子评论、图片阅读器（翻页模式、进度保存、预加载）。
+3. **详情与阅读**：详情页与阅读器实机验收（真实 token）、评论发送/点赞/子评论、图片预加载与下载、阅读历史列表。
 4. **本地能力**：收藏/历史、下载任务、WebDAV、导入导出、通知与生物识别锁。
 5. **对等发布**：R8 精简 Release、版本迭代 0.0.01 规则、正式包名/签名与旧数据迁移、功能对等后替换 Flutter 版。
