@@ -1,5 +1,4 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_context_menu/flutter_context_menu.dart';
+import 'package:flutter/widgets.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/views/comics/list_item.dart';
@@ -15,9 +14,11 @@ class CommonTMIList extends StatelessWidget {
     this.emptyPage,
     this.controller,
     this.footerBuilder,
-    this.contextMenu,
+    this.header,
+    this.padding = EdgeInsets.zero,
+    this.safeArea = true,
+    this.onSecondaryTapUp,
     this.onItemSelected,
-    this.enableDefaultGestures = true,
     this.selectedCids,
     this.onItemLongPress,
   });
@@ -30,13 +31,24 @@ class CommonTMIList extends StatelessWidget {
 
   final Widget Function(BuildContext)? footerBuilder;
 
+  /// ScrollController for the infinite-scrolling (non-paginated) mode.
   final ScrollController? controller;
 
-  final ContextMenu? contextMenu;
+  /// Optional box header rendered at the top of the scroll view (search box
+  /// or a collection heading). Kept visible when [emptyPage] is shown.
+  final Widget? header;
+
+  /// Scroll padding supplied by [MiuixPageScaffold] pages.
+  final EdgeInsetsGeometry padding;
+
+  /// See [TMIList.safeArea].
+  final bool safeArea;
 
   final void Function(dynamic, ComicBase)? onItemSelected;
 
-  final bool enableDefaultGestures;
+  /// Desktop secondary-click handler (receives the clicked comic and the
+  /// global pointer position) used to show a Miuix context menu.
+  final void Function(ComicBase item, Offset globalPosition)? onSecondaryTapUp;
 
   final Set<String>? selectedCids;
 
@@ -47,14 +59,31 @@ class CommonTMIList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (comics.isEmpty && emptyPage != null) {
-      return SafeArea(
-        child: Center(child: SingleChildScrollView(child: emptyPage)),
+      final view = CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: padding,
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                if (header != null) SliverToBoxAdapter(child: header),
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(child: SingleChildScrollView(child: emptyPage)),
+                ),
+              ],
+            ),
+          ),
+        ],
       );
+      return safeArea ? SafeArea(child: view) : view;
     }
 
     return TMIList(
       controller: controller,
       itemCount: comics.length,
+      header: header,
+      padding: padding,
+      safeArea: safeArea,
       pageSelectorBuilder: pageSelectorBuilder,
       footerBuilder: footerBuilder,
       itemBuilder: (context, index) {
@@ -71,8 +100,9 @@ class CommonTMIList extends StatelessWidget {
                 doc: item,
                 key: key,
                 onItemSelected: itemSelected,
-                enableDefaultGestures: onItemLongPress == null ? enableDefaultGestures : false,
-                contextMenu: contextMenu,
+                onSecondaryTapUp: onSecondaryTapUp == null
+                    ? null
+                    : (position) => onSecondaryTapUp!(item, position),
                 isSelected: isSelected,
                 isSelecting: isSelecting,
               )
@@ -80,8 +110,9 @@ class CommonTMIList extends StatelessWidget {
                 doc: item,
                 key: key,
                 onItemSelected: itemSelected,
-                enableDefaultGestures: onItemLongPress == null ? enableDefaultGestures : false,
-                contextMenu: contextMenu,
+                onSecondaryTapUp: onSecondaryTapUp == null
+                    ? null
+                    : (position) => onSecondaryTapUp!(item, position),
                 isSelected: isSelected,
                 isSelecting: isSelecting,
               );
@@ -90,15 +121,9 @@ class CommonTMIList extends StatelessWidget {
           child = GestureDetector(
             behavior: HitTestBehavior.translucent,
             onLongPress: () => onItemLongPress!(item),
-            onSecondaryTapUp: contextMenu != null
-                ? (details) => showContextMenu(
-                      context,
-                      contextMenu: contextMenu!.copyWith(
-                        position: contextMenu!.position ?? details.globalPosition,
-                      ),
-                      onItemSelected: (value) => onItemSelected?.call(value, item),
-                    )
-                : null,
+            onSecondaryTapUp: onSecondaryTapUp == null
+                ? null
+                : (details) => onSecondaryTapUp!(item, details.globalPosition),
             child: child,
           );
         }

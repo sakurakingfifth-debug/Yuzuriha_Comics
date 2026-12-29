@@ -1,0 +1,9 @@
+# Copy to compose/release-signing.properties (git-ignored) or pass
+# -PreleaseSigningProperties=<absolute path> / set RELEASE_SIGNING_PROPERTIES.
+# Keep this file and the keystore outside version control.
+# Use forward slashes (or doubled backslashes) for Windows paths: Java
+# properties files treat a single backslash as an escape character.
+storeFile=C:/path/to/yuzuriha-release.jks
+storePassword=change-me
+keyAlias=yuzuriha
+keyPassword=change-me

@@ -1,6 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/views/settings/widgets/menu_list_tile.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 
 enum ComicBlockMode {
   simple('简洁'),
@@ -31,22 +32,17 @@ class _BrowseModeState extends State<BrowseMode> {
   @override
   Widget build(BuildContext context) {
     return MenuListTile.withValue(
-      icon: Icons.view_day_outlined,
       title: '漫画块',
       value: _mode.displayName,
       subtitle: const Text('选择列表中漫画块的显示模式'),
-      items: ComicBlockMode.values.map((mode) {
-        return PopupMenuItem(
-          value: mode,
-          child: ListTile(
-            leading: Icon(
-              _mode == mode ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: Theme.of(context).primaryColor,
+      items: ComicBlockMode.values
+          .map(
+            (mode) => MiuixMenuOption<ComicBlockMode>(
+              value: mode,
+              label: mode.displayName,
             ),
-            title: Text(mode.displayName),
-          ),
-        );
-      }).toList(),
+          )
+          .toList(),
       onSelected: (value) {
         setState(() {
           _mode = value;

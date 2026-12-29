@@ -1,9 +1,11 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
-import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/reader/providers/list_state_provider.dart';
 import 'package:haka_comic/views/reader/providers/reader_provider.dart';
+import 'package:haka_comic/views/reader/widgets/reader_controls.dart';
+import 'package:haka_comic/views/reader/widgets/reader_tooltip.dart';
 
 class MenuLock extends StatelessWidget {
   const MenuLock({super.key});
@@ -86,9 +88,7 @@ class MenuLock extends StatelessWidget {
                               key: const ValueKey('menu_lock_back'),
                               padding: const EdgeInsets.only(bottom: 10),
                               child: _EdgeCircleButton(
-                                icon: (isIOS || isMacOS)
-                                    ? Icons.arrow_back_ios_new
-                                    : Icons.arrow_back,
+                                icon: ReaderIcons.back,
                                 tooltip: '返回',
                                 collapsed: false,
                                 onTap: () => context.pop(),
@@ -101,8 +101,8 @@ class MenuLock extends StatelessWidget {
                     _EdgeCircleButton(
                       key: const ValueKey('menu_lock_button'),
                       icon: lockMenu
-                          ? (collapsed ? Icons.arrow_right : Icons.lock_rounded)
-                          : Icons.lock_open_rounded,
+                          ? (collapsed ? ReaderIcons.next : ReaderIcons.lock)
+                          : ReaderIcons.unlock,
                       iconKey: ValueKey(lockMenu),
                       tooltip: lockMenu
                           ? (collapsed ? '展开菜单锁' : '解锁菜单')
@@ -121,6 +121,8 @@ class MenuLock extends StatelessWidget {
   }
 }
 
+/// 贴在屏幕左缘的菜单锁按钮：Miuix 按压反馈 + 半透明 Miuix surface 圆角，
+/// 折叠时以胶囊半露在边缘。表面透明度（0.42 / 0.66）与 Key 保持原样。
 class _EdgeCircleButton extends StatelessWidget {
   const _EdgeCircleButton({
     super.key,
@@ -133,7 +135,7 @@ class _EdgeCircleButton extends StatelessWidget {
     this.semanticsValue,
   });
 
-  final IconData icon;
+  final MiuixVectorIcon icon;
   final String tooltip;
   final bool collapsed;
   final VoidCallback onTap;
@@ -143,42 +145,41 @@ class _EdgeCircleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
+    final colors = context.miuixColors;
     final foreground = accent
-        ? (collapsed
-              ? colorScheme.primary.withValues(alpha: 0.72)
-              : colorScheme.primary)
-        : colorScheme.onSurfaceVariant;
+        ? (collapsed ? colors.primary.withValues(alpha: 0.72) : colors.primary)
+        : colors.onSurfaceVariantSummary;
     final surfaceAlpha = collapsed ? 0.42 : 0.66;
     final outlineAlpha = collapsed ? 0.28 : 0.45;
     final shadowAlpha = collapsed ? 0.08 : 0.14;
     final borderRadius = collapsed
         ? const BorderRadius.horizontal(right: Radius.circular(22))
         : BorderRadius.circular(22);
-    final shape = RoundedRectangleBorder(
-      borderRadius: borderRadius,
-      side: BorderSide(
-        color: colorScheme.outlineVariant.withValues(alpha: outlineAlpha),
-      ),
-    );
 
     return Semantics(
       button: true,
       label: tooltip,
       value: semanticsValue,
-      child: Tooltip(
+      child: ReaderTooltip(
         message: tooltip,
-        child: Material(
-          color: colorScheme.surfaceContainerHighest.withValues(
-            alpha: surfaceAlpha,
-          ),
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          elevation: 1,
-          shadowColor: colorScheme.shadow.withValues(alpha: shadowAlpha),
-          child: InkWell(
-            onTap: onTap,
-            customBorder: shape,
+        child: MiuixPressable(
+          onPressed: onTap,
+          borderRadius: borderRadius,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.surfaceContainer.withValues(alpha: surfaceAlpha),
+              borderRadius: borderRadius,
+              border: Border.all(
+                color: colors.outline.withValues(alpha: outlineAlpha),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF000000).withValues(alpha: shadowAlpha),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
             child: AnimatedContainer(
               key: ValueKey(
                 collapsed ? 'edge_button_collapsed' : 'edge_button_expanded',
@@ -191,10 +192,10 @@ class _EdgeCircleButton extends StatelessWidget {
               alignment: Alignment.center,
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 180),
-                child: Icon(
-                  icon,
+                child: MiuixIcon(
                   key: iconKey ?? ValueKey(icon),
-                  color: foreground,
+                  vector: icon,
+                  tint: foreground,
                   size: 20,
                 ),
               ),

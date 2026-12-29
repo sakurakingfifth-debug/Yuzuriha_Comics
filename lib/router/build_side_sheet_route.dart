@@ -1,5 +1,8 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
+import 'package:material_ui/material_ui.dart' show Colors;
 import 'package:go_router/go_router.dart';
+import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/ui.dart';
 
 const _sideSheetTransitionDuration = Duration(milliseconds: 300);
@@ -74,11 +77,10 @@ class _SideSheetTransitionState extends State<_SideSheetTransition> {
           child: AnimatedModalBarrier(
             color: ColorTween(
               begin: Colors.transparent,
-              end: Colors.black54,
+              end: context.miuixColors.windowDimming,
             ).animate(curvedAnimation),
             dismissible: _canDismiss,
-            semanticsLabel: MaterialLocalizations.of(context)
-                .modalBarrierDismissLabel,
+            semanticsLabel: '关闭',
             onDismiss: _close,
           ),
         ),
@@ -104,9 +106,12 @@ class _SideSheetSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final material = Material(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      elevation: UiMode.m1(context) ? 0 : 4,
+    final colors = context.miuixColors;
+    final material = MiuixSurface(
+      color: colors.surface,
+      contentColor: colors.onSurface,
+      cornerRadius: 0,
+      shadowElevation: UiMode.m1(context) ? 0 : 12,
       child: child,
     );
 

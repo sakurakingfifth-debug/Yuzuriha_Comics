@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:haka_comic/config/app_config.dart';
 import 'package:provider/provider.dart';
 

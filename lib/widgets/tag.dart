@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/utils/extension.dart';
 
 enum TagSize { small, medium, large }
@@ -9,20 +10,23 @@ class Tag extends StatelessWidget {
     required this.tag,
     this.size = TagSize.small,
     this.color,
+    this.foregroundColor,
     this.onPressed,
   });
 
   final String tag;
   final TagSize size;
   final Color? color;
+  final Color? foregroundColor;
   final Function()? onPressed;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.miuixColors;
     final textStyle = switch (size) {
-      TagSize.small => context.textTheme.bodySmall,
-      TagSize.medium => context.textTheme.bodyMedium,
-      TagSize.large => context.textTheme.bodyLarge,
+      TagSize.small => context.miuixText.footnote1,
+      TagSize.medium => context.miuixText.body2,
+      TagSize.large => context.miuixText.body1,
     };
 
     final padding = switch (size) {
@@ -31,19 +35,28 @@ class Tag extends StatelessWidget {
       TagSize.large => const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     };
 
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: const BorderRadius.all(Radius.circular(99)),
-      child: Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          borderRadius: const BorderRadius.all(Radius.circular(99)),
-          color:
-              color ??
-              context.colorScheme.inversePrimary.withValues(alpha: 0.55),
-        ),
-        child: Text(tag, style: textStyle),
+    final background = color ?? colors.tertiaryContainer;
+    final foreground =
+        foregroundColor ??
+        (color == null ? colors.onTertiaryContainer : colors.onSurface);
+    final chip = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(Radius.circular(10)),
+        color: background,
       ),
+      child: MiuixText(
+        tag,
+        color: foreground,
+        maxLines: 1,
+        style: textStyle.copyWith(fontWeight: FontWeight.w600),
+      ),
+    );
+    if (onPressed == null) return chip;
+    return MiuixPressable(
+      onPressed: onPressed,
+      borderRadius: const BorderRadius.all(Radius.circular(10)),
+      child: chip,
     );
   }
 }

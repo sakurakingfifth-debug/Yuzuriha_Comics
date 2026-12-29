@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:haka_comic/config/app_config.dart';
 
 mixin PaginationMixin<T extends StatefulWidget> on State<T> {

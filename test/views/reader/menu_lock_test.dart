@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/database/read_record_helper.dart';
@@ -13,12 +13,15 @@ import 'package:haka_comic/views/reader/state/comic_state.dart';
 import 'package:haka_comic/views/reader/state/read_mode.dart';
 import 'package:haka_comic/views/reader/widgets/horizontal_list/horizontal_list.dart';
 import 'package:haka_comic/views/reader/widgets/menu_lock.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import '../../helpers/miuix_test_host.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -80,8 +83,8 @@ void main() {
             value: listStateProvider,
           ),
         ],
-        child: const MaterialApp(
-          home: Scaffold(body: Stack(children: [MenuLock()])),
+        child: miuixTestApp(
+          home: const Scaffold(body: Stack(children: [MenuLock()])),
         ),
       ),
     );
@@ -100,7 +103,7 @@ void main() {
             value: listStateProvider,
           ),
         ],
-        child: const MaterialApp(home: Reader()),
+        child: miuixTestApp(home: const Reader()),
       ),
     );
   }
@@ -122,13 +125,20 @@ void main() {
   }
 
   double menuLockSurfaceAlpha(WidgetTester tester) {
-    final material = tester.widget<Material>(
-      find.descendant(
-        of: find.byKey(const ValueKey('menu_lock_button')),
-        matching: find.byType(Material),
-      ),
-    );
-    final color = material.color!;
+    // The miuix button paints its translucent surface with a BoxDecoration
+    // inside a DecoratedBox (the old Material surface is gone). Pick the
+    // surface decoration among the pressable's descendants.
+    final decorations = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byKey(const ValueKey('menu_lock_button')),
+            matching: find.byType(DecoratedBox),
+          ),
+        )
+        .map((box) => box.decoration)
+        .whereType<BoxDecoration>();
+    expect(decorations, isNotEmpty);
+    final color = decorations.first.color!;
     return ((color.toARGB32() >> 24) & 0xff) / 255.0;
   }
 
@@ -258,7 +268,7 @@ void main() {
     readerProvider.openOrCloseToolbar();
     await tester.pumpAndSettle();
 
-    final slider = find.byType(Slider);
+    final slider = find.byType(MiuixSlider);
     final track = tester.getRect(slider);
     final gesture = await tester.startGesture(track.centerLeft);
     await gesture.moveTo(track.centerRight);

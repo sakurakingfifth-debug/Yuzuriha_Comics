@@ -1,5 +1,8 @@
 import 'dart:io';
-import 'package:material_ui/material_ui.dart';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
+import 'package:material_ui/material_ui.dart' show ColorScheme, TextTheme, Theme;
 import 'package:haka_comic/utils/log.dart';
 import 'package:legalize/legalize.dart';
 import 'package:path/path.dart' as p;
@@ -30,6 +33,15 @@ extension BuildContextExt on BuildContext {
   ColorScheme get colorScheme => Theme.of(this).colorScheme;
 
   TextTheme get textTheme => Theme.of(this).textTheme;
+
+  /// Current Miuix theme (colours, typography, brightness).
+  MiuixThemeData get miuix => MiuixTheme.of(this);
+
+  /// Miuix semantic colour tokens.
+  MiuixColors get miuixColors => MiuixTheme.of(this).colors;
+
+  /// Miuix typography tokens.
+  MiuixTextStyles get miuixText => MiuixTheme.of(this).textStyles;
 }
 
 extension StringExt on String {

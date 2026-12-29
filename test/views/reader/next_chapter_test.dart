@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/services.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/network/models.dart';
@@ -56,7 +57,7 @@ void main() {
     return reader;
   }
 
-  final button = find.byType(FloatingActionButton);
+  final button = find.byType(MiuixFloatingActionButton);
   final outline = find.byWidgetPredicate(
     (widget) => widget is CustomPaint && widget.size == const Size.square(56),
   );

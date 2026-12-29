@@ -1,5 +1,7 @@
 import 'dart:async';
-import 'package:material_ui/material_ui.dart';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/config/setup_config.dart';
 import 'package:haka_comic/utils/extension.dart';
 
@@ -21,7 +23,7 @@ class Toast {
       vertical: 8,
     ),
     BorderRadiusGeometry borderRadius = const BorderRadius.all(
-      Radius.circular(8),
+      Radius.circular(22),
     ),
     bool dismissOther = true,
   }) {
@@ -31,18 +33,15 @@ class Toast {
 
     _overlayEntry = OverlayEntry(
       builder: (context) {
-        var brightness = Theme.of(context).brightness;
+        final miuix = MiuixTheme.of(context);
+        final colors = miuix.colors;
         return _ToastWidget(
           message: message,
           position: position,
-          backgroundColor:
-              backgroundColor ??
-              (brightness == Brightness.light ? Colors.black87 : Colors.white),
+          backgroundColor: backgroundColor ?? colors.surfaceContainerHighest,
           textStyle:
               textStyle ??
-              (brightness == Brightness.light
-                  ? const TextStyle(color: Colors.white, fontSize: 14)
-                  : const TextStyle(color: Colors.black87, fontSize: 14)),
+              miuix.textStyles.body2.copyWith(color: colors.onSurface),
           padding: padding,
           borderRadius: borderRadius,
         );
@@ -128,9 +127,10 @@ class __ToastWidgetState extends State<_ToastWidget>
 
   double _getPosition() {
     return switch (widget.position) {
-      ToastPosition.top => context.viewInsets.top + 50,
-      ToastPosition.center => context.height / 2,
-      ToastPosition.bottom => context.height - context.viewInsets.bottom - 100,
+      ToastPosition.top => context.viewInsets.top + context.top + 72,
+      ToastPosition.center => (context.height - context.viewInsets.bottom) / 2,
+      ToastPosition.bottom =>
+        context.height - context.viewInsets.bottom - context.bottom - 120,
     };
   }
 
@@ -144,20 +144,31 @@ class __ToastWidgetState extends State<_ToastWidget>
         builder: (context, child) {
           return Opacity(
             opacity: _opacityAnimation.value,
-            child: Material(
-              color: Colors.transparent,
-              child: Container(
-                alignment: Alignment.center,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: widget.backgroundColor,
-                    borderRadius: widget.borderRadius,
-                  ),
-                  padding: widget.padding,
-                  child: Text(
-                    widget.message,
-                    style: widget.textStyle,
-                    textAlign: TextAlign.center,
+            child: IgnorePointer(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: MiuixSurface(
+                      color: widget.backgroundColor,
+                      contentColor:
+                          widget.textStyle.color ??
+                          context.miuixColors.onSurface,
+                      cornerRadius: switch (widget.borderRadius) {
+                        BorderRadius(:final topLeft) => topLeft.x,
+                        _ => 22,
+                      },
+                      shadowElevation: 14,
+                      child: Padding(
+                        padding: widget.padding,
+                        child: MiuixText(
+                          widget.message,
+                          style: widget.textStyle,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

@@ -1,25 +1,25 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_context_menu/flutter_context_menu.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
+import 'package:haka_comic/views/comics/list_item.dart';
 import 'package:haka_comic/widgets/ui_image.dart';
 
 class SimpleListItem extends StatelessWidget {
   const SimpleListItem({
     super.key,
     required this.doc,
-    this.contextMenu,
     this.onItemSelected,
-    this.enableDefaultGestures = true,
+    this.onSecondaryTapUp,
     this.isSelected = false,
     this.isSelecting = false,
   });
 
   final ComicBase doc;
-  final ContextMenu? contextMenu;
   final void Function(dynamic, ComicBase)? onItemSelected;
-  final bool enableDefaultGestures;
+  final ValueChanged<Offset>? onSecondaryTapUp;
   final bool isSelected;
   final bool isSelecting;
 
@@ -29,11 +29,11 @@ class SimpleListItem extends StatelessWidget {
 
     Widget child = _buildContent(context, item);
 
-    if (contextMenu != null) {
-      child = ContextMenuRegion(
-        contextMenu: contextMenu!,
-        enableDefaultGestures: enableDefaultGestures,
-        onItemSelected: (value) => onItemSelected?.call(value, item),
+    if (onSecondaryTapUp != null) {
+      child = GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onSecondaryTapUp: (details) =>
+            onSecondaryTapUp!(details.globalPosition),
         child: child,
       );
     }
@@ -43,63 +43,58 @@ class SimpleListItem extends StatelessWidget {
         Positioned.fill(child: child),
 
         if (item.finished)
-          Positioned(
-            top: 4,
-            right: 4,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.green.withValues(alpha: 0.8),
-                borderRadius: const BorderRadius.only(
-                  topRight: Radius.circular(12),
-                  bottomLeft: Radius.circular(12),
-                ),
-              ),
-              child: Text(
-                '完结',
-                style: context.textTheme.labelSmall?.copyWith(
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
+          const Positioned(top: 10, right: 10, child: FinishedBadge()),
       ],
     );
   }
 
   Widget _buildContent(BuildContext context, ComicBase item) {
-    return InkWell(
-      borderRadius: .circular(12),
-      onTap: isSelecting
-          ? () => onItemSelected?.call(null, item)
-          : () => context.push('/details/${item.uid}'),
+    final colors = context.miuixColors;
+    final text = context.miuixText;
+    final onTap = isSelecting
+        ? () => onItemSelected?.call(null, item)
+        : () => context.push('/details/${item.uid}');
+
+    return MiuixPressable(
+      onPressed: onTap,
+      borderRadius: BorderRadius.circular(HkLayout.cardRadius),
+      feedbackType: MiuixPressFeedbackType.sink,
+      sinkAmount: 0.98,
       child: Container(
-        padding: const EdgeInsets.all(2),
+        padding: const EdgeInsets.all(3),
         decoration: isSelected
             ? BoxDecoration(
-                color: context.colorScheme.secondaryContainer.withValues(
-                  alpha: 0.65,
-                ),
-                borderRadius: BorderRadius.circular(12),
+                color: colors.tertiaryContainer.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(HkLayout.cardRadius),
               )
             : null,
         child: SingleChildScrollView(
           child: Column(
-            spacing: 3,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 6,
             children: [
               AspectRatio(
                 aspectRatio: 1 / 1.4,
-                child: UiImage(
-                  url: doc.thumb.url,
-                  cacheKey: doc.thumb.cacheKey,
-                  cacheWidth: 140,
-                  shape: .rectangle,
-                  borderRadius: BorderRadius.circular(12),
+                child: MiuixCard(
+                  cornerRadius: HkLayout.cardRadius,
+                  insideMargin: EdgeInsets.zero,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(HkLayout.cardRadius),
+                    child: UiImage(
+                      url: doc.thumb.url,
+                      cacheKey: doc.thumb.cacheKey,
+                      cacheWidth: 140,
+                      shape: .rectangle,
+                    ),
+                  ),
                 ),
               ),
-              Text(
+              MiuixText(
                 item.title,
-                style: context.textTheme.titleSmall,
+                style: text.body2.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: colors.onSurface,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,

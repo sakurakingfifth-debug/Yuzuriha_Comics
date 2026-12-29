@@ -1,6 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/config/app_config.dart';
-import 'package:haka_comic/utils/extension.dart';
 
 class Auth extends StatefulWidget {
   const Auth({super.key});
@@ -14,26 +14,17 @@ class _AuthState extends State<Auth> {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      title: const Text('身份验证'),
-      leading: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: context.colorScheme.primary.withValues(alpha: 0.1),
-          shape: BoxShape.circle,
-        ),
-        child: const Icon(Icons.security_outlined, size: 22, weight: 700),
-      ),
-      subtitle: const Text('开启后需要验证才能访问应用'),
-      trailing: Switch(
-        value: _needAuth,
-        onChanged: (value) {
-          setState(() {
-            _needAuth = value;
-            AppConf().needAuth = value;
-          });
-        },
-      ),
+    return MiuixSwitchPreference(
+      title: '身份验证',
+      summary: '开启后需要验证才能访问应用',
+      value: _needAuth,
+      insideMargin: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      onChanged: (value) {
+        setState(() {
+          _needAuth = value;
+          AppConf().needAuth = value;
+        });
+      },
     );
   }
 }

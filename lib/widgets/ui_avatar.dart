@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/widgets/ui_image.dart';
@@ -12,12 +12,18 @@ class UiAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return source == null
-        ? CircleAvatar(
-            radius: size / 2,
-            backgroundColor: context.colorScheme.surfaceContainerHigh,
-            child: Padding(
-              padding: const .all(5.0),
-              child: Image.asset('assets/images/user.png'),
+        ? ClipOval(
+            child: Container(
+              width: size,
+              height: size,
+              padding: EdgeInsets.all(size * 0.11),
+              alignment: Alignment.center,
+              color: context.miuixColors.surfaceContainerHigh,
+              child: Image.asset(
+                'assets/images/user.png',
+                width: size * 0.78,
+                height: size * 0.78,
+              ),
             ),
           )
         : UiImage(

@@ -4,10 +4,11 @@ import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/utils/common.dart';
+import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/macos_security_scoped_bookmark.dart';
 import 'package:haka_comic/utils/native_folder_picker.dart';
@@ -15,6 +16,7 @@ import 'package:haka_comic/views/download/background_downloader.dart';
 import 'package:haka_comic/views/download/download_storage.dart';
 import 'package:haka_comic/views/download/download_storage_migration.dart';
 import 'package:haka_comic/views/settings/widgets/menu_list_tile.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
 import 'package:path/path.dart' as p;
 
@@ -42,28 +44,19 @@ class _DownloadPathSettingState extends State<DownloadPathSetting> {
     final hasCustomLocation = isAndroid
         ? AppConf().androidDownloadTreeUri != null
         : AppConf().desktopDownloadDirectory != null;
-    final action = await showModalBottomSheet<_DownloadPathAction>(
+    final action = await showMiuixActionSheet<_DownloadPathAction>(
       context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.create_new_folder_outlined),
-              title: const Text('选择文件夹'),
-              onTap: () => context.pop(_DownloadPathAction.choose),
-            ),
-            if (hasCustomLocation)
-              ListTile(
-                leading: const Icon(Icons.settings_backup_restore),
-                title: const Text('恢复默认位置'),
-                onTap: () => context.pop(_DownloadPathAction.reset),
-              ),
-            const SizedBox(height: 8),
-          ],
+      options: [
+        const MiuixMenuOption(
+          value: _DownloadPathAction.choose,
+          label: '选择文件夹',
         ),
-      ),
+        if (hasCustomLocation)
+          const MiuixMenuOption(
+            value: _DownloadPathAction.reset,
+            label: '恢复默认位置',
+          ),
+      ],
     );
 
     if (action == _DownloadPathAction.choose) {
@@ -405,28 +398,15 @@ class _DownloadPathSettingState extends State<DownloadPathSetting> {
     }
 
     if (!mounted) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMiuixConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(sourceAvailable ? '更改下载位置' : '原下载位置不可用'),
-        content: Text(
-          sourceAvailable
-              ? '现有下载内容会迁移到新位置。迁移完成前请保持应用运行。'
-              : '无法访问原下载位置，因此不能迁移旧文件。继续后会切换到新位置；现有记录会保留，但对应文件可能需要重新下载或导入。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => context.pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => context.pop(true),
-            child: Text(sourceAvailable ? '开始迁移' : '仍然切换'),
-          ),
-        ],
-      ),
+      title: sourceAvailable ? '更改下载位置' : '原下载位置不可用',
+      message: sourceAvailable
+          ? '现有下载内容会迁移到新位置。迁移完成前请保持应用运行。'
+          : '无法访问原下载位置，因此不能迁移旧文件。继续后会切换到新位置；现有记录会保留，但对应文件可能需要重新下载或导入。',
+      confirmText: sourceAvailable ? '开始迁移' : '仍然切换',
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() => _isChanging = true);
     final progress = ValueNotifier<DownloadMigrationProgress>(
@@ -437,7 +417,7 @@ class _DownloadPathSettingState extends State<DownloadPathSetting> {
       ),
     );
     unawaited(
-      showDialog<void>(
+      showMiuixDialog<void>(
         context: context,
         barrierDismissible: false,
         builder: (_) => _MigrationProgressDialog(progress: progress),
@@ -543,7 +523,6 @@ class _DownloadPathSettingState extends State<DownloadPathSetting> {
   @override
   Widget build(BuildContext context) {
     return MenuListTile.withAction(
-      icon: Icons.folder_outlined,
       title: '下载位置',
       value: _isChanging ? '迁移中...' : _displayValue,
       subtitle: const Text('更改后会迁移现有下载内容'),
@@ -561,10 +540,12 @@ class _MigrationProgressDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.miuixColors;
+    final text = context.miuixText;
     return PopScope(
       canPop: false,
-      child: AlertDialog(
-        title: const Text('正在迁移下载内容'),
+      child: MiuixDialogCard(
+        title: '正在迁移下载内容',
         content: SizedBox(
           width: 360,
           child: ValueListenableBuilder<DownloadMigrationProgress>(
@@ -573,23 +554,30 @@ class _MigrationProgressDialog extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LinearProgressIndicator(value: value.fraction),
+                MiuixLinearProgressIndicator(progress: value.fraction),
                 const SizedBox(height: 14),
-                Text(_stageText(value.stage)),
+                MiuixText(
+                  _stageText(value.stage),
+                  style: text.body1.copyWith(color: colors.onSurfaceContainer),
+                ),
                 if (value.currentFolder != null) ...[
                   const SizedBox(height: 4),
-                  Text(
+                  MiuixText(
                     value.currentFolder!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: text.footnote2.copyWith(
+                      color: colors.onSurfaceVariantSummary,
+                    ),
                   ),
                 ],
                 if (value.totalBytes > 0) ...[
                   const SizedBox(height: 4),
-                  Text(
+                  MiuixText(
                     '${_formatBytes(value.copiedBytes)} / ${_formatBytes(value.totalBytes)}',
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: text.footnote2.copyWith(
+                      color: colors.onSurfaceVariantSummary,
+                    ),
                   ),
                 ],
               ],

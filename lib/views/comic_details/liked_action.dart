@@ -1,5 +1,8 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/network/http.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
+import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/widgets/toast.dart';
@@ -68,14 +71,38 @@ class _LikedActionState extends State<LikedAction>
 
   @override
   Widget build(BuildContext context) {
-    return ActionChip(
-      avatar: ScaleTransition(
-        scale: _animation,
-        child: Icon(_isLiked ? Icons.favorite : Icons.favorite_border),
-      ),
-      shape: const StadiumBorder(),
-      label: const Text('点赞'),
+    final colors = _isLiked
+        ? MiuixButtonDefaults.buttonColorsPrimary(context)
+        : MiuixButtonDefaults.buttonColors(context);
+    return MiuixButton(
       onPressed: _handlePress,
+      colors: colors,
+      minHeight: 52,
+      cornerRadius: 16,
+      insideMargin: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ScaleTransition(
+            scale: _animation,
+            child: MiuixIcon(
+              vector: _isLiked ? AppIcons.favoritesFill : AppIcons.favorites,
+              size: 19,
+            ),
+          ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: MiuixText(
+              '点赞',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.miuixText.body2.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

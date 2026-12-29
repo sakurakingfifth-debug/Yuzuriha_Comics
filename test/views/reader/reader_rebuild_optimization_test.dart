@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show SemanticsAction;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haka_comic/database/read_record_helper.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/utils/shared_preferences_util.dart';
 import 'package:haka_comic/views/reader/providers/list_state_provider.dart';
 import 'package:haka_comic/views/reader/providers/reader_provider.dart';
 import 'package:haka_comic/views/reader/state/comic_state.dart';
@@ -15,10 +15,27 @@ import 'package:haka_comic/views/reader/widgets/bottom.dart';
 import 'package:haka_comic/views/reader/widgets/next_chapter.dart';
 import 'package:haka_comic/views/reader/widgets/reader_keyboard_listener.dart';
 import 'package:haka_comic/views/reader/widgets/vertical_list/gesture.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() async {
+    SharedPreferences.resetStatic();
+    SharedPreferences.setMockInitialValues({});
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    SharedPreferencesUtil.prefsWithCache =
+        await SharedPreferencesWithCache.create(
+          cacheOptions: const SharedPreferencesWithCacheOptions(),
+        );
+  });
 
   final chapter = Chapter(
     uid: 'chapter-uid',
@@ -134,29 +151,64 @@ void main() {
           await tester.pump();
         }
 
-        for (final start in [
-          () {},
-          reader.startPageTurn,
-          () => reader.startSmoothScroll(tester),
-        ]) {
-          start();
+        final sliderFinder = find.byType(MiuixSlider);
+
+        final modes = <String, VoidCallback>{
+          'common': () {},
+          'page turn timer': reader.startPageTurn,
+          'smooth scroll': () => reader.startSmoothScroll(tester),
+        };
+
+        for (final mode in modes.entries) {
+          mode.value();
           await toggle();
           await tester.pump(const Duration(milliseconds: 100));
-          expect(find.byType(Slider), findsNothing);
+          // 滑入过程中工具栏还没停稳，滑块不应挂载。
+          expect(sliderFinder, findsNothing);
 
           await toggle();
           await tester.pump(const Duration(milliseconds: 50));
           await toggle();
           await tester.pump(const Duration(milliseconds: 250));
-          expect(find.byType(Slider), findsOneWidget);
-          expect(find.semantics.byAction(SemanticsAction.increase), findsOne);
+
+          // 工具栏完全展开后滑块才挂载，并且位于屏幕内、可命中、回调已接好。
+          expect(sliderFinder, findsOneWidget);
+          expect(sliderFinder.hitTestable(), findsOneWidget);
+          final slider = tester.widget<MiuixSlider>(sliderFinder);
+          expect(slider.onValueChanged, isNotNull);
+          final sliderRect = tester.getRect(sliderFinder);
+          expect(sliderRect.width, greaterThan(0));
+          expect(sliderRect.bottom, lessThanOrEqualTo(600));
+
+          if (mode.key == 'common') {
+            // 页码滑块：4 页 → min 0 / max 3 / steps 2，与 PageSlider 的接线一致。
+            expect(slider.min, 0);
+            expect(slider.max, 3);
+            expect(slider.steps, 2);
+            expect(find.text('Ep.1 p.1'), findsOneWidget);
+          } else {
+            // 真实拖动滑块到两端，验证可以改变对应的阅读参数。
+            await tester.drag(sliderFinder, const Offset(-1000, 0));
+            await tester.pumpAndSettle();
+            if (mode.key == 'page turn timer') {
+              expect(reader.interval, 2);
+            } else {
+              expect(reader.scrollSpeed, 0.5);
+            }
+
+            await tester.drag(sliderFinder, const Offset(1000, 0));
+            await tester.pumpAndSettle();
+            if (mode.key == 'page turn timer') {
+              expect(reader.interval, 60);
+            } else {
+              expect(reader.scrollSpeed, 10.0);
+            }
+          }
 
           await toggle();
-          expect(find.byType(Slider), findsNothing);
-          expect(
-            find.semantics.byAction(SemanticsAction.increase),
-            findsNothing,
-          );
+          // 收起后滑块不再挂载，也就不会残留可交互/可访问的滑块。
+          expect(sliderFinder, findsNothing);
+          expect(sliderFinder.hitTestable(), findsNothing);
           reader.stopPageTurn();
           await tester.pumpAndSettle();
         }

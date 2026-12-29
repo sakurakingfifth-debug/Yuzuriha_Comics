@@ -1,14 +1,16 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/mixin/pagination.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comments/comment_input.dart';
 import 'package:haka_comic/views/comments/comment_list.dart';
-import 'package:haka_comic/widgets/error_page.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
 import 'package:haka_comic/widgets/ui_avatar.dart';
 
@@ -61,97 +63,105 @@ class _SubCommentsPageState extends State<SubCommentsPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      appBar: AppBar(title: const Text('子评论')),
-      body: switch (handler.state) {
-        RequestState(:final data) when data != null => SafeArea(
-          child: CommentList(
-            scrollController: scrollController,
-            data: data.comments.docs
-                .map(
-                  (e) => SourceItem(
-                    createdAt: e.created_at,
-                    content: e.content,
-                    user: e.user,
-                    id: e.uid,
-                    isLiked: e.isLiked,
-                    likesCount: e.likesCount,
-                    commentsCount: e.totalComments,
-                  ),
-                )
-                .toList(),
-            loading: handler.state.loading,
-            onBottomBoxTap: _showCommentInput,
-            topBuilder: (context) => _buildTop(),
-          ),
+    return MiuixPageScaffold(
+      title: '子评论',
+      subtitle: widget.comment.user.name,
+      content: (context, padding) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 840),
+          child: switch (handler.state) {
+            RequestState(:final data) when data != null => CommentList(
+              padding: padding,
+              scrollController: scrollController,
+              data: data.comments.docs
+                  .map(
+                    (e) => SourceItem(
+                      createdAt: e.created_at,
+                      content: e.content,
+                      user: e.user,
+                      id: e.uid,
+                      isLiked: e.isLiked,
+                      likesCount: e.likesCount,
+                      commentsCount: e.totalComments,
+                    ),
+                  )
+                  .toList(),
+              loading: handler.state.loading,
+              onBottomBoxTap: _showCommentInput,
+              topBuilder: _buildTop,
+            ),
+            Error(:final error) => MiuixStatusView(
+              title: '加载失败',
+              message: error.toString(),
+              actionLabel: '重新加载',
+              onAction: _refresh,
+            ),
+            _ => const MiuixLoadingView(),
+          },
         ),
-        Error(:final error) => ErrorPage(
-          errorMessage: error.toString(),
-          onRetry: _refresh,
-        ),
-        _ => const Center(child: CircularProgressIndicator()),
-      },
+      ),
     );
   }
 
-  Widget _buildTop() {
+  Widget _buildTop(BuildContext context) {
     final comment = widget.comment;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 15),
-      child: Column(
-        spacing: 8,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            spacing: 8,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Align(
-                alignment: Alignment.topCenter,
-                child: InkWell(
-                  onTap: () => showCreator(context, comment.user),
-                  borderRadius: .circular(8),
-                  child: UiAvatar(size: 40, source: comment.user.avatar),
-                ),
+    final colors = context.miuixColors;
+    final text = context.miuixText;
+    return MiuixCard(
+      cornerRadius: HkLayout.cardRadius,
+      insideMargin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          spacing: 10,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Align(
+              alignment: Alignment.topCenter,
+              child: MiuixPressable(
+                onPressed: () => showCreator(context, comment.user),
+                borderRadius: BorderRadius.circular(99),
+                child: UiAvatar(size: 40, source: comment.user.avatar),
               ),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 5,
-                  children: [
-                    Text(
-                      comment.user.name,
-                      style: context.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+            ),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  MiuixText(
+                    comment.user.name,
+                    style: text.headline1.copyWith(fontWeight: FontWeight.w600),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  MiuixText(
+                    getFormattedTime(comment.created_at),
+                    style: text.footnote2.copyWith(
+                      color: colors.onSurfaceVariantSummary,
                     ),
-                    Text(
-                      getFormattedTime(comment.created_at),
-                      style: context.textTheme.bodySmall,
+                  ),
+                  MiuixText(
+                    comment.content,
+                    style: text.body2.copyWith(
+                      color: colors.onSurface,
+                      height: 1.45,
                     ),
-                    Text(comment.content, style: context.textTheme.bodyMedium),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          const Divider(),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
   void _showCommentInput() {
-    showModalBottomSheet(
+    showMiuixBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(),
-      constraints: const BoxConstraints(maxWidth: double.infinity),
-      builder: (context) => CommentInput(
+      builder: (sheetContext) => CommentInput(
         id: widget.comment.id,
         handler: sendReply.useRequest(
           manual: true,

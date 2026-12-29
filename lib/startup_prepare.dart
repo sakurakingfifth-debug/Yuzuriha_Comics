@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/config/setup_config.dart';
 import 'package:haka_comic/database/download_task_helper.dart';
@@ -102,7 +102,7 @@ Window? prepareDesktopWindow() {
       : const Size(900, 620);
 
   window.titleBarStyle = TitleBarStyle.normal;
-  window.backgroundColor = Colors.transparent.toNative();
+    window.backgroundColor = const Color(0x00000000).toNative();
   window.isVisibleInTaskbar = true;
   window.isResizable = true;
   window.minimumSize = const Size(780, 550).toNative();

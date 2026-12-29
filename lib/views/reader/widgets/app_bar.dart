@@ -1,44 +1,56 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
-import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
-import 'package:haka_comic/utils/ui.dart';
 import 'package:haka_comic/views/reader/providers/list_state_provider.dart';
 import 'package:haka_comic/views/reader/providers/reader_provider.dart';
 import 'package:haka_comic/views/reader/state/read_mode.dart';
+import 'package:haka_comic/views/reader/widgets/reader_controls.dart';
 import 'package:haka_comic/views/reader/widgets/reader_settings.dart';
 import 'package:haka_comic/widgets/deferred_blur.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:provider/provider.dart';
 
 /// 顶部工具栏
+///
+/// 悬浮的圆角玻璃胶囊：返回、17sp w600 标题、设置与阅读模式动作。仍然由
+/// [AnimatedPositioned] 跟随 `showToolbar` 滑入/滑出，保持原有的沉浸式自动隐藏。
 class ReaderAppBar extends StatelessWidget {
   const ReaderAppBar({super.key});
 
+  static const double _capsuleHeight = 48;
+  static const double _topGap = 8;
+  static const double _bottomGap = 6;
+
   void _openSettings(BuildContext cx) {
-    showDialog(
-      useSafeArea: false,
+    showMiuixDialog<void>(
       context: cx,
-      builder: (context) => MultiProvider(
+      builder: (_) => MultiProvider(
         providers: [
           ChangeNotifierProvider.value(value: cx.reader),
           ChangeNotifierProvider.value(value: cx.stateReader),
         ],
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return Dialog(
-              insetPadding: UiMode.m1(context)
-                  ? .zero
-                  : const .symmetric(horizontal: 40, vertical: 24),
-              child: SizedBox(
-                width: UiMode.m1(context) ? constraints.maxWidth : 400,
-                height: UiMode.m1(context) ? constraints.maxHeight : null,
-                child: const ReaderSettings(),
-              ),
-            );
-          },
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: const ReaderSettings(),
         ),
       ),
     );
+  }
+
+  Future<void> _selectReadMode(BuildContext context, ReadMode readMode) async {
+    final selected = await showMiuixActionSheet<ReadMode>(
+      context: context,
+      title: '阅读模式',
+      selected: readMode,
+      options: [
+        for (final mode in ReadMode.values)
+          MiuixMenuOption(value: mode, label: mode.displayName),
+      ],
+    );
+    if (selected == null || !context.mounted) return;
+    context.reader.readMode = selected;
+    context.reader.openOrCloseToolbar();
   }
 
   @override
@@ -52,74 +64,85 @@ class ReaderAppBar extends StatelessWidget {
     final isSmoothScroll = context.selector((p) => p.isSmoothScroll);
 
     final top = context.top;
+
+    final colors = context.miuixColors;
+
+    final capsuleTop = top + _topGap;
+    final height = capsuleTop + _capsuleHeight + _bottomGap;
+
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 250),
-      top: showToolbar ? 0 : -(kToolbarHeight + top),
+      curve: Curves.easeOutCubic,
+      top: showToolbar ? 0 : -height,
       left: 0,
       right: 0,
-      height: kToolbarHeight + top,
+      height: height,
       child: RepaintBoundary(
-        child: DeferredBlur(
-          active: showToolbar,
-          child: AppBar(
-            leading: IconButton(
-              icon: Icon(
-                (isIOS || isMacOS)
-                    ? Icons.arrow_back_ios_new
-                    : Icons.arrow_back,
-              ),
-              onPressed: () => context.pop(),
-            ),
-            actions: isSmoothScroll
-                ? null
-                : [
-                    Builder(
-                      builder: (context) {
-                        return IconButton(
-                          icon: const Icon(Icons.tune),
-                          tooltip: '设置',
-                          onPressed: () => _openSettings(context),
-                        );
-                      },
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(12, capsuleTop, 12, _bottomGap),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: DeferredBlur(
+                active: showToolbar,
+                borderRadius: BorderRadius.circular(24),
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(
+                      color: colors.onSurface.withValues(alpha: 0.08),
                     ),
-                    MenuAnchor(
-                      menuChildren: ReadMode.values.map((mode) {
-                        return MenuItemButton(
-                          onPressed: () {
-                            context.reader.readMode = mode;
-                            context.reader.openOrCloseToolbar();
-                          },
-                          child: Row(
-                            spacing: 5,
-                            children: [
-                              Text(mode.displayName),
-                              if (mode == readMode)
-                                Icon(
-                                  Icons.done,
-                                  size: 16,
-                                  color: context.colorScheme.primary,
-                                ),
-                            ],
+                  ),
+                  child: MiuixSurface(
+                    color: colors.surfaceContainer.withValues(alpha: 0.72),
+                    contentColor: colors.onSurface,
+                    cornerRadius: 24,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        children: [
+                          ReaderIconButton(
+                            vector: ReaderIcons.back,
+                            tooltip: '返回',
+                            onPressed: () => context.pop(),
                           ),
-                        );
-                      }).toList(),
-                      builder: (context, controller, child) {
-                        return IconButton(
-                          icon: const Icon(Icons.chrome_reader_mode_outlined),
-                          onPressed: () {
-                            if (controller.isOpen) {
-                              controller.close();
-                            } else {
-                              controller.open();
-                            }
-                          },
-                        );
-                      },
+                          const SizedBox(width: 2),
+                          Expanded(
+                            child: MiuixText(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.miuixText.headline1.copyWith(
+                                fontWeight: FontWeight.w500,
+                                color: colors.onSurface,
+                              ),
+                            ),
+                          ),
+                          if (!isSmoothScroll) ...[
+                            ReaderIconButton(
+                              vector: ReaderIcons.tune,
+                              tooltip: '设置',
+                              onPressed: () => _openSettings(context),
+                            ),
+                            ReaderIconButton(
+                              vector: ReaderIcons.book,
+                              tooltip: '阅读模式',
+                              onPressed: () =>
+                                  _selectReadMode(context, readMode),
+                            ),
+                          ] else
+                            const SizedBox(width: 8),
+                        ],
+                      ),
                     ),
-                  ],
-            title: Text(title),
-            backgroundColor: context.colorScheme.secondaryContainer.withValues(
-              alpha: 0.6,
+                  ),
+                ),
+              ),
             ),
           ),
         ),

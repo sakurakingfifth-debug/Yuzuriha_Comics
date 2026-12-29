@@ -1,12 +1,13 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/mixin/pagination.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
-import 'package:haka_comic/widgets/error_page.dart';
 import 'package:haka_comic/widgets/ui_avatar.dart';
 
 class Notifications extends StatefulWidget {
@@ -53,69 +54,123 @@ class _NotificationsState extends State<Notifications>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('通知')),
-      body: switch (_handler.state) {
-        RequestState(:final data) when data != null => SafeArea(
-          child: ListView.builder(
-            controller: scrollController,
-            itemBuilder: (context, index) {
-              if (index == data.notifications.docs.length) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Center(
-                    child: _handler.state.loading
-                        ? CircularProgressIndicator(
-                            constraints: BoxConstraints.tight(
-                              const Size(28, 28),
-                            ),
-                            strokeWidth: 3,
-                          )
-                        : Text('没有更多数据了', style: context.textTheme.bodySmall),
+    return MiuixPageScaffold(
+      title: '通知',
+      content: (context, padding) {
+        final listPadding = EdgeInsets.fromLTRB(
+          padding.left + HkLayout.pageHorizontal,
+          padding.top + 8,
+          padding.right + HkLayout.pageHorizontal,
+          padding.bottom + 24,
+        );
+        final state = _handler.state;
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 840),
+            child: switch (state) {
+              RequestState(:final data) when data != null => _buildList(
+                context,
+                data.notifications.docs,
+                listPadding,
+              ),
+              Error(:final error) => ListView(
+                padding: listPadding,
+                children: [
+                  SizedBox(
+                    height: 300,
+                    child: MiuixStatusView(
+                      title: '加载失败',
+                      message: error.toString(),
+                      icon: AppIcons.notifications,
+                      actionLabel: '重新加载',
+                      onAction: _refresh,
+                    ),
                   ),
-                );
-              }
-              final item = data.notifications.docs[index];
-              final key = ValueKey(item.uid);
-              return Container(
-                key: key,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    UiAvatar(size: 48, source: item.sender.avatar),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: .min,
-                        crossAxisAlignment: .start,
-                        spacing: 5,
-                        children: [
-                          Text(
-                            item.content,
-                            style: context.textTheme.labelLarge,
-                          ),
-                          Text(
-                            getFormattedTime(item.updatedAt),
-                            style: context.textTheme.bodySmall,
-                          ),
-                        ],
+                ],
+              ),
+              _ => ListView(
+                padding: listPadding,
+                children: const [
+                  SizedBox(height: 300, child: MiuixLoadingView()),
+                ],
+              ),
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildList(
+    BuildContext context,
+    List<NotificationDoc> docs,
+    EdgeInsets listPadding,
+  ) {
+    final colors = context.miuixColors;
+    final text = context.miuixText;
+    if (docs.isEmpty && !_handler.state.loading) {
+      return ListView(
+        padding: listPadding,
+        children: [
+          SizedBox(
+            height: 300,
+            child: MiuixStatusView(
+              message: '暂时没有通知',
+              icon: AppIcons.notifications,
+            ),
+          ),
+        ],
+      );
+    }
+    return ListView.separated(
+      controller: scrollController,
+      padding: listPadding,
+      itemCount: docs.length + 1,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        if (index >= docs.length) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Center(
+              child: _handler.state.loading
+                  ? const MiuixCircularProgressIndicator(
+                      size: 28,
+                      strokeWidth: 3,
+                    )
+                  : MiuixText(
+                      '没有更多数据了',
+                      style: text.footnote1.copyWith(
+                        color: colors.onSurfaceVariantSummary,
                       ),
                     ),
-                  ],
+            ),
+          );
+        }
+        final item = docs[index];
+        return MiuixCard(
+          key: ValueKey(item.uid),
+          cornerRadius: 16,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: MiuixBasicComponent(
+              startAction: UiAvatar(size: 48, source: item.sender.avatar),
+              content: [
+                MiuixText(item.content, style: text.headline1),
+                const SizedBox(height: 2),
+                MiuixText(
+                  getFormattedTime(item.updatedAt),
+                  style: text.footnote1.copyWith(
+                    color: colors.onSurfaceVariantSummary,
+                  ),
                 ),
-              );
-            },
-            itemCount: data.notifications.docs.length + 1,
+              ],
+              insideMargin: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
+            ),
           ),
-        ),
-        Error(:final error) => ErrorPage(
-          errorMessage: error.toString(),
-          onRetry: _refresh,
-        ),
-        _ => const Center(child: CircularProgressIndicator()),
+        );
       },
     );
   }

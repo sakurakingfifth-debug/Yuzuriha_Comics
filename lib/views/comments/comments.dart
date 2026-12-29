@@ -1,13 +1,14 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/mixin/pagination.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comments/comment_input.dart';
 import 'package:haka_comic/views/comments/comment_list.dart';
-import 'package:haka_comic/widgets/error_page.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
 
 class CommentsPage extends StatefulWidget {
@@ -60,56 +61,58 @@ class _CommentsPageState extends State<CommentsPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-        title: const Text('评论'),
-        leading: BackButton(
-          onPressed: () =>
-              Navigator.of(context, rootNavigator: true).maybePop(),
+    final stateData = handler.state.data;
+    final subtitle = stateData == null
+        ? ''
+        : '共 ${stateData.comments.total} 条评论';
+
+    return MiuixPageScaffold(
+      title: '评论',
+      subtitle: subtitle,
+      content: (context, padding) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 840),
+          child: switch (handler.state) {
+            RequestState(:final data) when data != null => CommentList(
+              padding: padding,
+              scrollController: scrollController,
+              data: data.comments.docs
+                  .map(
+                    (e) => SourceItem(
+                      createdAt: e.created_at,
+                      content: e.content,
+                      user: e.user,
+                      id: e.uid,
+                      isLiked: e.isLiked,
+                      likesCount: e.likesCount,
+                      commentsCount: e.totalComments ?? e.commentsCount,
+                    ),
+                  )
+                  .toList(),
+              loading: handler.state.loading,
+              onBottomBoxTap: _showCommentInput,
+              onCommentIconTap: (index) => context.push(
+                '/comments/${widget.id}/sub_comments',
+                extra: data.comments.docs[index],
+              ),
+            ),
+            Error(:final error) => MiuixStatusView(
+              title: '评论加载失败',
+              message: error.toString(),
+              actionLabel: '重新加载',
+              onAction: _refresh,
+            ),
+            _ => const MiuixLoadingView(),
+          },
         ),
       ),
-      body: switch (handler.state) {
-        RequestState(:final data) when data != null => SafeArea(
-          child: CommentList(
-            scrollController: scrollController,
-            data: data.comments.docs
-                .map(
-                  (e) => SourceItem(
-                    createdAt: e.created_at,
-                    content: e.content,
-                    user: e.user,
-                    id: e.uid,
-                    isLiked: e.isLiked,
-                    likesCount: e.likesCount,
-                    commentsCount: e.totalComments ?? e.commentsCount,
-                  ),
-                )
-                .toList(),
-            loading: handler.state.loading,
-            onBottomBoxTap: _showCommentInput,
-            onCommentIconTap: (index) => context.push(
-              '/comments/${widget.id}/sub_comments',
-              extra: data.comments.docs[index],
-            ),
-          ),
-        ),
-        Error(:final error) => ErrorPage(
-          errorMessage: error.toString(),
-          onRetry: _refresh,
-        ),
-        _ => const Center(child: CircularProgressIndicator()),
-      },
     );
   }
 
   void _showCommentInput() {
-    showModalBottomSheet(
+    showMiuixBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(),
-      constraints: const BoxConstraints(maxWidth: double.infinity),
-      builder: (context) => CommentInput(
+      builder: (sheetContext) => CommentInput(
         id: widget.id,
         handler: sendComment.useRequest(
           manual: true,

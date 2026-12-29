@@ -1,19 +1,23 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/mixin/pagination.dart';
 import 'package:haka_comic/providers/block_provider.dart';
 import 'package:haka_comic/providers/search_provider.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
+import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comics/common_pagination_footer.dart';
 import 'package:haka_comic/views/comics/common_tmi_list.dart';
 import 'package:haka_comic/views/comics/page_selector.dart';
 import 'package:haka_comic/views/search/filter_panel.dart';
+import 'package:haka_comic/views/search/miuix_search_field.dart';
 import 'package:haka_comic/views/settings/browse_mode.dart';
 import 'package:haka_comic/widgets/error_page.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:provider/provider.dart';
 
 class SearchComics extends StatefulWidget {
@@ -86,6 +90,12 @@ class _SearchComicsState extends State<SearchComics>
     _categories = Set.of(widget.categories);
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _onPageChange(int page) async {
     setState(() {
       _page = page;
@@ -104,86 +114,131 @@ class _SearchComicsState extends State<SearchComics>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: TextField(
-          controller: _searchController,
-          textAlignVertical: TextAlignVertical.center,
-          decoration: InputDecoration(
-            hintText: '搜索',
-            border: InputBorder.none,
-            suffixIcon: IconButton(
-              onPressed: () {
-                if (_searchController.text.isEmpty) {
-                  context.pop();
-                } else {
-                  _searchController.clear();
-                }
-              },
-              icon: const Icon(Icons.close),
-            ),
+    final keyword = _searchController.text;
+    return MiuixPageScaffold(
+      title: '搜索',
+      subtitle: keyword.isEmpty ? '查找漫画、作者与标签' : keyword,
+      content: (context, scaffoldPadding) {
+        final listPadding = EdgeInsets.fromLTRB(
+          scaffoldPadding.left + HkLayout.pageHorizontal,
+          scaffoldPadding.top + 8,
+          scaffoldPadding.right + HkLayout.pageHorizontal,
+          scaffoldPadding.bottom + 24,
+        );
+        final header = _buildHeader(context);
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 840),
+            child: switch (_handler.state) {
+              RequestState(:final data) when data != null => CommonTMIList(
+                safeArea: false,
+                padding: listPadding,
+                header: header,
+                controller: pagination ? null : scrollController,
+                comics: context.filtered(data.comics.docs),
+                emptyPage: pagination
+                    ? ComicPagePrompt(
+                        isPageBlocked: data.comics.docs.isNotEmpty,
+                        onLoadMore: _page < data.comics.pages ? loadMore : null,
+                      )
+                    : null,
+                pageSelectorBuilder: pagination
+                    ? (context) => PageSelector(
+                        currentPage: _page,
+                        pages: data.comics.pages,
+                        onPageChange: _onPageChange,
+                      )
+                    : null,
+                footerBuilder: pagination
+                    ? null
+                    : (context) => CommonPaginationFooter(
+                        loading: _handler.state.loading,
+                        isPageBlocked:
+                            _currentPageDocs.isNotEmpty &&
+                            context.filtered(_currentPageDocs).isEmpty,
+                        onLoadMore: _page < data.comics.pages ? loadMore : null,
+                      ),
+              ),
+              Error(:final error) => ListView(
+                padding: listPadding,
+                children: [
+                  header,
+                  SizedBox(
+                    height: 280,
+                    child: ErrorPage(
+                      errorMessage: error.toString(),
+                      onRetry: _handler.refresh,
+                    ),
+                  ),
+                ],
+              ),
+              _ => ListView(
+                padding: listPadding,
+                children: [
+                  header,
+                  const SizedBox(height: 280, child: MiuixLoadingView()),
+                ],
+              ),
+            },
           ),
-          onSubmitted: (value) {
-            if (value.isNotEmpty) {
-              context.read<SearchProvider>().add(value);
-              _onPageChange(1);
-            }
-          },
-        ),
-        actions: [
-          IconButton(
-            tooltip: '筛选',
-            icon: const Icon(Icons.filter_list),
-            onPressed: _buildFilterPanel,
-          ),
-        ],
-      ),
-      body: switch (_handler.state) {
-        RequestState(:final data) when data != null => CommonTMIList(
-          controller: pagination ? null : scrollController,
-          comics: context.filtered(data.comics.docs),
-          emptyPage: pagination
-              ? ComicPagePrompt(
-                  isPageBlocked: data.comics.docs.isNotEmpty,
-                  onLoadMore: _page < data.comics.pages ? loadMore : null,
-                )
-              : null,
-          pageSelectorBuilder: pagination
-              ? (context) => PageSelector(
-                  currentPage: _page,
-                  pages: data.comics.pages,
-                  onPageChange: _onPageChange,
-                )
-              : null,
-          footerBuilder: pagination
-              ? null
-              : (context) => CommonPaginationFooter(
-                  loading: _handler.state.loading,
-                  isPageBlocked:
-                      _currentPageDocs.isNotEmpty &&
-                      context.filtered(_currentPageDocs).isEmpty,
-                  onLoadMore: _page < data.comics.pages ? loadMore : null,
-                ),
-        ),
-        Error(:final error) => ErrorPage(
-          errorMessage: error.toString(),
-          onRetry: _handler.refresh,
-        ),
-        _ => const Center(child: CircularProgressIndicator()),
+        );
       },
     );
   }
 
+  Widget _buildHeader(BuildContext context) {
+    final colors = context.miuixColors;
+    final filtering = _sortType != ComicSortType.dd || _categories.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: HakaSearchField(
+              controller: _searchController,
+              label: '搜索',
+              onSubmitted: (value) {
+                if (value.isNotEmpty) {
+                  context.read<SearchProvider>().add(value);
+                  _onPageChange(1);
+                }
+              },
+            ),
+          ),
+          const SizedBox(width: 10),
+          Semantics(
+            label: '筛选',
+            button: true,
+            child: MiuixIconButton(
+              onPressed: _buildFilterPanel,
+              minWidth: 48,
+              minHeight: 48,
+              cornerRadius: 24,
+              backgroundColor: filtering
+                  ? colors.primary
+                  : colors.surfaceContainerHigh,
+              child: MiuixIcon(
+                vector: AppIcons.filter,
+                size: 22,
+                tint: filtering ? colors.onPrimary : colors.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _buildFilterPanel() {
-    showDialog(
+    showMiuixBottomSheet<void>(
       context: context,
-      builder: (context) {
-        return FilterPanel(
-          sortType: _sortType,
-          categories: _categories,
-          onFilter: _onFilter,
-        );
-      },
+      title: '筛选',
+      maxWidth: 560,
+      builder: (_) => FilterPanel(
+        sortType: _sortType,
+        categories: _categories,
+        onFilter: _onFilter,
+      ),
     );
   }
 

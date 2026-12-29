@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/config/setup_config.dart';
 import 'package:haka_comic/utils/extension.dart';
 
@@ -13,18 +14,26 @@ class Loader {
     isShowing = true;
     _entry = OverlayEntry(
       builder: (context) {
+        final colors = context.miuixColors;
         return Stack(
           children: [
-            const ModalBarrier(dismissible: false, color: Colors.transparent),
+            const ModalBarrier(dismissible: false, color: Color(0x00000000)),
             Center(
-              child: Container(
-                width: 70,
-                height: 70,
-                decoration: BoxDecoration(
-                  color: context.colorScheme.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(10),
+              child: MiuixSurface(
+                color: colors.surfaceContainer,
+                contentColor: colors.onSurfaceContainer,
+                cornerRadius: 16,
+                shadowElevation: 12,
+                child: const SizedBox(
+                  width: 70,
+                  height: 70,
+                  child: Center(
+                    child: MiuixCircularProgressIndicator(
+                      size: 28,
+                      strokeWidth: 3,
+                    ),
+                  ),
                 ),
-                child: const Center(child: CircularProgressIndicator()),
               ),
             ),
           ],

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/views/comics/common_pagination_footer.dart';
 import 'package:haka_comic/views/comics/tmi_list.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,7 +61,7 @@ void main() {
       isPageBlocked: true,
       onLoadMore: () {},
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(MiuixCircularProgressIndicator), findsOneWidget);
     expect(find.text('加载下一页'), findsNothing);
     expect(find.text('本页漫画已全部被屏蔽'), findsNothing);
   });

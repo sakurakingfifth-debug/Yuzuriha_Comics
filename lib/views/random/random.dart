@@ -1,6 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/providers/block_provider.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comics/common_tmi_list.dart';
@@ -28,22 +29,55 @@ class _RandomState extends State<Random> with RequestMixin {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('随机本子')),
-      body: switch (_handler.state) {
-        Success(:final data) => CommonTMIList(
-          comics: context.filtered(data.comics),
+    return MiuixPageScaffold(
+      title: '随机本子',
+      subtitle: '试试手气，发现一部没看过的作品',
+      actions: [
+        MiuixTopBarAction(
+          icon: AppIcons.refresh,
+          tooltip: '换一批',
+          semanticLabel: '换一批',
+          onPressed: _handler.state.loading ? null : () => _handler.refresh(),
         ),
-        Error(:final error) => ErrorPage(
-          errorMessage: error.toString(),
-          onRetry: _handler.refresh,
-        ),
-        _ => const Center(child: CircularProgressIndicator()),
+      ],
+      content: (context, padding) {
+        final listPadding = EdgeInsets.fromLTRB(
+          padding.left + HkLayout.pageHorizontal,
+          padding.top + 8,
+          padding.right + HkLayout.pageHorizontal,
+          padding.bottom + 24,
+        );
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 840),
+            child: switch (_handler.state) {
+              Success(:final data) => CommonTMIList(
+                safeArea: false,
+                padding: listPadding,
+                comics: context.filtered(data.comics),
+              ),
+              Error(:final error) => ListView(
+                padding: listPadding,
+                children: [
+                  SizedBox(
+                    height: 300,
+                    child: ErrorPage(
+                      errorMessage: error.toString(),
+                      onRetry: _handler.refresh,
+                    ),
+                  ),
+                ],
+              ),
+              _ => ListView(
+                padding: listPadding,
+                children: const [
+                  SizedBox(height: 300, child: MiuixLoadingView()),
+                ],
+              ),
+            },
+          ),
+        );
       },
-      floatingActionButton: FloatingActionButton(
-        onPressed: _handler.state.loading ? null : () => _handler.refresh(),
-        child: const Icon(Icons.refresh),
-      ),
     );
   }
 }

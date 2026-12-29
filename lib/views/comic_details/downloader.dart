@@ -1,7 +1,10 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:haka_comic/database/download_task_helper.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
+import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/download/background_downloader.dart';
 import 'package:haka_comic/widgets/toast.dart';
 
@@ -71,86 +74,103 @@ class _DownloaderState extends State<Downloader> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('下载'),
-        leading: BackButton(
-          onPressed: () =>
-              Navigator.of(context, rootNavigator: true).maybePop(),
-        ),
-      ),
-      body: ListView.builder(
-        itemCount: widget.chapters.length,
-        itemBuilder: (context, index) {
-          final chapter = widget.chapters[index];
-          final isDownloaded = downloadedChapterIds.contains(chapter.uid);
-          final selected = selectedChapters.contains(chapter);
-          return ListTile(
-            enabled: !isDownloaded,
-            title: Text(chapter.title),
-            trailing: Checkbox(
-              value: selected || isDownloaded,
-              onChanged: isDownloaded
-                  ? null
-                  : (bool? value) {
-                      setState(() {
-                        if (value == true) {
-                          selectedChapters.add(chapter);
-                        } else {
-                          selectedChapters.remove(chapter);
-                        }
-                      });
-                    },
+    final colors = context.miuixColors;
+    final canDownloadChapters = widget.chapters
+        .where((chapter) => !downloadedChapterIds.contains(chapter.uid))
+        .toList();
+
+    return MiuixPageScaffold(
+      title: '下载',
+      subtitle: widget.downloadComic.title,
+      bottomBar: ColoredBox(
+        color: colors.surface,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              HkLayout.pageHorizontal,
+              8,
+              HkLayout.pageHorizontal,
+              12,
             ),
-            onTap: () {
-              setState(() {
-                if (selected) {
-                  selectedChapters.remove(chapter);
-                } else {
-                  selectedChapters.add(chapter);
-                }
-              });
-            },
-          );
-        },
-      ),
-      persistentFooterButtons: [
-        Row(
-          spacing: 8,
-          children: [
-            Expanded(
-              child: Builder(
-                builder: (context) {
-                  final canDownloadChapters = widget.chapters
-                      .where(
-                        (chapter) =>
-                            !downloadedChapterIds.contains(chapter.uid),
-                      )
-                      .toList();
-                  return TextButton(
+            child: Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: MiuixButton(
                     onPressed: canDownloadChapters.isNotEmpty
                         ? () {
                             startDownload(canDownloadChapters);
                           }
                         : null,
+                    cornerRadius: 16,
+                    minHeight: 52,
+                    insideMargin: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 15,
+                    ),
                     child: const Text('下载全部'),
-                  );
-                },
-              ),
+                  ),
+                ),
+                Expanded(
+                  child: MiuixPrimaryButton(
+                    onPressed: selectedChapters.isNotEmpty
+                        ? () {
+                            startDownload(selectedChapters);
+                          }
+                        : null,
+                    child: const Text('下载所选'),
+                  ),
+                ),
+              ],
             ),
-            Expanded(
-              child: FilledButton(
-                onPressed: selectedChapters.isNotEmpty
-                    ? () {
-                        startDownload(selectedChapters);
-                      }
-                    : null,
-                child: const Text('下载所选'),
-              ),
-            ),
-          ],
+          ),
         ),
-      ],
+      ),
+      content: (context, padding) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 840),
+          child: ListView.separated(
+            padding: EdgeInsets.fromLTRB(
+              padding.left + HkLayout.pageHorizontal,
+              padding.top + 8,
+              padding.right + HkLayout.pageHorizontal,
+              padding.bottom + 20,
+            ),
+            itemCount: widget.chapters.length,
+            separatorBuilder: (context, index) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final chapter = widget.chapters[index];
+              final isDownloaded = downloadedChapterIds.contains(chapter.uid);
+              final selected = selectedChapters.contains(chapter);
+              return MiuixCard(
+                cornerRadius: HkLayout.cardRadius,
+                child: MiuixCheckboxPreference(
+                  title: chapter.title,
+                  value: selected || isDownloaded,
+                  enabled: !isDownloaded,
+                  checkboxLocation: MiuixCheckboxLocation.end,
+                  insideMargin: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  onChanged: isDownloaded
+                      ? null
+                      : (value) {
+                          setState(() {
+                            if (value) {
+                              selectedChapters.add(chapter);
+                            } else {
+                              selectedChapters.remove(chapter);
+                            }
+                          });
+                        },
+                ),
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }

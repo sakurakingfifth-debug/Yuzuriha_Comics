@@ -1,11 +1,12 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/database/local_favorites_helper.dart';
 import 'package:haka_comic/network/models.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
-import 'package:haka_comic/widgets/error_page.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
 
 class LocalFolders extends StatefulWidget {
@@ -89,25 +90,38 @@ class _LocalFoldersState extends State<LocalFolders> with RequestMixin {
   ];
 
   Future<void> _createFolder() async {
-    final name = await showDialog<String>(
+    final name = await showMiuixDialog<String>(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         String name = '';
-        return AlertDialog(
-          title: const Text('新建收藏夹'),
-          content: TextField(
+        return MiuixDialogCard(
+          title: '新建收藏夹',
+          content: MiuixTextField(
             autofocus: true,
-            decoration: const InputDecoration(hintText: '输入收藏夹名称'),
+            singleLine: true,
+            label: '输入收藏夹名称',
+            useLabelAsPlaceholder: true,
             onChanged: (value) => name = value,
-            onSubmitted: (value) => context.pop(value),
+            onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
           ),
-          actions: [
-            TextButton(onPressed: () => context.pop(), child: const Text('取消')),
-            TextButton(
-              onPressed: () => context.pop(name),
-              child: const Text('新建'),
-            ),
-          ],
+          actions: Row(
+            children: [
+              Expanded(
+                child: MiuixTextButton(
+                  '取消',
+                  minHeight: 52,
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: MiuixPrimaryButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(name),
+                  child: const Text('新建'),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -121,25 +135,41 @@ class _LocalFoldersState extends State<LocalFolders> with RequestMixin {
     _getFoldersHandler.refresh();
   }
 
-  Widget _header() {
+  Widget _header(BuildContext context) {
     final busy = _createFolderHandler.state.loading;
+    final colors = context.miuixColors;
+    final iconColor = busy ? colors.disabledOnSurface : colors.onSurface;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.fromLTRB(16, 4, 10, 4),
       child: Row(
         children: [
-          const SizedBox(width: 6),
-          Text('收藏夹', style: context.textTheme.titleMedium),
-          const Spacer(),
-          IconButton(
-            tooltip: '刷新',
-            onPressed: busy ? null : _retry,
-            icon: const Icon(Icons.refresh),
+          Expanded(
+            child: MiuixText(
+              '收藏夹',
+              style: context.miuixText.title4.copyWith(
+                color: colors.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
-          IconButton(
-            tooltip: '新建收藏夹',
+          MiuixIconButton(
+            onPressed: busy ? null : _retry,
+            child: MiuixIcon(
+              vector: AppIcons.refresh,
+              size: 22,
+              tint: iconColor,
+              contentDescription: '刷新',
+            ),
+          ),
+          MiuixIconButton(
             onPressed: busy ? null : _createFolder,
-            icon: const Icon(Icons.add),
+            child: MiuixIcon(
+              vector: AppIcons.add,
+              size: 22,
+              tint: iconColor,
+              contentDescription: '新建收藏夹',
+            ),
           ),
         ],
       ),
@@ -151,49 +181,57 @@ class _LocalFoldersState extends State<LocalFolders> with RequestMixin {
     required VoidCallback onTap,
   }) {
     final enabled = !_toggleFolderHandler.state.loading;
-    return Tooltip(
-      message: folder.name,
-      child: ListTile(
-        enabled: enabled,
-        title: Text(
-          folder.name,
-          style: context.textTheme.titleSmall,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+    final colors = context.miuixColors;
+    return MiuixTooltipBox(
+      tooltip: (context, scope) =>
+          MiuixPlainTooltip(scope: scope, child: Text(folder.name)),
+      child: MiuixCard(
+        cornerRadius: HkLayout.cardRadius,
+        child: MiuixBasicComponent(
+          title: folder.name,
+          summary: '漫画：${folder.comicCount}',
+          startAction: Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: MiuixIcon(
+              vector: AppIcons.folder,
+              size: 26,
+              tint: colors.onSurfaceVariantSummary,
+            ),
+          ),
+          endActions: [
+            MiuixCheckbox(value: folder.favorited, onChanged: (_) => onTap()),
+          ],
+          insideMargin: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 12,
+          ),
+          onClick: enabled ? onTap : null,
+          enabled: enabled,
         ),
-        subtitle: Text('漫画：${folder.comicCount}'),
-        leading: Icon(
-          Icons.folder,
-          size: 36,
-          color: context.colorScheme.primary,
-        ),
-        trailing: Checkbox(value: folder.favorited, onChanged: (_) => onTap()),
-        onTap: onTap,
       ),
     );
   }
 
   Widget _buildFolders(List<LocalFolderWithFavorited> folders) {
     if (folders.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 10,
-          children: [
-            const Text('没有收藏夹，新建一个？'),
-            TextButton(
-              onPressed: _createFolderHandler.state.loading
-                  ? null
-                  : _createFolder,
-              child: const Text('新建'),
-            ),
-          ],
-        ),
+      return MiuixStatusView(
+        compact: true,
+        icon: AppIcons.folder,
+        message: '没有收藏夹，新建一个？',
+        actionLabel: '新建',
+        onAction: _createFolderHandler.state.loading ? null : _createFolder,
       );
     }
 
-    return ListView.builder(
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(
+        HkLayout.pageHorizontal,
+        8,
+        HkLayout.pageHorizontal,
+        8,
+      ),
       itemCount: folders.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final folder = folders[index];
         return _folderTile(
@@ -213,32 +251,36 @@ class _LocalFoldersState extends State<LocalFolders> with RequestMixin {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: switch (_getFoldersHandler.state) {
-        Success(:final data) => Column(
-          children: [
-            _header(),
-            const Divider(height: 1),
-            Expanded(child: _buildFolders(data)),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-              child: Text(
-                '勾选可将《${widget.comic.title}》加入/移除对应收藏夹',
-                style: context.textTheme.bodySmall?.copyWith(
-                  color: context.colorScheme.outline,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+    return switch (_getFoldersHandler.state) {
+      Success(:final data) => Column(
+        children: [
+          _header(context),
+          Expanded(child: _buildFolders(data)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: MiuixText(
+              '勾选可将《${widget.comic.title}》加入/移除对应收藏夹',
+              style: context.miuixText.footnote1.copyWith(
+                color: context.miuixColors.outline,
               ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-          ],
+          ),
+        ],
+      ),
+      Error(:final error) => SizedBox(
+        height: 300,
+        child: MiuixStatusView(
+          compact: true,
+          icon: AppIcons.infoCircle,
+          title: '加载失败',
+          message: error.toString(),
+          actionLabel: '重新加载',
+          onAction: _retry,
         ),
-        Error(:final error) => ErrorPage(
-          errorMessage: error.toString(),
-          onRetry: _retry,
-        ),
-        _ => const Center(child: CircularProgressIndicator()),
-      },
-    );
+      ),
+      _ => const SizedBox(height: 220, child: MiuixLoadingView()),
+    };
   }
 }

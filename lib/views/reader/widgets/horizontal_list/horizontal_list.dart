@@ -1,8 +1,10 @@
 import 'dart:io';
+
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/database/images_helper.dart';
 import 'package:haka_comic/network/models.dart';
@@ -14,6 +16,7 @@ import 'package:haka_comic/views/reader/providers/reader_provider.dart';
 import 'package:haka_comic/views/reader/utils/utils.dart';
 import 'package:haka_comic/views/reader/widgets/reader_image.dart';
 import 'package:haka_comic/widgets/retry_for_image.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 
@@ -155,10 +158,13 @@ class _HorizontalListState extends State<HorizontalList> with ComicListMixin {
               readMode.isDoublePage ? doubleCacheWidth : singleCacheWidth,
             );
 
+            final colors = context.miuixColors;
+            final background = context.miuix.brightness == Brightness.dark
+                ? colors.background
+                : colors.surface;
+
             return PhotoViewGallery.builder(
-              backgroundDecoration: BoxDecoration(
-                color: context.colorScheme.surfaceContainerLowest,
-              ),
+              backgroundDecoration: BoxDecoration(color: background),
               scrollPhysics: const BouncingScrollPhysics(),
               itemCount: pageCount,
               pageController: context.reader.pageController,
@@ -189,13 +195,19 @@ class _HorizontalListState extends State<HorizontalList> with ComicListMixin {
                     filterQuality: FilterQuality.medium,
                     errorBuilder: (context, error, stackTrace, retry) {
                       return Center(
-                        child: IconButton(
+                        child: MiuixIconButton(
                           onPressed: () async {
                             await _evictImage(item);
                             if (!mounted) return;
                             retry();
                           },
-                          icon: const Icon(Icons.refresh),
+                          backgroundColor:
+                              context.miuixColors.secondaryContainer,
+                          child: MiuixIcon(
+                            icon: Icons.refresh,
+                            size: 22,
+                            tint: context.miuixColors.primary,
+                          ),
                         ),
                       );
                     },
@@ -225,14 +237,18 @@ class _HorizontalListState extends State<HorizontalList> with ComicListMixin {
               loadingBuilder: (context, event) {
                 final bytes = event?.cumulativeBytesLoaded ?? 0;
                 final value = computeProgress(bytes);
+                final progressColors = context.miuixColors;
                 return Center(
-                  child: CircularProgressIndicator(
-                    value: value,
+                  child: MiuixCircularProgressIndicator(
+                    progress: value,
+                    size: 28,
                     strokeWidth: 3,
-                    constraints: BoxConstraints.tight(const Size(28, 28)),
-                    backgroundColor: Colors.grey.shade300,
-                    color: context.colorScheme.primary,
-                    strokeCap: StrokeCap.round,
+                    colors: MiuixProgressIndicatorColors(
+                      foregroundColor: progressColors.primary,
+                      disabledForegroundColor:
+                          progressColors.disabledPrimarySlider,
+                      backgroundColor: progressColors.secondaryContainer,
+                    ),
                   ),
                 );
               },

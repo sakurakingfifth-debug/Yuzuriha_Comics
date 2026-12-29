@@ -1,15 +1,20 @@
 import 'dart:io' show File, Directory;
+
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/database/history_helper.dart';
 import 'package:haka_comic/database/images_helper.dart';
 import 'package:haka_comic/database/local_favorites_helper.dart';
 import 'package:haka_comic/database/read_record_helper.dart';
 import 'package:haka_comic/rust/api/compress.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/common.dart';
+import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
-import 'package:haka_comic/widgets/button.dart';
+import 'package:haka_comic/views/settings/settings_page_scaffold.dart';
+import 'package:haka_comic/views/settings/widgets/block.dart';
 import 'package:haka_comic/widgets/toast.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:webdav_client/webdav_client.dart' hide File;
@@ -150,74 +155,110 @@ class _WebDAVState extends State<WebDAV> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('WebDAV')),
-      body: Center(
+    final colors = context.miuixColors;
+    final text = context.miuixText;
+    return SettingsPageScaffold(
+      title: 'WebDAV',
+      content: (padding) => Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
+          constraints: const BoxConstraints(maxWidth: 480),
           child: ListView(
-            padding: const EdgeInsets.all(12),
+            padding: settingsPagePadding(padding),
             children: [
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: 'URL',
-                  hintText: '例如：https://example.com/webdav',
-                  border: OutlineInputBorder(),
-                ),
+              MiuixTextField(
                 controller: _urlController,
+                singleLine: true,
+                label: 'URL',
+                useLabelAsPlaceholder: true,
                 onChanged: (_) => save(),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: '用户名',
-                  border: OutlineInputBorder(),
+                insideMargin: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
                 ),
-                controller: _usernameController,
-                onChanged: (_) => save(),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                decoration: InputDecoration(
-                  labelText: '密码',
-                  border: const OutlineInputBorder(),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                    ),
-                    onPressed: () {
-                      setState(() => _obscurePassword = !_obscurePassword);
-                    },
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+                child: MiuixText(
+                  '例如：https://example.com/webdav',
+                  style: text.footnote2.copyWith(
+                    color: colors.onSurfaceVariantSummary,
                   ),
                 ),
-                controller: _passwordController,
-                obscureText: _obscurePassword,
-                onChanged: (_) => save(),
               ),
-              const SizedBox(height: 12),
-              RadioGroup(
-                groupValue: _actionType,
-                onChanged: (value) {
-                  setState(() {
-                    _actionType = value!;
-                  });
-                },
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('操作'),
-                    Radio(value: ActionType.upload),
-                    Text('上传'),
-                    SizedBox(width: 12),
-                    Radio(value: ActionType.download),
-                    Text('下载'),
-                  ],
+              const SizedBox(height: HkLayout.cardGap),
+              MiuixTextField(
+                controller: _usernameController,
+                singleLine: true,
+                label: '用户名',
+                useLabelAsPlaceholder: true,
+                onChanged: (_) => save(),
+                insideMargin: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
                 ),
               ),
-              const SizedBox(height: 12),
-              Button.filled(
+              const SizedBox(height: HkLayout.cardGap),
+              MiuixTextField(
+                controller: _passwordController,
+                singleLine: true,
+                label: '密码',
+                useLabelAsPlaceholder: true,
+                obscureText: _obscurePassword,
+                onChanged: (_) => save(),
+                trailingIcon: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Semantics(
+                    label: _obscurePassword ? '显示密码' : '隐藏密码',
+                    button: true,
+                    child: MiuixIconButton(
+                      onPressed: () {
+                        setState(() => _obscurePassword = !_obscurePassword);
+                      },
+                      child: MiuixIcon(
+                        vector: _obscurePassword
+                            ? MiuixIcons.os4.hide
+                            : MiuixIcons.os4.show,
+                        size: 22,
+                        tint: colors.onSurfaceVariantSummary,
+                      ),
+                    ),
+                  ),
+                ),
+                insideMargin: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+              ),
+              const SizedBox(height: HkLayout.cardGap + 8),
+              Block(
+                title: '操作',
+                children: [
+                  MiuixRadioButtonPreference(
+                    title: '上传',
+                    selected: _actionType == ActionType.upload,
+                    onClick: () {
+                      setState(() => _actionType = ActionType.upload);
+                    },
+                    insideMargin: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                  ),
+                  MiuixRadioButtonPreference(
+                    title: '下载',
+                    selected: _actionType == ActionType.download,
+                    onClick: () {
+                      setState(() => _actionType = ActionType.download);
+                    },
+                    insideMargin: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: HkLayout.cardGap + 8),
+              MiuixPrimaryButton(
                 onPressed: connectWebDAV,
                 isLoading: _loading,
                 child: const Text('继续'),

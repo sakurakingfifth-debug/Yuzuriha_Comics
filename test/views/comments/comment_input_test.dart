@@ -1,10 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comments/comment_input.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart'
+    show MaterialPageRoute, Scaffold, showModalBottomSheet;
+
+import '../../helpers/miuix_test_host.dart';
 
 void main() {
   late Completer<void> pending;
@@ -14,7 +19,7 @@ void main() {
     pending = Completer<void>();
     requests = [];
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: Text('details'))),
+      miuixTestApp(home: const Scaffold(body: Text('details'))),
     );
     final context = tester.element(find.text('details'));
     Navigator.of(context).push(
@@ -35,7 +40,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'hello');
+    expect(find.byType(MiuixTextField), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), 'hello');
     await tester.pump();
   }
 

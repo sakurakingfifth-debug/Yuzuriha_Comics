@@ -1,8 +1,13 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 
-import 'package:dynamic_color/dynamic_color.dart';
+// flutter_miuix builds on the SDK's legacy Material primitives (for example
+// MiuixTextField uses flutter/material.dart's TextField). Keep an importer
+// prefix so the legacy Material ancestor can coexist with material_ui.
+import 'package:flutter/material.dart' as legacy;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_transitions/go_transitions.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/config/setup_config.dart';
@@ -15,11 +20,12 @@ import 'package:haka_comic/providers/theme_mode_provider.dart';
 import 'package:haka_comic/providers/user_provider.dart';
 import 'package:haka_comic/router/app_router.dart';
 import 'package:haka_comic/startup_prepare.dart';
+import 'package:haka_comic/ui/haka_miuix_theme.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/common.dart' show isDesktop, isMacOS;
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/about/about.dart';
-import 'package:haka_comic/widgets/button.dart';
 import 'package:haka_comic/widgets/global_mouse_back_listener.dart';
 import 'package:nativeapi/nativeapi.dart' as native;
 import 'package:provider/provider.dart';
@@ -196,80 +202,48 @@ class _AppState extends State<App> with RequestMixin {
     }
   }
 
-  ColorScheme _generateColorScheme(
-    Color primaryColor, [
-    Brightness? brightness,
-  ]) {
-    final ColorScheme newScheme = ColorScheme.fromSeed(
-      seedColor: primaryColor,
-      brightness: brightness ?? Brightness.light,
-    );
-
-    return newScheme.harmonized();
-  }
-
-  ThemeData getTheme(ColorScheme colorScheme, [Brightness? brightness]) =>
-      ThemeData(
-        colorScheme: colorScheme,
-        brightness: brightness,
-        fontFamily: '霞鹜文楷',
-        fontFamilyFallback: [
-          'Segoe UI Variable',
-          'Segoe UI',
-          'PingFang SC',
-          'Noto Sans SC',
-          'Noto Sans TC',
-          'Noto Sans',
-          'Microsoft YaHei',
-          'Arial',
-          'sans-serif',
-        ],
-        appBarTheme: AppBarTheme(
-          scrolledUnderElevation: 0,
-          surfaceTintColor: Colors.transparent,
-          backgroundColor: colorScheme.surface,
-        ),
-        pageTransitionsTheme: const PageTransitionsTheme(
-          builders: {
-            TargetPlatform.windows: GoTransitions.fade,
-            TargetPlatform.android: PredictiveBackPageTransitionsBuilder(
-              allowSnapshotting: false,
-            ),
-            TargetPlatform.iOS: GoTransitions.cupertino,
-            TargetPlatform.macOS: GoTransitions.fade,
-            TargetPlatform.linux: GoTransitions.fade,
-          },
-        ),
-      );
+  static const _pageTransitions = PageTransitionsTheme(
+    builders: {
+      TargetPlatform.windows: GoTransitions.fade,
+      TargetPlatform.android: PredictiveBackPageTransitionsBuilder(
+        allowSnapshotting: false,
+      ),
+      TargetPlatform.iOS: GoTransitions.cupertino,
+      TargetPlatform.macOS: GoTransitions.fade,
+      TargetPlatform.linux: GoTransitions.fade,
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
     final themeMode = context.themeModeSelector((p) => p.themeMode);
     final themeColor = context.themeColorSelector((p) => p.themeColor);
-    return DynamicColorBuilder(
-      builder: (light, dark) {
-        final ColorScheme lightScheme, darkScheme;
-        final Color primary;
-        if (themeColor.title != 'System' || light == null || dark == null) {
-          primary = themeColor.color;
-        } else {
-          primary = light.primary;
-        }
-        lightScheme = _generateColorScheme(primary);
-        darkScheme = _generateColorScheme(primary, Brightness.dark);
-        return MaterialApp.router(
-          title: "HaKa Comic",
-          routerConfig: appRouter,
-          theme: getTheme(lightScheme),
-          darkTheme: getTheme(darkScheme, Brightness.dark),
-          themeMode: themeMode.mode,
-          debugShowCheckedModeBanner: false,
-          scaffoldMessengerKey: scaffoldMessengerKey,
-          builder: (context, child) {
-            final canUseGlobalBack = !AppConf().needAuth || isAuthorized;
-
-            // ignore: deprecated_member_use
-            return MaterialUiCompatibilityBridge(
+    return MaterialApp.router(
+      title: 'Yuzuriha  Comics',
+      routerConfig: appRouter,
+      theme: hakaThemeFromMiuix(
+        MiuixThemeData.light(),
+        pageTransitionsTheme: _pageTransitions,
+      ),
+      darkTheme: hakaThemeFromMiuix(
+        MiuixThemeData.dark(),
+        pageTransitionsTheme: _pageTransitions,
+      ),
+      themeMode: themeMode.mode,
+      debugShowCheckedModeBanner: false,
+      builder: (context, child) {
+        final canUseGlobalBack = !AppConf().needAuth || isAuthorized;
+        return HakaMiuixThemeHost(
+          themeMode: themeMode,
+          themeColor: themeColor,
+          pageTransitionsTheme: _pageTransitions,
+          // MiuixTextField / tooltips use the SDK's legacy Material primitives.
+          // The compatibility bridge provides their legacy Theme; a transparent
+          // legacy Material ancestor satisfies debugCheckHasMaterial without
+          // drawing a Material surface anywhere in the UI.
+          child: MaterialUiCompatibilityBridge(
+            child: legacy.Material(
+              type: legacy.MaterialType.transparency,
               child: GlobalMouseBackListener(
                 navigatorKey: navigatorKey,
                 enabled: canUseGlobalBack,
@@ -278,18 +252,22 @@ class _AppState extends State<App> with RequestMixin {
                     Positioned.fill(child: _SystemUiProvider(child!)),
                     if (AppConf().needAuth && !isAuthorized)
                       Positioned.fill(
-                        child: Material(
-                          child: Container(
-                            color: context.colorScheme.surface,
+                        child: ColoredBox(
+                          color: context.miuixColors.surface,
+                          child: Center(
                             child: Column(
+                              mainAxisSize: MainAxisSize.min,
                               spacing: 20,
-                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Text(
+                                MiuixText(
                                   '需要进行身份验证以访问应用程序',
-                                  style: TextStyle(fontSize: 18),
+                                  textAlign: TextAlign.center,
+                                  style: context.miuixText.title4.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                                Button.filled(
+                                MiuixPrimaryButton(
+                                  expanded: false,
                                   isLoading: isVerifying,
                                   onPressed: auth,
                                   child: const Text('验证'),
@@ -302,8 +280,8 @@ class _AppState extends State<App> with RequestMixin {
                   ],
                 ),
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );

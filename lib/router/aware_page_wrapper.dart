@@ -1,7 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
-typedef RouteAwarePageBuilder =
-    Widget Function(BuildContext context, bool completed);
+typedef RouteAwarePageBuilder = Widget Function(
+  BuildContext context,
+  bool completed,
+);
 
 class RouteAwarePageWrapper extends StatefulWidget {
   final RouteAwarePageBuilder builder;

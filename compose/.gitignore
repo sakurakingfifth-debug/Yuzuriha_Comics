@@ -1,0 +1,12 @@
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+key.properties
+release-signing.properties
+*.jks
+*.keystore
+captures/
+.idea/
+*.iml

@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/utils/extension.dart';
 
 class CommentListFooter extends StatelessWidget {
@@ -12,11 +13,13 @@ class CommentListFooter extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 16),
       child: Center(
         child: loading
-            ? CircularProgressIndicator(
-                constraints: BoxConstraints.tight(const Size(28, 28)),
-                strokeWidth: 3,
-              )
-            : Text('没有更多数据了', style: context.textTheme.bodySmall),
+            ? const MiuixCircularProgressIndicator(size: 28, strokeWidth: 3)
+            : MiuixText(
+                '没有更多数据了',
+                style: context.miuixText.footnote1.copyWith(
+                  color: context.miuixColors.onSurfaceVariantSummary,
+                ),
+              ),
       ),
     );
   }

@@ -1,5 +1,8 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/network/http.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
+import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comments/comment_icon.dart';
@@ -48,11 +51,16 @@ class _ThumbUpState extends State<ThumbUp> with RequestMixin {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.miuixColors;
     return CommentIcon(
       onTap: () => _handler.run(widget.id),
       count: _likesCount,
       loading: _handler.state.loading,
-      icon: Icon(_isLiked ? Icons.thumb_up : Icons.thumb_up_outlined, size: 16),
+      icon: MiuixIcon(
+        vector: _isLiked ? AppIcons.favoritesFill : AppIcons.favorites,
+        size: 17,
+        tint: _isLiked ? colors.primary : colors.onSurfaceVariantSummary,
+      ),
     );
   }
 }

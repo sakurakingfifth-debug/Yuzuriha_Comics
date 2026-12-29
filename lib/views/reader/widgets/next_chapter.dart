@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:haka_comic/utils/extension.dart';
 import 'package:haka_comic/views/reader/providers/reader_provider.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:haka_comic/views/reader/widgets/reader_controls.dart';
 
 class ReaderNextChapter extends StatefulWidget {
   const ReaderNextChapter({super.key});
@@ -64,9 +66,17 @@ class _ReaderNextChapterState extends State<ReaderNextChapter> {
         scale: isShow ? 1.0 : 0.0,
         child: SizedBox.square(
           dimension: _buttonSize,
-          child: FloatingActionButton(
+          child: MiuixFloatingActionButton(
             onPressed: context.reader.goNext,
-            child: const Icon(Icons.skip_next),
+            minWidth: _buttonSize,
+            minHeight: _buttonSize,
+            containerColor: context.miuixColors.primary,
+            shadowElevation: 6,
+            child: MiuixIcon(
+              vector: ReaderIcons.forward,
+              size: 26,
+              tint: context.miuixColors.onPrimary,
+            ),
           ),
         ),
       ),
@@ -89,9 +99,7 @@ class _ReaderNextChapterState extends State<ReaderNextChapter> {
                         scale: 1.12,
                         child: CustomPaint(
                           size: const Size.square(_buttonSize),
-                          painter: _HomeOutline(
-                            Theme.of(context).colorScheme.primary,
-                          ),
+                          painter: _HomeOutline(context.miuixColors.primary),
                         ),
                       ),
                     ),

@@ -1,16 +1,16 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:haka_comic/config/app_config.dart';
 import 'package:provider/provider.dart';
 
 enum ThemeColorOption {
-  system(Colors.white, 'System'),
-  red(Colors.red, 'Red'),
-  pink(Colors.pink, 'Pink'),
-  green(Colors.green, 'Green'),
-  blue(Colors.blue, 'Blue'),
-  yellow(Colors.yellow, 'Yellow'),
-  orange(Colors.orange, 'Orange'),
-  purple(Colors.purple, 'Purple');
+  system(Color(0xFF3482FF), 'System'),
+  red(Color(0xFFFF3B30), 'Red'),
+  pink(Color(0xFFE91E63), 'Pink'),
+  green(Color(0xFF36D167), 'Green'),
+  blue(Color(0xFF3482FF), 'Blue'),
+  yellow(Color(0xFFFFB21D), 'Yellow'),
+  orange(Color(0xFFFF5722), 'Orange'),
+  purple(Color(0xFF7C4DFF), 'Purple');
 
   final Color color;
   final String title;

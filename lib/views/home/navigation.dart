@@ -1,123 +1,51 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:go_router/go_router.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/extension.dart';
-import 'package:haka_comic/utils/ui.dart';
 
-class AppNavigationBar extends StatelessWidget {
-  const AppNavigationBar({
+/// Floating glass navigation bar used by the mobile/tablet home shell.
+/// Mirrors the showcase's `GlassNavigationBar` capsule.
+class MiuixHomeNavigationBar extends StatelessWidget {
+  const MiuixHomeNavigationBar({
     super.key,
     required this.selectedIndex,
-    required this.onDestinationSelected,
+    required this.onSelected,
+    required this.backdrop,
   });
 
-  static const double _kDesktopNavigationWidth = 200;
-
   final int selectedIndex;
-  final ValueChanged<int> onDestinationSelected;
+  final ValueChanged<int> onSelected;
+  final MiuixBackdrop? backdrop;
 
-  Widget _buildMobileNavigationBar() {
-    return NavigationBar(
-      selectedIndex: selectedIndex,
-      onDestinationSelected: onDestinationSelected,
-      labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-      destinations: [
-        const NavigationDestination(
-          icon: Icon(Icons.category_outlined),
-          label: '分类',
-          selectedIcon: Icon(Icons.category),
-        ),
-        const NavigationDestination(
-          icon: Icon(Icons.person_outline),
-          label: '我的',
-          selectedIcon: Icon(Icons.person),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDesktopNavigationMenu(BuildContext context) {
-    final scheme = context.colorScheme;
-    return SizedBox(
-      width: _kDesktopNavigationWidth,
-      child: Material(
-        color: scheme.surface,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              right: BorderSide(
-                color: scheme.outlineVariant.withValues(alpha: 0.6),
-              ),
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: HkLayout.glassNavMaxWidth,
             ),
-          ),
-          child: SafeArea(
-            right: false,
-            left: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12.0),
-                  child: Center(
-                    child: Text(
-                      'HaKa Comic',
-                      style: TextStyle(
-                        color: scheme.primary,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
+            child: MiuixGlassNavigationBar(
+              backdrop: backdrop,
+              selectedIndex: selectedIndex,
+              onSelect: onSelected,
+              items: [
+                MiuixGlassNavigationItem(
+                  icon: MiuixIcon(vector: AppIcons.book, size: 27),
+                  label: '漫画',
                 ),
-                const SizedBox(height: 4),
-                _SideMenuItem(
-                  selected: selectedIndex == 0,
-                  icon: selectedIndex == 0
-                      ? Icons.category
-                      : Icons.category_outlined,
-                  label: '分类',
-                  onTap: () => onDestinationSelected(0),
+                MiuixGlassNavigationItem(
+                  icon: MiuixIcon(vector: AppIcons.search, size: 26),
+                  label: '搜索',
                 ),
-                _SideMenuItem(
-                  selected: selectedIndex == 1,
-                  icon: selectedIndex == 1
-                      ? Icons.person
-                      : Icons.person_outline,
+                MiuixGlassNavigationItem(
+                  icon: MiuixIcon(vector: AppIcons.contacts, size: 27),
                   label: '我的',
-                  onTap: () => onDestinationSelected(1),
-                ),
-                const Spacer(),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Column(
-                    spacing: 4,
-                    children: [
-                      Divider(
-                        height: 16,
-                        indent: 16,
-                        endIndent: 16,
-                        color: scheme.outlineVariant.withValues(alpha: 0.6),
-                      ),
-                      _SideMenuItem(
-                        selected: false,
-                        icon: Icons.search,
-                        label: '搜索',
-                        onTap: () => context.push('/search'),
-                      ),
-                      _SideMenuItem(
-                        selected: false,
-                        icon: Icons.notifications,
-                        label: '通知',
-                        onTap: () => context.push('/notifications'),
-                      ),
-                      _SideMenuItem(
-                        selected: false,
-                        icon: Icons.settings,
-                        label: '设置',
-                        onTap: () => context.push('/settings'),
-                      ),
-                    ],
-                  ),
                 ),
               ],
             ),
@@ -126,106 +54,106 @@ class AppNavigationBar extends StatelessWidget {
       ),
     );
   }
-
-  @override
-  Widget build(BuildContext context) {
-    return UiMode.m1(context)
-        ? _buildMobileNavigationBar()
-        : _buildDesktopNavigationMenu(context);
-  }
 }
 
-class _SideMenuItem extends StatelessWidget {
-  const _SideMenuItem({
-    required this.selected,
-    required this.icon,
-    required this.label,
-    required this.onTap,
+/// Desktop/wide-screen navigation rail (the showcase uses the same split-pane
+/// pattern with a collapsible Miuix rail beside the glass pages).
+class MiuixHomeNavigationRail extends StatefulWidget {
+  const MiuixHomeNavigationRail({
+    super.key,
+    required this.selectedIndex,
+    required this.onSelected,
   });
 
-  final bool selected;
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  State<MiuixHomeNavigationRail> createState() =>
+      _MiuixHomeNavigationRailState();
+}
+
+class _MiuixHomeNavigationRailState extends State<MiuixHomeNavigationRail> {
+  final MiuixNavigationRailState _railState = MiuixNavigationRailState(
+    initialValue: MiuixNavigationRailValue.expanded,
+  );
+
+  @override
+  void dispose() {
+    _railState.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.colorScheme;
-    final bg = selected ? scheme.secondaryContainer : Colors.transparent;
-    final fg = selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      child: Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          hoverColor: scheme.primary.withValues(alpha: 0.08),
-          child: SizedBox(
-            height: 44,
-            child: Row(
-              children: [
-                const SizedBox(width: 20),
-                Icon(icon, size: 20, color: fg),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.textTheme.titleSmall?.copyWith(
-                      color: fg,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
+    final colors = context.miuixColors;
+    final selected = widget.selectedIndex;
+    return MiuixNavigationRail(
+      state: _railState,
+      expandedWidth: 210,
+      header: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: MiuixText(
+            'Yuzuriha  Comics',
+            maxLines: 1,
+            style: context.miuixText.title3.copyWith(
+              color: colors.primary,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-class AppHeaderBar extends StatelessWidget implements PreferredSizeWidget {
-  const AppHeaderBar({super.key, required this.selectedIndex});
-
-  final int selectedIndex;
-
-  @override
-  Widget build(BuildContext context) {
-    final title = ['分类', '我的'][selectedIndex];
-    final isCategory = title == '分类';
-    final systemUiOverlayStyle = Theme.brightnessOf(context) == Brightness.light
-        ? SystemUiOverlayStyle.dark
-        : SystemUiOverlayStyle.light;
-    return AppBar(
-      title: Text(title),
-      backgroundColor: isCategory ? null : Colors.transparent,
-      systemOverlayStyle: isCategory ? null : systemUiOverlayStyle,
-      actions: [
-        IconButton(
-          onPressed: () => context.push('/search'),
-          icon: const Icon(Icons.search),
-          tooltip: '搜索',
+      children: [
+        MiuixNavigationRailItem(
+          selected: selected == 0,
+          onPressed: () => widget.onSelected(0),
+          icon: MiuixIcon(vector: AppIcons.book, size: 24),
+          label: '漫画',
         ),
-        IconButton(
+        MiuixNavigationRailItem(
+          selected: selected == 1,
+          onPressed: () => widget.onSelected(1),
+          icon: MiuixIcon(vector: AppIcons.search, size: 24),
+          label: '搜索',
+        ),
+        MiuixNavigationRailItem(
+          selected: selected == 2,
+          onPressed: () => widget.onSelected(2),
+          icon: MiuixIcon(vector: AppIcons.contacts, size: 24),
+          label: '我的',
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: MiuixHorizontalDivider(color: colors.dividerLine),
+        ),
+        MiuixNavigationRailItem(
+          selected: false,
           onPressed: () => context.push('/notifications'),
-          icon: const Icon(Icons.notifications),
-          tooltip: '通知',
+          icon: MiuixIcon(vector: AppIcons.notifications, size: 24),
+          label: '通知',
         ),
-        IconButton(
+        MiuixNavigationRailItem(
+          selected: false,
+          onPressed: () => context.push('/rank'),
+          icon: MiuixIcon(vector: AppIcons.favorites, size: 24),
+          label: '排行',
+        ),
+        MiuixNavigationRailItem(
+          selected: false,
+          onPressed: () => context.push('/downloads'),
+          icon: MiuixIcon(vector: AppIcons.download, size: 24),
+          label: '下载',
+        ),
+        MiuixNavigationRailItem(
+          selected: false,
           onPressed: () => context.push('/settings'),
-          icon: const Icon(Icons.settings),
-          tooltip: '设置',
+          icon: MiuixIcon(vector: AppIcons.settings, size: 24),
+          label: '设置',
         ),
       ],
     );
   }
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 }

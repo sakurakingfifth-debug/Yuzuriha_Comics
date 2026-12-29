@@ -1,15 +1,13 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_context_menu/flutter_context_menu.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/widgets.dart';
+import 'package:haka_comic/database/history_helper.dart';
 import 'package:haka_comic/mixin/pagination.dart';
 import 'package:haka_comic/network/models.dart';
-import 'package:haka_comic/database/history_helper.dart';
-import 'package:haka_comic/utils/common.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comics/common_tmi_list.dart';
-import 'package:haka_comic/widgets/error_page.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
 
 class History extends StatefulWidget {
@@ -85,81 +83,102 @@ class _HistoryState extends State<History> with RequestMixin, PaginationMixin {
     await _handler.run(page + 1);
   }
 
+  Future<void> _clearHistory() async {
+    final confirmed = await showMiuixConfirmDialog(
+      context: context,
+      title: '清除最近浏览',
+      message: '确定要清除最近浏览记录吗？',
+      confirmText: '确定',
+      cancelText: '取消',
+      destructive: true,
+    );
+    if (confirmed) _helper.deleteAll();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('最近浏览'),
-        actions: [
-          IconButton(
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (context) {
-                  return AlertDialog(
-                    title: const Text('清除最近浏览'),
-                    content: const Text('确定要清除最近浏览记录吗？'),
-                    actions: [
-                      TextButton(
-                        onPressed: () => context.pop(),
-                        child: const Text('取消'),
+    return MiuixPageScaffold(
+      title: '最近浏览',
+      actions: [
+        MiuixTopBarAction(
+          icon: AppIcons.delete,
+          tooltip: '清除最近浏览',
+          semanticLabel: '清除最近浏览',
+          onPressed: _clearHistory,
+        ),
+      ],
+      content: (context, padding) {
+        final listPadding = EdgeInsets.fromLTRB(
+          padding.left + HkLayout.pageHorizontal,
+          padding.top + 8,
+          padding.right + HkLayout.pageHorizontal,
+          padding.bottom + 24,
+        );
+        final state = _handler.state;
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 840),
+            child: switch (state) {
+              RequestState(:final data) when data != null =>
+                data.comics.isEmpty && !state.loading
+                    ? ListView(
+                        padding: listPadding,
+                        children: [
+                          SizedBox(
+                            height: 300,
+                            child: MiuixStatusView(
+                              message: '还没有浏览记录',
+                              icon: AppIcons.recent,
+                            ),
+                          ),
+                        ],
+                      )
+                    : CommonTMIList(
+                        safeArea: false,
+                        padding: listPadding,
+                        onSecondaryTapUp: _showContextMenu,
+                        controller: scrollController,
+                        comics: data.comics,
                       ),
-                      TextButton(
-                        onPressed: () {
-                          _helper.deleteAll();
-                          context.pop();
-                        },
-                        child: const Text('确定'),
-                      ),
-                    ],
-                  );
-                },
-              );
+              Error(:final error) => ListView(
+                padding: listPadding,
+                children: [
+                  SizedBox(
+                    height: 300,
+                    child: MiuixStatusView(
+                      title: '加载失败',
+                      message: error.toString(),
+                      icon: AppIcons.recent,
+                      actionLabel: '重新加载',
+                      onAction: _update,
+                    ),
+                  ),
+                ],
+              ),
+              _ => ListView(
+                padding: listPadding,
+                children: const [
+                  SizedBox(height: 300, child: MiuixLoadingView()),
+                ],
+              ),
             },
-            icon: const Icon(Icons.clear_all),
-            tooltip: '清除最近浏览',
           ),
-        ],
-      ),
-      body: switch (_handler.state) {
-        RequestState(:final data) when data != null => CommonTMIList(
-          onItemSelected: _onItemSelected,
-          contextMenu: menu,
-          controller: scrollController,
-          comics: data.comics,
-        ),
-        Error(:final error) => ErrorPage(
-          errorMessage: error.toString(),
-          onRetry: _update,
-        ),
-        _ => const Center(child: CircularProgressIndicator()),
+        );
       },
     );
   }
 
-  final entries = <ContextMenuEntry>[
-    MenuItem(
-      label: Text(
-        '复制标题',
-        style: TextStyle(fontFamily: isLinux ? 'HarmonyOS Sans' : null),
-      ),
-      icon: const Icon(Icons.copy),
-      value: 'copy',
-    ),
-    MenuItem(
-      label: Text(
-        '删除记录',
-        style: TextStyle(fontFamily: isLinux ? 'HarmonyOS Sans' : null),
-      ),
-      icon: const Icon(Icons.delete),
-      value: 'delete',
-    ),
-  ];
-
-  late final menu = ContextMenu(entries: entries, padding: const .all(8.0));
-
-  void _onItemSelected(dynamic key, ComicBase item) async {
-    switch (key) {
+  Future<void> _showContextMenu(ComicBase item, Offset position) async {
+    final value = await showMiuixContextMenu<String>(
+      context: context,
+      globalPosition: position,
+      options: const [
+        MiuixMenuOption(value: 'copy', label: '复制标题'),
+        MiuixMenuOption(value: 'delete', label: '删除记录'),
+      ],
+    );
+    if (!mounted || value == null) return;
+    switch (value) {
       case 'copy':
         final title = item.title;
         await Clipboard.setData(ClipboardData(text: title));

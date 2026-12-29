@@ -1,16 +1,22 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:haka_comic/mixin/batch_select.dart';
 import 'package:haka_comic/mixin/pagination.dart';
 import 'package:haka_comic/network/http.dart';
 import 'package:haka_comic/network/models.dart';
 import 'package:haka_comic/router/aware_page_wrapper.dart';
-import 'package:haka_comic/utils/extension.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/request/request.dart';
 import 'package:haka_comic/views/comics/common_pagination_footer.dart';
 import 'package:haka_comic/views/comics/common_tmi_list.dart';
 import 'package:haka_comic/views/comics/page_selector.dart';
-import 'package:haka_comic/widgets/error_page.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
+
+final MiuixVectorIcon _kSelectAllIcon = MiuixIcons.extended.byName(
+  'selectAll',
+)!;
+final MiuixVectorIcon _kInvertIcon = MiuixIcons.extended.byName('replace')!;
 
 class Favorites extends StatefulWidget {
   const Favorites({super.key});
@@ -73,171 +79,182 @@ class _FavoritesState extends State<Favorites>
     _handler.run(UserFavoritePayload(page: 1, sort: sortType));
   }
 
+  Future<void> _showSortSheet() async {
+    final selected = await showMiuixActionSheet<ComicSortType>(
+      context: context,
+      title: '排序',
+      selected: _sortType,
+      options: [
+        MiuixMenuOption(
+          value: ComicSortType.dd,
+          label: '新到旧',
+          enabled: !isDownloading,
+        ),
+        MiuixMenuOption(
+          value: ComicSortType.da,
+          label: '旧到新',
+          enabled: !isDownloading,
+        ),
+      ],
+    );
+    if (selected != null) _onSortChange(selected);
+  }
+
   @override
   Widget build(BuildContext context) {
     return RouteAwarePageWrapper(
       builder: (context, completed) {
         final data = _handler.state.data;
         final comics = data?.comics.docs ?? [];
+        final selecting = isSelecting;
 
-        return Scaffold(
-          appBar: isSelecting
-              ? _SelectionAppBar(
-                  count: selectedCids.length,
-                  onExit: exitSelectionMode,
-                  onSelectAll: () => selectAll(comics),
-                  onInvert: () => invertSelection(comics),
+        return MiuixPageScaffold(
+          title: selecting ? '已选 ${selectedCids.length} 项' : '收藏漫画',
+          automaticallyImplyLeading: !selecting,
+          leadingOverride: selecting
+              ? MiuixGlassIconButton(
+                  onPressed: exitSelectionMode,
+                  tooltip: '退出选择',
+                  semanticLabel: '退出选择',
+                  child: MiuixIcon(vector: AppIcons.close, size: 24),
                 )
-              : _NormalAppBar(
-                  sortType: _sortType,
-                  isDownloading: isDownloading,
-                  onSortChange: _onSortChange,
-                ),
-          body: Stack(
-            children: [
-              switch (_handler.state) {
-                RequestState(:final data) when data != null => CommonTMIList(
-                  comics: data.comics.docs,
-                  selectedCids: isSelecting ? selectedCids : null,
-                  onItemLongPress: (comic) {
-                    if (!isSelecting) enterSelectionMode(comic.uid);
-                  },
-                  onItemSelected: isSelecting
-                      ? (_, comic) => toggleItem(comic.uid)
-                      : null,
-                  enableDefaultGestures: !isSelecting,
-                  pageSelectorBuilder: pagination
-                      ? (context) {
-                          return PageSelector(
-                            currentPage: _page,
-                            pages: data.comics.pages,
-                            onPageChange: isDownloading
-                                ? (_) async {}
-                                : _onPageChange,
-                          );
-                        }
-                      : null,
-                  controller: pagination ? null : scrollController,
-                  footerBuilder: pagination
-                      ? null
-                      : (context) {
-                          final loading = _handler.state.loading;
-                          return CommonPaginationFooter(loading: loading);
-                        },
-                ),
-                Error(:final error) => ErrorPage(
-                  errorMessage: error.toString(),
-                  onRetry: _handler.refresh,
-                ),
-                _ => const Center(child: CircularProgressIndicator()),
-              },
-              if (isSelecting && selectedCids.isNotEmpty)
-                Positioned(
-                  bottom: 16,
-                  left: 16,
-                  right: 16,
-                  child: FilledButton(
-                    onPressed: isDownloading ? null : () => batchDownload(comics),
-                    child: isDownloading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text('批量下载(${selectedCids.length})'),
+              : null,
+          actions: selecting
+              ? [
+                  MiuixTopBarAction(
+                    icon: _kSelectAllIcon,
+                    tooltip: '全选',
+                    semanticLabel: '全选',
+                    onPressed: () => selectAll(comics),
                   ),
+                  MiuixTopBarAction(
+                    icon: _kInvertIcon,
+                    tooltip: '反选',
+                    semanticLabel: '反选',
+                    onPressed: () => invertSelection(comics),
+                  ),
+                ]
+              : [
+                  MiuixTopBarAction(
+                    icon: AppIcons.sort,
+                    tooltip: '排序',
+                    semanticLabel: '排序',
+                    onPressed: _showSortSheet,
+                  ),
+                ],
+          content: (context, padding) {
+            final state = _handler.state;
+            final listPadding = EdgeInsets.fromLTRB(
+              padding.left + HkLayout.pageHorizontal,
+              padding.top + 8,
+              padding.right + HkLayout.pageHorizontal,
+              padding.bottom + 24,
+            );
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 840),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: switch (state) {
+                        RequestState(:final data) when data != null =>
+                          data.comics.docs.isEmpty &&
+                                  !state.loading &&
+                                  !selecting
+                              ? ListView(
+                                  padding: listPadding,
+                                  children: [
+                                    SizedBox(
+                                      height: 300,
+                                      child: MiuixStatusView(
+                                        message: '还没有收藏漫画',
+                                        icon: AppIcons.favorites,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : CommonTMIList(
+                                  safeArea: false,
+                                  padding: listPadding,
+                                  comics: data.comics.docs,
+                                  selectedCids: isSelecting
+                                      ? selectedCids
+                                      : null,
+                                  onItemLongPress: (comic) {
+                                    if (!isSelecting) {
+                                      enterSelectionMode(comic.uid);
+                                    }
+                                  },
+                                  onItemSelected: isSelecting
+                                      ? (_, comic) => toggleItem(comic.uid)
+                                      : null,
+                                  pageSelectorBuilder: pagination
+                                      ? (context) {
+                                          return PageSelector(
+                                            currentPage: _page,
+                                            pages: data.comics.pages,
+                                            onPageChange: isDownloading
+                                                ? (_) async {}
+                                                : _onPageChange,
+                                          );
+                                        }
+                                      : null,
+                                  controller: pagination
+                                      ? null
+                                      : scrollController,
+                                  footerBuilder: pagination
+                                      ? null
+                                      : (context) {
+                                          final loading =
+                                              _handler.state.loading;
+                                          return CommonPaginationFooter(
+                                            loading: loading,
+                                          );
+                                        },
+                                ),
+                        Error(:final error) => ListView(
+                          padding: listPadding,
+                          children: [
+                            SizedBox(
+                              height: 300,
+                              child: MiuixStatusView(
+                                title: '加载失败',
+                                message: error.toString(),
+                                icon: AppIcons.favorites,
+                                actionLabel: '重新加载',
+                                onAction: _handler.refresh,
+                              ),
+                            ),
+                          ],
+                        ),
+                        _ => ListView(
+                          padding: listPadding,
+                          children: const [
+                            SizedBox(height: 300, child: MiuixLoadingView()),
+                          ],
+                        ),
+                      },
+                    ),
+                    if (isSelecting && selectedCids.isNotEmpty)
+                      Positioned(
+                        left: HkLayout.pageHorizontal,
+                        right: HkLayout.pageHorizontal,
+                        bottom: padding.bottom + 16,
+                        child: MiuixPrimaryButton(
+                          onPressed: isDownloading
+                              ? null
+                              : () => batchDownload(comics),
+                          isLoading: isDownloading,
+                          child: Text('批量下载(${selectedCids.length})'),
+                        ),
+                      ),
+                  ],
                 ),
-            ],
-          ),
+              ),
+            );
+          },
         );
       },
-    );
-  }
-}
-
-class _SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _SelectionAppBar({
-    required this.count,
-    required this.onExit,
-    required this.onSelectAll,
-    required this.onInvert,
-  });
-
-  final int count;
-  final VoidCallback onExit;
-  final VoidCallback onSelectAll;
-  final VoidCallback onInvert;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-
-  @override
-  Widget build(BuildContext context) {
-    return AppBar(
-      title: Text('已选 $count 项'),
-      leading: IconButton(
-        icon: const Icon(Icons.close),
-        tooltip: '退出选择',
-        onPressed: onExit,
-      ),
-      automaticallyImplyLeading: false,
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.select_all),
-          tooltip: '全选',
-          onPressed: onSelectAll,
-        ),
-        IconButton(
-          icon: const Icon(Icons.repeat),
-          tooltip: '反选',
-          onPressed: onInvert,
-        ),
-      ],
-    );
-  }
-}
-
-class _NormalAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _NormalAppBar({
-    required this.sortType,
-    required this.isDownloading,
-    required this.onSortChange,
-  });
-
-  final ComicSortType sortType;
-  final bool isDownloading;
-  final void Function(ComicSortType) onSortChange;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-
-  @override
-  Widget build(BuildContext context) {
-    return AppBar(
-      title: const Text('收藏漫画'),
-      actions: [
-        MenuAnchor(
-          menuChildren: [
-            {'label': '新到旧', 'type': ComicSortType.dd},
-            {'label': '旧到新', 'type': ComicSortType.da},
-          ].map((e) => MenuItemButton(
-            onPressed: isDownloading ? null : () => onSortChange(e['type'] as ComicSortType),
-            child: Row(
-              spacing: 5,
-              children: [
-                Text(e['label'] as String),
-                if (sortType == e['type'])
-                  Icon(Icons.done, size: 16, color: context.colorScheme.primary),
-              ],
-            ),
-          )).toList(),
-          builder: (_, controller, _) => IconButton(
-            icon: const Icon(Icons.sort),
-            tooltip: '排序',
-            onPressed: () => controller.isOpen ? controller.close() : controller.open(),
-          ),
-        ),
-      ],
     );
   }
 }

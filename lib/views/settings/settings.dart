@@ -1,5 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart' hide Block;
+import 'package:haka_comic/config/setup_config.dart';
+import 'package:haka_comic/ui/miuix_kit.dart';
 import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/views/settings/app_icon.dart';
 import 'package:haka_comic/views/settings/auth.dart';
@@ -21,106 +23,84 @@ class Settings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('设置')),
-      body: SafeArea(
-        child: ListView(
-          padding: const .fromLTRB(12, 0, 12, 20),
-          children: [
-            Block(
-              title: '外观',
-              children: [
-                const t.Theme(),
-                const ThemeColor(),
-                if (isAndroid) const AppIcon(),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Block(
-              title: '哔咔相关',
-              children: [
-                const ChangePassword(),
-                const ChangeImageQuality(),
-                MenuListTile.withAction(
-                  icon: Icons.network_check_outlined,
-                  title: '线路切换',
-                  onTap: () => context.push('/api_settings'),
-                ),
-                MenuListTile.withAction(
-                  icon: Icons.topic_outlined,
-                  title: '显示的分类',
-                  onTap: () => context.push('/visible_categories'),
-                  subtitle: const Text('可设置分类页显示哪些分类'),
-                ),
-                MenuListTile.withAction(
-                  icon: Icons.label_off_outlined,
-                  title: '屏蔽',
-                  onTap: () => context.push('/block_settings'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Block(
-              title: '代理',
-              children: [
-                MenuListTile.withAction(
-                  icon: Icons.hub_outlined,
-                  title: 'SOCKS5代理',
-                  onTap: () => context.push('/proxy_settings'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            const Block(
-              title: '浏览',
-              children: [BrowseMode(), Pager(), ComicBlockScale()],
-            ),
-            const SizedBox(height: 20),
-            Block(
-              title: '备份',
-              children: [
-                MenuListTile.withAction(
-                  icon: Icons.backup_outlined,
-                  title: 'WebDAV',
-                  onTap: () {
-                    context.push('/webdav');
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Block(
-              title: '通用',
-              children: [
-                if (!isIOS) const DownloadPathSetting(),
-                const ClearCache(),
-                const Auth(),
-                MenuListTile.withAction(
-                  icon: Icons.info_outline,
-                  title: '关于',
-                  onTap: () {
-                    context.push('/about');
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Block(
-              title: '调试',
-              children: [
-                MenuListTile.withAction(
-                  icon: Icons.bug_report_outlined,
-                  title: '日志',
-                  onTap: () {
-                    context.push('/logs');
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            const Block(children: [Logout()]),
-          ],
+    return MiuixPageScaffold(
+      title: '设置',
+      subtitle: 'v${SetupConf.appVersionName}',
+      content: (context, padding) => ListView(
+        padding: EdgeInsets.fromLTRB(
+          HkLayout.pageHorizontal + padding.left,
+          padding.top + 8,
+          HkLayout.pageHorizontal + padding.right,
+          padding.bottom + 28,
         ),
+        children: [
+          Block(
+            title: '账号与外观',
+            children: [
+              const t.Theme(),
+              const ThemeColor(),
+              if (isAndroid) const AppIcon(),
+              const Auth(),
+            ],
+          ),
+          const SizedBox(height: HkLayout.cardGap),
+          Block(
+            title: '哔咔',
+            children: [
+              const ChangePassword(),
+              const ChangeImageQuality(),
+              MenuListTile.withAction(
+                title: '线路切换',
+                onTap: () => context.push('/api_settings'),
+              ),
+              MenuListTile.withAction(
+                title: '显示的分类',
+                onTap: () => context.push('/visible_categories'),
+                subtitle: const Text('可设置分类页显示哪些分类'),
+              ),
+              MenuListTile.withAction(
+                title: '屏蔽',
+                onTap: () => context.push('/block_settings'),
+              ),
+            ],
+          ),
+          const SizedBox(height: HkLayout.cardGap),
+          const Block(
+            title: '阅读与浏览',
+            children: [BrowseMode(), Pager(), ComicBlockScale()],
+          ),
+          const SizedBox(height: HkLayout.cardGap),
+          Block(
+            title: '数据与备份',
+            children: [
+              MenuListTile.withAction(
+                title: 'WebDAV',
+                onTap: () => context.push('/webdav'),
+              ),
+              if (!isIOS) const DownloadPathSetting(),
+              const ClearCache(),
+            ],
+          ),
+          const SizedBox(height: HkLayout.cardGap),
+          Block(
+            title: '其他',
+            children: [
+              MenuListTile.withAction(
+                title: '关于',
+                onTap: () => context.push('/about'),
+              ),
+              MenuListTile.withAction(
+                title: '日志',
+                onTap: () => context.push('/logs'),
+              ),
+              MenuListTile.withAction(
+                title: 'SOCKS5代理',
+                onTap: () => context.push('/proxy_settings'),
+              ),
+              const Logout(),
+            ],
+          ),
+        ],
       ),
     );
   }

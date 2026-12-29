@@ -1,7 +1,7 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/widgets.dart';
 import 'package:haka_comic/rust/api/compress.dart';
 import 'package:haka_comic/rust/api/pdf.dart';
 import 'package:haka_comic/utils/android_download_saver.dart';
@@ -9,6 +9,7 @@ import 'package:haka_comic/utils/common.dart';
 import 'package:haka_comic/utils/loader.dart';
 import 'package:haka_comic/utils/log.dart';
 import 'package:haka_comic/utils/save_to_folder_ios.dart';
+import 'package:haka_comic/widgets/miuix_dialogs.dart';
 import 'package:haka_comic/widgets/toast.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -238,28 +239,16 @@ class ComicExporter {
       if (!context.mounted) {
         return false;
       }
-      await showDialog(
+      final openSettings = await showMiuixConfirmDialog(
         context: context,
-        builder: (context) {
-          return AlertDialog(
-            title: const Text('缺少权限'),
-            content: const Text('请在设置中开启存储权限后重试'),
-            actions: [
-              TextButton(
-                onPressed: () => context.pop(),
-                child: const Text('取消'),
-              ),
-              TextButton(
-                onPressed: () {
-                  openAppSettings();
-                  context.pop();
-                },
-                child: const Text('打开设置'),
-              ),
-            ],
-          );
-        },
+        title: '缺少权限',
+        message: '请在设置中开启存储权限后重试',
+        confirmText: '打开设置',
+        cancelText: '取消',
       );
+      if (openSettings) {
+        openAppSettings();
+      }
       return false;
     }
 

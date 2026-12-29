@@ -89,3 +89,6 @@ If %ERRORLEVEL% equ 253 (
     "%DART%" compile kernel bin/build_tool_runner.dart
     "%DART%" "%PRECOMPILED%" %*
 )
+REM Propagate the dart/build_tool exit code: a false IF above resets ERRORLEVEL to 0, which
+REM previously made Gradle and rustc treat failed Rust builds/linker invocations as success.
+exit /b %ERRORLEVEL%
