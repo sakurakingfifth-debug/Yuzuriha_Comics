@@ -70,6 +70,7 @@ import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.ContactsCircle
 import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.Favorites
+import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.icon.extended.Messages
 import top.yukonga.miuix.kmp.icon.extended.Promotions
 import top.yukonga.miuix.kmp.icon.extended.Recent
@@ -96,6 +97,7 @@ fun MainScaffold(
     onOpenHistory: () -> Unit,
     onOpenFavorites: () -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenLocalFavorites: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
     val scrollBehaviors = listOf(
@@ -208,6 +210,7 @@ fun MainScaffold(
                     onOpenHistory = onOpenHistory,
                     onOpenFavorites = onOpenFavorites,
                     onOpenDownloads = onOpenDownloads,
+                    onOpenLocalFavorites = onOpenLocalFavorites,
                     onOpenDetails = onOpenDetails,
                 )
             }
@@ -431,6 +434,7 @@ private fun MineTab(
     onOpenHistory: () -> Unit,
     onOpenFavorites: () -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenLocalFavorites: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
     var profile by remember { mutableStateOf<UserProfile?>(null) }
@@ -578,6 +582,33 @@ private fun MineTab(
             )
         }
 
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            BasicComponent(
+                title = "本地收藏夹",
+                summary = "用文件夹整理保存在本地的收藏",
+                startAction = {
+                    Icon(
+                        imageVector = MiuixIcons.Folder,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                },
+                endActions = {
+                    Icon(
+                        imageVector = MiuixIcons.ChevronForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                },
+                onClick = onOpenLocalFavorites,
+            )
+        }
+
         Text(
             text = "阅读历史",
             style = MiuixTheme.textStyles.subtitle,
@@ -656,7 +687,7 @@ private fun MineTab(
             insideMargin = PaddingValues(24.dp),
         ) {
             Text(
-                text = "本地收藏夹、WebDAV 备份与评论将在后续阶段逐步接入。",
+                text = "WebDAV 备份与评论将在后续阶段逐步接入。",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )

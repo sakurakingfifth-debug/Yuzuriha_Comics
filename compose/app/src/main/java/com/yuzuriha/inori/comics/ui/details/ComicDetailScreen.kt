@@ -35,6 +35,7 @@ import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.Chapter
 import com.yuzuriha.inori.comics.data.Comic
 import com.yuzuriha.inori.comics.data.Comment
+import com.yuzuriha.inori.comics.data.LocalFavoritesStore
 import com.yuzuriha.inori.comics.data.PicaApi
 import com.yuzuriha.inori.comics.data.ReadProgress
 import com.yuzuriha.inori.comics.ui.components.BackButton
@@ -42,6 +43,7 @@ import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
 import com.yuzuriha.inori.comics.ui.components.RemoteImage
 import com.yuzuriha.inori.comics.ui.components.formatCount
+import com.yuzuriha.inori.comics.ui.localfavorites.LocalFoldersDialog
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -49,6 +51,7 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarHost
@@ -60,6 +63,7 @@ import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
+import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -67,6 +71,7 @@ fun ComicDetailScreen(
     comicId: String,
     api: PicaApi,
     apiHost: ApiHost,
+    localFavorites: LocalFavoritesStore,
     onBack: () -> Unit,
     readProgress: ReadProgress? = null,
     onOpenChapter: ((Comic, List<Chapter>, Chapter, Int) -> Unit)? = null,
@@ -88,6 +93,7 @@ fun ComicDetailScreen(
     var reloadKey by remember { mutableIntStateOf(0) }
     var isFavorite by remember(comicId) { mutableStateOf(false) }
     var favoriteBusy by remember(comicId) { mutableStateOf(false) }
+    var showFolders by remember { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -225,6 +231,24 @@ fun ComicDetailScreen(
                 subtitle = comic?.author?.takeIf { it.isNotBlank() } ?: "",
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
+                actions = {
+                    IconButton(
+                        onClick = {
+                            if (comic != null) {
+                                showFolders = true
+                            } else {
+                                scope.launch { snackbarHostState.showSnackbar("漫画详情尚未加载完成") }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Folder,
+                            contentDescription = "本地收藏夹",
+                            modifier = Modifier.size(24.dp),
+                            tint = MiuixTheme.colorScheme.onBackground,
+                        )
+                    }
+                },
             )
         },
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
@@ -430,6 +454,16 @@ fun ComicDetailScreen(
             }
         }
     }
+
+    LocalFoldersDialog(
+        show = showFolders,
+        comic = comic,
+        store = localFavorites,
+        onDismissRequest = { showFolders = false },
+        onMessage = { message ->
+            scope.launch { snackbarHostState.showSnackbar(message) }
+        },
+    )
 }
 
 @Composable

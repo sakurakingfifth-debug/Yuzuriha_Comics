@@ -39,6 +39,7 @@ import com.yuzuriha.inori.comics.ui.downloads.DownloadSelectScreen
 import com.yuzuriha.inori.comics.ui.downloads.DownloadsScreen
 import com.yuzuriha.inori.comics.ui.favorites.FavoritesScreen
 import com.yuzuriha.inori.comics.ui.history.HistoryScreen
+import com.yuzuriha.inori.comics.ui.localfavorites.LocalFavoritesScreen
 import com.yuzuriha.inori.comics.ui.login.LoginScreen
 import com.yuzuriha.inori.comics.ui.main.MainScaffold
 import com.yuzuriha.inori.comics.ui.rank.RankScreen
@@ -142,6 +143,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 ROUTE_FAVORITES -> ROUTE_MAIN
                 ROUTE_DOWNLOAD_SELECT -> ROUTE_DETAIL
                 ROUTE_DOWNLOADS -> ROUTE_MAIN
+                ROUTE_LOCAL_FAVORITES -> ROUTE_MAIN
                 else -> ROUTE_MAIN
             }
         }
@@ -243,6 +245,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 comicId = detailComicId,
                 api = container.picaApi,
                 apiHost = current.apiHost,
+                localFavorites = container.localFavorites,
                 onBack = { route = detailReturnRoute },
                 readProgress = current.readProgress[detailComicId],
                 onOpenChapter = { comic, chapters, chapter, initialPage ->
@@ -349,6 +352,17 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 },
             )
 
+            route == ROUTE_LOCAL_FAVORITES -> LocalFavoritesScreen(
+                store = container.localFavorites,
+                apiHost = current.apiHost,
+                onBack = { route = ROUTE_MAIN },
+                onOpenDetails = { id ->
+                    detailComicId = id
+                    detailReturnRoute = ROUTE_LOCAL_FAVORITES
+                    route = ROUTE_DETAIL
+                },
+            )
+
             else -> MainScaffold(
                 selectedTab = selectedTab,
                 onSelectTab = { selectedTab = it },
@@ -377,6 +391,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onOpenHistory = { route = ROUTE_HISTORY },
                 onOpenFavorites = { route = ROUTE_FAVORITES },
                 onOpenDownloads = { route = ROUTE_DOWNLOADS },
+                onOpenLocalFavorites = { route = ROUTE_LOCAL_FAVORITES },
                 onOpenDetails = { id ->
                     detailComicId = id
                     detailReturnRoute = ROUTE_MAIN
@@ -447,3 +462,4 @@ private const val ROUTE_HISTORY = "history"
 private const val ROUTE_FAVORITES = "favorites"
 private const val ROUTE_DOWNLOAD_SELECT = "download_select"
 private const val ROUTE_DOWNLOADS = "downloads"
+private const val ROUTE_LOCAL_FAVORITES = "local_favorites"
