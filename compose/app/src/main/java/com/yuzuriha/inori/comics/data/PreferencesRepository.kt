@@ -76,6 +76,9 @@ class PreferencesRepository(context: Context) {
             .let(::normalizeCenterFraction),
         enablePageAnimation = prefs[Keys.enablePageAnimation] ?: true,
         menuLocked = prefs[Keys.menuLocked] ?: false,
+        downloadTaskSortOrder = DownloadTaskSortOrder.fromName(
+            prefs[Keys.downloadTaskSortOrder],
+        ).name,
     )
 
     suspend fun saveLogin(email: String, password: String, token: String) {
@@ -195,6 +198,12 @@ class PreferencesRepository(context: Context) {
         }
     }
 
+    suspend fun setDownloadTaskSortOrder(name: String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.downloadTaskSortOrder] = DownloadTaskSortOrder.fromName(name).name
+        }
+    }
+
     private fun decodeProgress(raw: String?): Map<String, ReadProgress> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching { json.decodeFromString<Map<String, ReadProgress>>(raw) }
@@ -238,6 +247,7 @@ class PreferencesRepository(context: Context) {
         val horizontalCenterFraction = doublePreferencesKey("horizontalCenterFraction")
         val enablePageAnimation = booleanPreferencesKey("enablePageAnimation")
         val menuLocked = booleanPreferencesKey("menuLocked")
+        val downloadTaskSortOrder = stringPreferencesKey("downloadTaskSortOrder")
     }
 
     companion object {

@@ -3,6 +3,8 @@ package com.yuzuriha.inori.comics.ui.downloads
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,11 +14,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,26 +31,39 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.AppLog
+import com.yuzuriha.inori.comics.data.ComicArchive
+import com.yuzuriha.inori.comics.data.ComicExportType
+import com.yuzuriha.inori.comics.data.ComicPdfExporter
+import com.yuzuriha.inori.comics.data.DownloadExportSaver
+import com.yuzuriha.inori.comics.data.DownloadListUtils
 import com.yuzuriha.inori.comics.data.DownloadManager
 import com.yuzuriha.inori.comics.data.DownloadSource
 import com.yuzuriha.inori.comics.data.DownloadStatus
 import com.yuzuriha.inori.comics.data.DownloadTask
+import com.yuzuriha.inori.comics.data.DownloadTaskSortOrder
+import com.yuzuriha.inori.comics.data.DownloadUtils
 import com.yuzuriha.inori.comics.data.LocalComicImportException
 import com.yuzuriha.inori.comics.data.LocalComicImporter
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.RemoteImage
+import java.io.File
+import java.io.IOException
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -60,9 +77,19 @@ import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.Clear
+import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Import
+import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.extended.Replace
+import top.yukonga.miuix.kmp.icon.extended.Search
+import top.yukonga.miuix.kmp.icon.extended.SelectAll
+import top.yukonga.miuix.kmp.icon.extended.Sort
+import top.yukonga.miuix.kmp.icon.extended.Tasks
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
@@ -70,11 +97,21 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 fun DownloadsScreen(
     downloads: DownloadManager,
     apiHost: ApiHost,
+    sortOrderName: String,
+    onSortOrderChange: (String) -> Unit,
     onBack: () -> Unit,
     onOpenReader: (DownloadTask) -> Unit,
 ) {
     val tasks by downloads.tasks.collectAsStateWithLifecycle()
+    val sortOrder = DownloadTaskSortOrder.fromName(sortOrderName)
     var pendingDelete by remember { mutableStateOf<DownloadTask?>(null) }
+    var showSortDialog by remember { mutableStateOf(false) }
+    var showBatchDeleteDialog by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var selecting by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var exporting by remember { mutableStateOf<ComicExportType?>(null) }
     val scrollBehavior = MiuixScrollBehavior()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -120,28 +157,231 @@ fun DownloadsScreen(
     val startImport: () -> Unit = {
         if (!importing) importLauncher.launch(null)
     }
+    val displayedTasks = DownloadListUtils.displayTasks(tasks, sortOrder, query)
+    val selectedTasks = displayedTasks.filter { it.comic.id in selectedIds }
+    val canExport = selectedIds.isNotEmpty() &&
+        selectedTasks.size == selectedIds.size &&
+        selectedTasks.all { it.status == DownloadStatus.completed.name }
+
+    fun exitSelection() {
+        selecting = false
+        selectedIds = emptySet()
+    }
+
+    fun exitSearch() {
+        searching = false
+        query = ""
+    }
+
+    fun exportSelected(type: ComicExportType) {
+        if (exporting != null) return
+        val targets = displayedTasks.filter { it.comic.id in selectedIds }
+        if (targets.isEmpty() || targets.any { it.status != DownloadStatus.completed.name }) return
+        exporting = type
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                try {
+                    val tempDir = File(context.cacheDir, "export_temp")
+                    tempDir.deleteRecursively()
+                    if (!tempDir.mkdirs()) throw IOException("无法创建导出临时目录")
+                    var saved = 0
+                    var missing = 0
+                    var failed = 0
+                    for (task in targets) {
+                        val sourceDir = File(
+                            downloads.rootDir,
+                            DownloadUtils.legalizeFilename(task.comic.title),
+                        )
+                        if (!sourceDir.isDirectory) {
+                            missing++
+                            continue
+                        }
+                        val fileName = DownloadListUtils.exportFileName(task.comic.title, type)
+                        val outputFile = File(tempDir, fileName)
+                        try {
+                            when (type) {
+                                ComicExportType.zip -> ComicArchive.zipFolder(sourceDir, outputFile)
+                                ComicExportType.pdf -> ComicPdfExporter.exportPdf(sourceDir, outputFile)
+                            }
+                            val savedOk = DownloadExportSaver.saveToDownloads(
+                                context = context,
+                                sourceFile = outputFile,
+                                fileName = fileName,
+                                mimeType = type.mimeType,
+                            )
+                            if (savedOk) saved++ else failed++
+                        } catch (cancel: CancellationException) {
+                            throw cancel
+                        } catch (failure: Exception) {
+                            AppLog.e("Export comics failed", failure)
+                            failed++
+                        } finally {
+                            outputFile.delete()
+                        }
+                    }
+                    tempDir.deleteRecursively()
+                    when {
+                        saved == targets.size -> "导出成功"
+                        saved > 0 -> "已导出 $saved 个，${targets.size - saved} 个失败"
+                        missing > 0 && failed == 0 -> "无法读取下载文件，请检查下载位置权限"
+                        else -> "导出失败"
+                    }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (failure: Exception) {
+                    AppLog.e("Export comics failed", failure)
+                    "导出失败"
+                }
+            }
+            exporting = null
+            exitSelection()
+            snackbarHostState.showSnackbar(outcome)
+        }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = "下载管理",
-                largeTitle = "下载管理",
+                title = if (selecting) "已选择 ${selectedIds.size} 项" else "下载管理",
+                largeTitle = if (selecting) "已选择 ${selectedIds.size} 项" else "下载管理",
                 subtitle = when {
+                    selecting -> "已选任务"
                     importing -> "正在导入本地漫画…"
-                    tasks.isEmpty() -> ""
+                    exporting != null -> "正在导出 ${exporting?.extension?.uppercase(Locale.ROOT)}…"
+                    tasks.isEmpty() -> "本地下载与导入"
+                    query.isNotBlank() -> "共 ${tasks.size} 个任务 · 匹配 ${displayedTasks.size} 个"
                     else -> "共 ${tasks.size} 个任务"
                 },
-                navigationIcon = { BackButton(onClick = onBack) },
+                navigationIcon = {
+                    when {
+                        selecting -> IconButton(
+                            onClick = { exitSelection() },
+                            minWidth = 40.dp,
+                            minHeight = 40.dp,
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Close,
+                                contentDescription = "取消选择",
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onBackground,
+                            )
+                        }
+
+                        searching -> IconButton(
+                            onClick = { exitSearch() },
+                            minWidth = 40.dp,
+                            minHeight = 40.dp,
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Back,
+                                contentDescription = "退出搜索",
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onBackground,
+                            )
+                        }
+
+                        else -> BackButton(onClick = onBack)
+                    }
+                },
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    IconButton(onClick = startImport) {
-                        if (importing) {
-                            CircularProgressIndicator(size = 20.dp, strokeWidth = 2.dp)
-                        } else {
+                    if (selecting) {
+                        IconButton(
+                            onClick = { selectedIds = emptySet() },
+                            minWidth = 40.dp,
+                            minHeight = 40.dp,
+                        ) {
                             Icon(
-                                imageVector = MiuixIcons.Import,
-                                contentDescription = "导入漫画",
+                                imageVector = MiuixIcons.Clear,
+                                contentDescription = "取消全选",
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onBackground,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                selectedIds = displayedTasks.map { it.comic.id }.toSet()
+                            },
+                            minWidth = 40.dp,
+                            minHeight = 40.dp,
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.SelectAll,
+                                contentDescription = "全选",
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onBackground,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                val all = displayedTasks.map { it.comic.id }.toSet()
+                                selectedIds = all - selectedIds
+                            },
+                            minWidth = 40.dp,
+                            minHeight = 40.dp,
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Replace,
+                                contentDescription = "反选",
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onBackground,
+                            )
+                        }
+                    } else {
+                        if (!searching) {
+                            IconButton(
+                                onClick = { searching = true },
+                                minWidth = 40.dp,
+                                minHeight = 40.dp,
+                            ) {
+                                Icon(
+                                    imageVector = MiuixIcons.Search,
+                                    contentDescription = "按标题筛选",
+                                    modifier = Modifier.size(24.dp),
+                                    tint = MiuixTheme.colorScheme.onBackground,
+                                )
+                            }
+                            IconButton(
+                                onClick = startImport,
+                                minWidth = 40.dp,
+                                minHeight = 40.dp,
+                            ) {
+                                if (importing) {
+                                    CircularProgressIndicator(size = 20.dp, strokeWidth = 2.dp)
+                                } else {
+                                    Icon(
+                                        imageVector = MiuixIcons.Import,
+                                        contentDescription = "导入漫画",
+                                        modifier = Modifier.size(24.dp),
+                                        tint = MiuixTheme.colorScheme.onBackground,
+                                    )
+                                }
+                            }
+                        }
+                        IconButton(
+                            onClick = { showSortDialog = true },
+                            minWidth = 40.dp,
+                            minHeight = 40.dp,
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Sort,
+                                contentDescription = "排序",
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onBackground,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                selecting = true
+                                selectedIds = emptySet()
+                            },
+                            minWidth = 40.dp,
+                            minHeight = 40.dp,
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Tasks,
+                                contentDescription = "批量选择",
                                 modifier = Modifier.size(24.dp),
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
@@ -150,65 +390,95 @@ fun DownloadsScreen(
                 },
             )
         },
+        bottomBar = {
+            if (selecting) {
+                SelectionBottomBar(
+                    exporting = exporting,
+                    canExport = canExport && exporting == null,
+                    canDelete = selectedIds.isNotEmpty() && exporting == null,
+                    onExportPdf = { exportSelected(ComicExportType.pdf) },
+                    onExportZip = { exportSelected(ComicExportType.zip) },
+                    onDelete = { if (selectedIds.isNotEmpty()) showBatchDeleteDialog = true },
+                )
+            }
+        },
         snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            if (tasks.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "还没有下载任务",
-                            style = MiuixTheme.textStyles.title4,
-                            color = MiuixTheme.colorScheme.onBackground,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "在漫画详情页下载，或把本地漫画导入这里",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Button(
-                            onClick = startImport,
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                        ) {
-                            Text(
-                                text = if (importing) "正在导入…" else "导入本地漫画",
-                                style = MiuixTheme.textStyles.button,
+            if (searching && !selecting) {
+                TextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 4.dp, bottom = 8.dp),
+                    cornerRadius = 24.dp,
+                    insideMargin = DpSize(18.dp, 14.dp),
+                    label = "按标题筛选",
+                    useLabelAsPlaceholder = true,
+                    singleLine = true,
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(
+                                    imageVector = MiuixIcons.Clear,
+                                    contentDescription = "清空筛选",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
+                    },
+                )
+            }
+            Box(modifier = Modifier.fillMaxSize()) {
+                when {
+                    tasks.isEmpty() -> DownloadsEmptyState(
+                        importing = importing,
+                        onImport = startImport,
+                    )
+
+                    displayedTasks.isEmpty() -> FilteredEmptyState(
+                        onClear = { query = "" },
+                    )
+
+                    else -> LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(scrollBehavior.nestedScrollConnection),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            top = 8.dp,
+                            end = 16.dp,
+                            bottom = 28.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(displayedTasks, key = { it.comic.id }) { task ->
+                            DownloadTaskCard(
+                                task = task,
+                                coverUrl = downloads.coverUrl(task),
+                                apiHost = apiHost,
+                                selecting = selecting,
+                                selected = task.comic.id in selectedIds,
+                                onToggleSelect = {
+                                    selectedIds = if (task.comic.id in selectedIds) {
+                                        selectedIds - task.comic.id
+                                    } else {
+                                        selectedIds + task.comic.id
+                                    }
+                                },
+                                onPause = { downloads.pause(task.comic.id) },
+                                onResume = { downloads.resume(task.comic.id) },
+                                onRead = { onOpenReader(task) },
+                                onDelete = { pendingDelete = task },
                             )
                         }
-                    }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        top = 8.dp,
-                        end = 16.dp,
-                        bottom = 28.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(tasks, key = { it.comic.id }) { task ->
-                        DownloadTaskCard(
-                            task = task,
-                            coverUrl = downloads.coverUrl(task),
-                            apiHost = apiHost,
-                            onPause = { downloads.pause(task.comic.id) },
-                            onResume = { downloads.resume(task.comic.id) },
-                            onRead = { onOpenReader(task) },
-                            onDelete = { pendingDelete = task },
-                        )
                     }
                 }
             }
@@ -246,6 +516,193 @@ fun DownloadsScreen(
             }
         }
     }
+
+    WindowDialog(
+        show = showSortDialog,
+        title = "排序",
+        onDismissRequest = { showSortDialog = false },
+    ) {
+        Column {
+            DownloadTaskSortOrder.entries.forEach { option ->
+                BasicComponent(
+                    title = option.title,
+                    endActions = {
+                        if (option == sortOrder) {
+                            Icon(
+                                imageVector = MiuixIcons.Ok,
+                                contentDescription = "已选择",
+                                modifier = Modifier.size(20.dp),
+                                tint = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                    },
+                    onClick = {
+                        showSortDialog = false
+                        onSortOrderChange(option.name)
+                    },
+                )
+            }
+        }
+    }
+
+    WindowDialog(
+        show = showBatchDeleteDialog,
+        title = "确认删除",
+        summary = "是否删除选中的下载任务？",
+        onDismissRequest = { showBatchDeleteDialog = false },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Button(
+                onClick = { showBatchDeleteDialog = false },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(),
+            ) {
+                Text("取消", style = MiuixTheme.textStyles.button)
+            }
+            Button(
+                onClick = {
+                    showBatchDeleteDialog = false
+                    val targets = displayedTasks
+                        .filter { it.comic.id in selectedIds }
+                        .map { it.comic.id }
+                    targets.forEach { downloads.remove(it) }
+                    exitSelection()
+                    scope.launch { snackbarHostState.showSnackbar("已删除") }
+                },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text("删除", style = MiuixTheme.textStyles.button)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadsEmptyState(
+    importing: Boolean,
+    onImport: () -> Unit,
+) {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "还没有下载",
+                style = MiuixTheme.textStyles.title4,
+                color = MiuixTheme.colorScheme.onBackground,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "在漫画详情页下载，或把本地漫画导入这里",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = onImport,
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(
+                    text = if (importing) "正在导入…" else "导入本地漫画",
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilteredEmptyState(onClear: () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "没有匹配的下载任务",
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = onClear,
+                colors = ButtonDefaults.buttonColors(),
+            ) {
+                Text("清空筛选", style = MiuixTheme.textStyles.button)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionBottomBar(
+    exporting: ComicExportType?,
+    canExport: Boolean,
+    canDelete: Boolean,
+    onExportPdf: () -> Unit,
+    onExportZip: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MiuixTheme.colorScheme.surface)
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        if (exporting != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                CircularProgressIndicator(size = 18.dp, strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "正在导出 ${exporting.extension.uppercase(Locale.ROOT)}…",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Button(
+                onClick = onExportPdf,
+                modifier = Modifier.weight(1f),
+                enabled = canExport,
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text("PDF", style = MiuixTheme.textStyles.button)
+            }
+            Button(
+                onClick = onExportZip,
+                modifier = Modifier.weight(1f),
+                enabled = canExport,
+                colors = ButtonDefaults.buttonColors(),
+            ) {
+                Text("ZIP", style = MiuixTheme.textStyles.button)
+            }
+            Button(
+                onClick = onDelete,
+                modifier = Modifier.weight(1f),
+                enabled = canDelete,
+                colors = ButtonDefaults.buttonColors(
+                    color = MiuixTheme.colorScheme.error,
+                    contentColor = MiuixTheme.colorScheme.onError,
+                ),
+            ) {
+                Text("删除", style = MiuixTheme.textStyles.button)
+            }
+        }
+    }
 }
 
 @Composable
@@ -253,6 +710,9 @@ private fun DownloadTaskCard(
     task: DownloadTask,
     coverUrl: String,
     apiHost: ApiHost,
+    selecting: Boolean,
+    selected: Boolean,
+    onToggleSelect: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRead: () -> Unit,
@@ -263,8 +723,40 @@ private fun DownloadTaskCard(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 16.dp,
         insideMargin = PaddingValues(14.dp),
+        onClick = if (selecting) onToggleSelect else null,
     ) {
         Row(verticalAlignment = Alignment.Top) {
+            if (selecting) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (selected) MiuixTheme.colorScheme.primary else Color.Transparent,
+                        )
+                        .border(
+                            1.5.dp,
+                            if (selected) {
+                                MiuixTheme.colorScheme.primary
+                            } else {
+                                MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            },
+                            CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) {
+                        Icon(
+                            imageVector = MiuixIcons.Ok,
+                            contentDescription = "已选中",
+                            modifier = Modifier.size(16.dp),
+                            tint = MiuixTheme.colorScheme.onPrimary,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+            }
             RemoteImage(
                 url = coverUrl,
                 contentDescription = task.comic.title,
@@ -298,41 +790,43 @@ private fun DownloadTaskCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                val fraction = if (task.total > 0) {
-                    (task.completed.toFloat() / task.total).coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier.fillMaxWidth(),
-                    height = 6.dp,
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    when (status) {
-                        DownloadStatus.queued, DownloadStatus.downloading -> {
-                            ActionTextButton("暂停", onPause, primary = false)
-                        }
-
-                        DownloadStatus.paused -> {
-                            ActionTextButton("继续", onResume, primary = true)
-                        }
-
-                        DownloadStatus.error -> {
-                            ActionTextButton("重试", onResume, primary = true)
-                        }
-
-                        DownloadStatus.completed -> {
-                            ActionTextButton("离线阅读", onRead, primary = true)
-                        }
+                if (!selecting) {
+                    Spacer(Modifier.height(8.dp))
+                    val fraction = if (task.total > 0) {
+                        (task.completed.toFloat() / task.total).coerceIn(0f, 1f)
+                    } else {
+                        0f
                     }
-                    ActionTextButton("删除", onDelete, primary = false)
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 6.dp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        when (status) {
+                            DownloadStatus.queued, DownloadStatus.downloading -> {
+                                ActionTextButton("暂停", onPause, primary = false)
+                            }
+
+                            DownloadStatus.paused -> {
+                                ActionTextButton("继续", onResume, primary = true)
+                            }
+
+                            DownloadStatus.error -> {
+                                ActionTextButton("重试", onResume, primary = true)
+                            }
+
+                            DownloadStatus.completed -> {
+                                ActionTextButton("离线阅读", onRead, primary = true)
+                            }
+                        }
+                        ActionTextButton("删除", onDelete, primary = false)
+                    }
                 }
             }
         }
@@ -349,8 +843,8 @@ private fun ActionTextButton(
         text = text,
         onClick = onClick,
         colors = ButtonDefaults.textButtonColors(
-            color = androidx.compose.ui.graphics.Color.Transparent,
-            disabledColor = androidx.compose.ui.graphics.Color.Transparent,
+            color = Color.Transparent,
+            disabledColor = Color.Transparent,
             textColor = if (primary) {
                 MiuixTheme.colorScheme.primary
             } else {

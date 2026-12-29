@@ -526,6 +526,10 @@ fun YuzurihaComposeApp(container: AppContainer) {
             route == ROUTE_DOWNLOADS -> DownloadsScreen(
                 downloads = container.downloads,
                 apiHost = current.apiHost,
+                sortOrderName = current.downloadTaskSortOrder,
+                onSortOrderChange = { name ->
+                    scope.launch { container.preferences.setDownloadTaskSortOrder(name) }
+                },
                 onBack = { route = ROUTE_MAIN },
                 onOpenReader = { task ->
                     val ordered = task.chapters.sortedBy { it.order }
