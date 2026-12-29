@@ -35,6 +35,7 @@ import com.yuzuriha.inori.comics.ui.components.ComicRowCard
 import com.yuzuriha.inori.comics.ui.components.ComicCollection
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
+import com.yuzuriha.inori.comics.ui.components.PageSelector
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
@@ -61,6 +62,7 @@ fun ComicsScreen(
     apiHost: ApiHost,
     comicBlockMode: ComicBlockMode = ComicBlockMode.detailed,
     scale: Float = 1.0f,
+    pagination: Boolean = true,
     contentBlocks: ContentBlocks = ContentBlocks(),
     onBack: () -> Unit,
     onOpenDetails: (String) -> Unit,
@@ -76,30 +78,43 @@ fun ComicsScreen(
     var hasLoaded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var showSortDialog by remember { mutableStateOf(false) }
+    var scrollResetKey by remember { mutableIntStateOf(0) }
     val visibleDocs = remember(docs, contentBlocks) { contentBlocks.filter(docs) }
     val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    suspend fun loadFirst() {
+    suspend fun loadPage(target: Int) {
         loading = true
         error = null
         docs = emptyList()
         hasLoaded = false
         try {
             val result = api.fetchComics(
-                ComicsPayload(page = 1, c = category, s = sortType),
+                ComicsPayload(page = target, c = category, s = sortType),
             )
             docs = result.docs
-            page = result.page.coerceAtLeast(1)
+            page = result.page.coerceAtLeast(target)
             pages = result.pages.coerceAtLeast(1)
             total = result.total
             hasLoaded = true
+            scrollResetKey++
         } catch (failure: Exception) {
             error = failure.message ?: "加载失败"
         } finally {
             loading = false
         }
+    }
+
+    suspend fun loadFirst() = loadPage(1)
+
+    fun goToPage(target: Int) {
+        if (loading || target < 1 || target > pages || target == page) return
+        scope.launch { loadPage(target) }
+    }
+
+    val notifyInvalidPage: () -> Unit = {
+        scope.launch { snackbarHostState.showSnackbar("跳转页码不正确") }
     }
 
     fun loadMore() {
@@ -174,10 +189,20 @@ fun ComicsScreen(
                     )
                 }
 
-                hasLoaded && visibleDocs.isEmpty() && page >= pages -> Box(
+                hasLoaded && visibleDocs.isEmpty() && (pagination || page >= pages) -> Column(
                     modifier = Modifier.fillMaxSize().padding(24.dp),
-                    contentAlignment = Alignment.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    if (pagination && pages > 1) {
+                        PageSelector(
+                            currentPage = page,
+                            pages = pages,
+                            onPageChange = { goToPage(it) },
+                            onInvalidPage = notifyInvalidPage,
+                            enabled = !loading,
+                        )
+                    }
                     Text(
                         text = if (docs.isEmpty()) {
                             "暂无漫画"
@@ -194,6 +219,7 @@ fun ComicsScreen(
                     apiHost = apiHost,
                     simpleMode = comicBlockMode == ComicBlockMode.simple,
                     scale = scale,
+                    resetScrollKey = scrollResetKey,
                     modifier = Modifier
                         .fillMaxSize()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -212,26 +238,51 @@ fun ComicsScreen(
                             }
                         }
                     },
-                    footer = {
-                        if (page < pages) {
-                            Button(
-                                onClick = { loadMore() },
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = !loadingMore,
-                                colors = ButtonDefaults.buttonColors(),
-                            ) {
+                    header = if (pagination) {
+                        {
+                            PageSelector(
+                                currentPage = page,
+                                pages = pages,
+                                onPageChange = { goToPage(it) },
+                                onInvalidPage = notifyInvalidPage,
+                                enabled = !loading,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    footer = if (pagination) {
+                        {
+                            PageSelector(
+                                currentPage = page,
+                                pages = pages,
+                                onPageChange = { goToPage(it) },
+                                onInvalidPage = notifyInvalidPage,
+                                enabled = !loading,
+                            )
+                        }
+                    } else {
+                        {
+                            if (page < pages) {
+                                Button(
+                                    onClick = { loadMore() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !loadingMore,
+                                    colors = ButtonDefaults.buttonColors(),
+                                ) {
+                                    Text(
+                                        text = if (loadingMore) "加载中…" else "加载更多（$page / $pages）",
+                                        style = MiuixTheme.textStyles.button,
+                                    )
+                                }
+                            } else if (total > 0) {
                                 Text(
-                                    text = if (loadingMore) "加载中…" else "加载更多（$page / $pages）",
-                                    style = MiuixTheme.textStyles.button,
+                                    text = "共 $total 部作品",
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                                 )
                             }
-                        } else if (total > 0) {
-                            Text(
-                                text = "共 $total 部作品",
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            )
                         }
                     },
                 )

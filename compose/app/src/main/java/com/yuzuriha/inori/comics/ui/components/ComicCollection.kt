@@ -16,13 +16,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed as lazyItemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +60,7 @@ fun ComicCollection(
     itemAction: (@Composable (Doc) -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
+    resetScrollKey: Int = 0,
 ) {
     if (simpleMode) {
         val spacing = 10.dp
@@ -69,7 +73,12 @@ fun ComicCollection(
             val columnCount = ceil(((available + spacing) / (maxExtent + spacing)).toDouble())
                 .toInt()
                 .coerceAtLeast(1)
+            val gridState = rememberLazyGridState()
+            LaunchedEffect(resetScrollKey) {
+                if (resetScrollKey > 0) runCatching { gridState.scrollToItem(0) }
+            }
             LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Fixed(columnCount),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = contentPadding,
@@ -97,7 +106,12 @@ fun ComicCollection(
             }
         }
     } else {
+        val listState = rememberLazyListState()
+        LaunchedEffect(resetScrollKey) {
+            if (resetScrollKey > 0) runCatching { listState.scrollToItem(0) }
+        }
         LazyColumn(
+            state = listState,
             modifier = modifier,
             contentPadding = contentPadding,
             verticalArrangement = verticalArrangement,

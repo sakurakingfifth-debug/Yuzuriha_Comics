@@ -84,6 +84,7 @@ fun SettingsScreen(
     onImageQualityChange: (String) -> Unit,
     onComicBlockModeChange: (String) -> Unit,
     onScaleChange: (Float) -> Unit,
+    onPaginationChange: (Boolean) -> Unit,
     onOpenVisibleCategories: () -> Unit,
     onOpenBlockSettings: () -> Unit,
     onChangePassword: suspend (String) -> Unit,
@@ -301,6 +302,16 @@ fun SettingsScreen(
                         summary = "选择列表中漫画块的显示模式（详细 / 简洁）",
                         onSelectedIndexChange = { index ->
                             onComicBlockModeChange(blockModes[index].title)
+                        },
+                    )
+                    GlassDropdownPreference(
+                        items = listOf("分页", "连续"),
+                        selectedIndex = if (preferences.pagination) 0 else 1,
+                        title = "分页模式",
+                        backdrop = backdrop,
+                        summary = "设置列表是无限滚动还是分页加载",
+                        onSelectedIndexChange = { index ->
+                            onPaginationChange(index == 0)
                         },
                     )
                     SliderPreference(

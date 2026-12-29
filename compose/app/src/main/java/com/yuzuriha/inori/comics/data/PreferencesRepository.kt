@@ -61,6 +61,7 @@ class PreferencesRepository(context: Context) {
         proxyUsername = prefs[Keys.proxyUsername] ?: "",
         proxyPassword = prefs[Keys.proxyPassword] ?: "",
         needAuth = prefs[Keys.needAuth] ?: false,
+        pagination = prefs[Keys.pagination] ?: true,
     )
 
     suspend fun saveLogin(email: String, password: String, token: String) {
@@ -160,6 +161,10 @@ class PreferencesRepository(context: Context) {
         dataStore.edit { prefs -> prefs[Keys.needAuth] = enabled }
     }
 
+    suspend fun setPagination(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.pagination] = enabled }
+    }
+
     private fun decodeProgress(raw: String?): Map<String, ReadProgress> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching { json.decodeFromString<Map<String, ReadProgress>>(raw) }
@@ -191,6 +196,7 @@ class PreferencesRepository(context: Context) {
         val proxyUsername = stringPreferencesKey("proxyUsername")
         val proxyPassword = stringPreferencesKey("proxyPassword")
         val needAuth = booleanPreferencesKey("needAuth")
+        val pagination = booleanPreferencesKey("pagination")
     }
 
     companion object {

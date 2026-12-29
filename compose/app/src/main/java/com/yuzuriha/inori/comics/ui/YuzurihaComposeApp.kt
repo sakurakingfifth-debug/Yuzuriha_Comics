@@ -312,6 +312,9 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onScaleChange = { value ->
                     scope.launch { container.preferences.setScale(value) }
                 },
+                onPaginationChange = { enabled ->
+                    scope.launch { container.preferences.setPagination(enabled) }
+                },
                 onOpenVisibleCategories = { route = ROUTE_VISIBLE_CATEGORIES },
                 onOpenBlockSettings = { route = ROUTE_BLOCK_SETTINGS },
                 onChangePassword = { newPassword ->
@@ -377,6 +380,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 apiHost = current.apiHost,
                 comicBlockMode = current.comicBlockModeOption,
                 scale = current.scale,
+                pagination = current.pagination,
                 contentBlocks = contentBlocks,
                 onBack = { route = ROUTE_MAIN },
                 onOpenDetails = { id ->
@@ -408,6 +412,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 apiHost = current.apiHost,
                 comicBlockMode = current.comicBlockModeOption,
                 scale = current.scale,
+                pagination = current.pagination,
                 contentBlocks = contentBlocks,
                 onBack = { route = ROUTE_MAIN },
                 onOpenDetails = { id ->
@@ -495,6 +500,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 apiHost = current.apiHost,
                 comicBlockMode = current.comicBlockModeOption,
                 scale = current.scale,
+                pagination = current.pagination,
                 onBack = { route = ROUTE_MAIN },
                 onOpenDetails = { id ->
                     detailComicId = id

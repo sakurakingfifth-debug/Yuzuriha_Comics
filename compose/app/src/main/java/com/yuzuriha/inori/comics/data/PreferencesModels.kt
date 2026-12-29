@@ -100,6 +100,7 @@ data class AppPreferences(
     val proxyUsername: String = "",
     val proxyPassword: String = "",
     val needAuth: Boolean = false,
+    val pagination: Boolean = true,
 ) {
     val isLoggedIn: Boolean get() = token.isNotEmpty()
     val apiHost: ApiHost get() = ApiHost.fromName(api)
