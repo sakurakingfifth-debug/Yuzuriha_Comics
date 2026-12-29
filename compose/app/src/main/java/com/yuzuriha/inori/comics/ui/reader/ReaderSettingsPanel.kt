@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +52,12 @@ fun ReaderSettingsPanel(
     onClose: () -> Unit,
 ) {
     BackHandler(onBack = onClose)
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
+    val preferenceInsideMargin = if (compactLayout) {
+        PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+    } else {
+        PaddingValues(16.dp)
+    }
     var widthDraft by remember {
         mutableFloatStateOf(normalizeReaderWidth(settings.verticalListWidthRatio))
     }
@@ -118,7 +125,7 @@ fun ReaderSettingsPanel(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = if (compactLayout) 8.dp else 12.dp)
                 .padding(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -137,11 +144,13 @@ fun ReaderSettingsPanel(
                         checked = settings.showPageNumbers,
                         onCheckedChange = { onChange(settings.copy(showPageNumbers = it)) },
                         title = "显示页码",
+                        insideMargin = preferenceInsideMargin,
                     )
                     SwitchPreference(
                         checked = settings.dimPagesInDarkMode,
                         onCheckedChange = { onChange(settings.copy(dimPagesInDarkMode = it)) },
                         title = "深色模式下调暗漫画",
+                        insideMargin = preferenceInsideMargin,
                     )
                 }
             }
@@ -168,6 +177,7 @@ fun ReaderSettingsPanel(
                         onValueChangeFinished = {
                             onChange(settings.copy(slipFactor = slipDraft))
                         },
+                        insideMargin = preferenceInsideMargin,
                     )
                     SliderPreference(
                         value = widthDraft * 10f,
@@ -180,12 +190,14 @@ fun ReaderSettingsPanel(
                         onValueChangeFinished = {
                             onChange(settings.copy(verticalListWidthRatio = widthDraft))
                         },
+                        insideMargin = preferenceInsideMargin,
                     )
                     SwitchPreference(
                         checked = settings.enableGesture,
                         onCheckedChange = { onChange(settings.copy(enableGesture = it)) },
                         title = "点击翻页",
                         summary = "启用时，点击屏幕特定区域可以翻页。",
+                        insideMargin = preferenceInsideMargin,
                     )
                     SliderPreference(
                         value = verticalCenterDraft * 10f,
@@ -200,6 +212,7 @@ fun ReaderSettingsPanel(
                         onValueChangeFinished = {
                             onChange(settings.copy(verticalCenterFraction = verticalCenterDraft))
                         },
+                        insideMargin = preferenceInsideMargin,
                     )
                     SliderPreference(
                         value = horizontalCenterDraft * 10f,
@@ -214,12 +227,14 @@ fun ReaderSettingsPanel(
                         onValueChangeFinished = {
                             onChange(settings.copy(horizontalCenterFraction = horizontalCenterDraft))
                         },
+                        insideMargin = preferenceInsideMargin,
                     )
                     SwitchPreference(
                         checked = settings.enablePageAnimation,
                         onCheckedChange = { onChange(settings.copy(enablePageAnimation = it)) },
                         title = "翻页动画",
                         summary = "关闭后，点击翻页时不会有过渡动画。有助于改善墨水屏设备的阅读体验。",
+                        insideMargin = preferenceInsideMargin,
                     )
                 }
             }
@@ -240,6 +255,7 @@ fun ReaderSettingsPanel(
                         onCheckedChange = { onChange(settings.copy(enableVolume = it)) },
                         title = "音量键翻页",
                         summary = "启用时，可以使用音量键翻页。",
+                        insideMargin = preferenceInsideMargin,
                     )
                     SliderPreference(
                         value = preloadDraft.toFloat(),
@@ -254,6 +270,7 @@ fun ReaderSettingsPanel(
                         onValueChangeFinished = {
                             onChange(settings.copy(preloadImageCount = preloadDraft))
                         },
+                        insideMargin = preferenceInsideMargin,
                     )
                 }
             }

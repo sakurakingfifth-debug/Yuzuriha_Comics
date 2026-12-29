@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -51,6 +52,17 @@ fun ProxySettingsScreen(
     onBack: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
+    val preferenceInsideMargin = if (compactLayout) {
+        PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+    } else {
+        PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+    }
+    val textFieldInsideMargin = if (compactLayout) {
+        DpSize(12.dp, 10.dp)
+    } else {
+        DpSize(16.dp, 12.dp)
+    }
     val initial = remember { ProxySettings.fromPreferences(preferences) }
     var host by rememberSaveable { mutableStateOf(initial.host) }
     var port by rememberSaveable { mutableStateOf(if (initial.port > 0) initial.port.toString() else "") }
@@ -96,14 +108,14 @@ fun ProxySettingsScreen(
                 .padding(innerPadding)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
                 .padding(top = 8.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 16.dp,
-                insideMargin = PaddingValues(16.dp),
+                insideMargin = PaddingValues(if (compactLayout) 12.dp else 16.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -116,7 +128,7 @@ fun ProxySettingsScreen(
                         onValueChange = { host = it },
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = 16.dp,
-                        insideMargin = DpSize(16.dp, 12.dp),
+                        insideMargin = textFieldInsideMargin,
                         label = "主机",
                         useLabelAsPlaceholder = true,
                         singleLine = true,
@@ -133,7 +145,7 @@ fun ProxySettingsScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = 16.dp,
-                        insideMargin = DpSize(16.dp, 12.dp),
+                        insideMargin = textFieldInsideMargin,
                         label = "端口",
                         useLabelAsPlaceholder = true,
                         singleLine = true,
@@ -148,7 +160,7 @@ fun ProxySettingsScreen(
                         onValueChange = { username = it },
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = 16.dp,
-                        insideMargin = DpSize(16.dp, 12.dp),
+                        insideMargin = textFieldInsideMargin,
                         label = "用户名",
                         useLabelAsPlaceholder = true,
                         singleLine = true,
@@ -160,7 +172,7 @@ fun ProxySettingsScreen(
                         onValueChange = { password = it },
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = 16.dp,
-                        insideMargin = DpSize(16.dp, 12.dp),
+                        insideMargin = textFieldInsideMargin,
                         label = "密码",
                         useLabelAsPlaceholder = true,
                         singleLine = true,
@@ -196,7 +208,7 @@ fun ProxySettingsScreen(
                 text = "SOCKS5 会让代理服务器解析目标域名",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = if (compactLayout) 8.dp else 16.dp),
             )
 
             Card(
@@ -212,7 +224,7 @@ fun ProxySettingsScreen(
                     title = "启用 SOCKS5 代理",
                     summary = if (canEnableNow) "关闭后所有请求直连" else "填写主机和端口后可启用",
                     enabled = canEnableNow,
-                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                    insideMargin = preferenceInsideMargin,
                 )
             }
         }

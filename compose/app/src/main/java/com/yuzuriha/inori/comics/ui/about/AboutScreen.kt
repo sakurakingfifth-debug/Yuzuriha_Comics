@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +62,12 @@ fun AboutScreen(
     onCheckUpdate: suspend () -> UpdateCheckResult,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val compactLayout = LocalConfiguration.current.screenWidthDp < 320
+    val preferenceInsideMargin = if (compactLayout) {
+        PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+    } else {
+        PaddingValues(16.dp)
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -118,7 +125,7 @@ fun AboutScreen(
                 .padding(innerPadding)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = if (compactLayout) 12.dp else 16.dp)
                 .padding(top = 8.dp, bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -146,7 +153,7 @@ fun AboutScreen(
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 24.dp),
+                modifier = Modifier.padding(horizontal = if (compactLayout) 8.dp else 24.dp),
             )
 
             Text(
@@ -164,6 +171,7 @@ fun AboutScreen(
                     onCheckedChange = onCheckUpdateChange,
                     title = "启动时检查更新",
                     summary = "启动时自动检查是否有新版本",
+                    insideMargin = preferenceInsideMargin,
                 )
                 BasicComponent(
                     title = "检查更新",
@@ -186,6 +194,7 @@ fun AboutScreen(
                     },
                     enabled = !checking,
                     onClick = { checkUpdate() },
+                    insideMargin = preferenceInsideMargin,
                 )
             }
 
@@ -219,6 +228,7 @@ fun AboutScreen(
                         )
                     },
                     onClick = { openUrl(AppInfo.REPOSITORY_URL) },
+                    insideMargin = preferenceInsideMargin,
                 )
             }
         }
