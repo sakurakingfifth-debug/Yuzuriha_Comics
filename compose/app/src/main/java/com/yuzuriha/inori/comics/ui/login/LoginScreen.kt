@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.DpSize
 import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.R
 import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.friendlyLoginError
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
@@ -101,12 +103,18 @@ fun LoginScreen(
         focusManager.clearFocus()
         scope.launch {
             loading = true
-            try {
+            val failure = try {
                 onLogin(email, password)
+                null
+            } catch (cancel: CancellationException) {
+                throw cancel
             } catch (error: Exception) {
-                snackbarHostState.showSnackbar(error.message ?: "登录失败")
+                error.message ?: "登录失败"
             } finally {
                 loading = false
+            }
+            if (failure != null) {
+                snackbarHostState.showSnackbar(friendlyLoginError(failure))
             }
         }
     }
