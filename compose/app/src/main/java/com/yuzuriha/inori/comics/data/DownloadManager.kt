@@ -248,7 +248,10 @@ class DownloadManager(
      * entries. Active downloads are paused first. On failure the old storage
      * stays active and partial destination entries are removed.
      */
-    suspend fun changeStorage(newStorage: DownloadStorage): String = withContext(Dispatchers.IO) {
+    suspend fun changeStorage(
+        newStorage: DownloadStorage,
+        onProgress: (StorageMigrationProgress) -> Unit = {},
+    ): String = withContext(Dispatchers.IO) {
         val current = _storage.value
         if (current.locationId == newStorage.locationId) {
             return@withContext "当前已使用该下载目录"
@@ -285,7 +288,7 @@ class DownloadManager(
                 pendingJournalWritten = true
             }.onFailure { AppLog.w("Persist download migration journal failed", it.message ?: "") }
             try {
-                result = DownloadStorageMigrator.copyAndVerify(current, newStorage)
+                result = DownloadStorageMigrator.copyAndVerify(current, newStorage, onProgress)
             } catch (failure: Exception) {
                 AppLog.e("Download storage migration failed", failure)
                 val cleaned = DownloadStorageMigrator.cleanupDestination(newStorage, folderNames)

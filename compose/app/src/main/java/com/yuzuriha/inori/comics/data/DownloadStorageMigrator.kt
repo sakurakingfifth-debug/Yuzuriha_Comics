@@ -3,6 +3,22 @@ package com.yuzuriha.inori.comics.data
 import java.io.IOException
 
 /**
+ * Snapshot of a running download storage migration. [copiedFiles] counts files
+ * whose content has been written to the destination, [copiedBytes] is the
+ * number of bytes actually written (or verified once [verifying] is true), and
+ * [totalBytes] is the sum of source lengths reported when the copy started
+ * (0 when the source cannot report lengths, in which case callers fall back to
+ * [copiedFiles] / [totalFiles]).
+ */
+data class StorageMigrationProgress(
+    val copiedFiles: Int,
+    val totalFiles: Int,
+    val copiedBytes: Long,
+    val totalBytes: Long,
+    val verifying: Boolean = false,
+)
+
+/**
  * Copies every directory/file from one [DownloadStorage] to another (used by
  * the Download Path setting). Fails when the destination already contains a
  * top-level entry with the same name, verifies file count and byte sizes, and
@@ -14,6 +30,7 @@ object DownloadStorageMigrator {
     fun copyAndVerify(
         source: DownloadStorage,
         destination: DownloadStorage,
+        onProgress: (StorageMigrationProgress) -> Unit = {},
     ): MigrationResult {
         val directories = source.listRelativeDirectories()
         val files = source.listRelativeFiles()
@@ -24,28 +41,65 @@ object DownloadStorageMigrator {
                 throw IOException("目标位置已存在同名内容：$top")
             }
         }
+        val totalBytes = files.sumOf { source.fileLength(it).coerceAtLeast(0L) }
+        onProgress(
+            StorageMigrationProgress(
+                copiedFiles = 0,
+                totalFiles = files.size,
+                copiedBytes = 0L,
+                totalBytes = totalBytes,
+                verifying = false,
+            ),
+        )
         val createdRoots = mutableSetOf<String>()
         try {
             for (directory in directories) {
                 destination.ensureDirectory(directory)
                 createdRoots += directory.substringBefore('/')
             }
+            var copiedFiles = 0
+            var copiedBytes = 0L
             for (file in files) {
                 val input = source.openInputStream(file) ?: throw IOException("无法读取：$file")
-                input.use { stream -> destination.writeFileFromStream(file, stream) }
+                val written = input.use { stream ->
+                    destination.writeFileFromStream(file, stream)
+                }
                 createdRoots += file.substringBefore('/')
+                copiedFiles++
+                copiedBytes += written.coerceAtLeast(0L)
+                onProgress(
+                    StorageMigrationProgress(
+                        copiedFiles = copiedFiles,
+                        totalFiles = files.size,
+                        copiedBytes = copiedBytes,
+                        totalBytes = totalBytes,
+                        verifying = false,
+                    ),
+                )
             }
+            onProgress(
+                StorageMigrationProgress(
+                    copiedFiles = files.size,
+                    totalFiles = files.size,
+                    copiedBytes = copiedBytes,
+                    totalBytes = totalBytes,
+                    verifying = true,
+                ),
+            )
             var byteCount = 0L
             for (file in files) {
-                if (!destination.fileExists(file)) {
+                // A single length lookup doubles as the existence + non-empty
+                // check on every storage (missing SAF files return -1, missing
+                // local files return 0), saving one provider query per file.
+                val actual = destination.fileLength(file)
+                if (actual <= 0L) {
                     throw IOException("迁移校验失败：$file 不存在")
                 }
                 val expected = source.fileLength(file)
-                val actual = destination.fileLength(file)
                 if (expected >= 0L && expected != actual) {
                     throw IOException("迁移校验失败：$file 大小不一致")
                 }
-                byteCount += actual.coerceAtLeast(0L)
+                byteCount += actual
             }
             return MigrationResult(files.size, byteCount)
         } catch (failure: Exception) {

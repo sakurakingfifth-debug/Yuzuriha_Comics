@@ -225,7 +225,24 @@ class SafDownloadStorage(
 
     private data class SafDoc(val id: String, val name: String, val mime: String)
 
+    // Directory children are cached for the duration of a batch operation
+    // (e.g. migration or a download task) because every write/verification
+    // used to re-query all siblings, turning large folders into O(n^2)
+    // ContentResolver queries. Public listings, readiness checks and deletes
+    // refresh the cache so external file-manager changes stay visible.
+    private val childrenCache = mutableMapOf<String, List<SafDoc>>()
+
+    private fun clearChildrenCache() {
+        childrenCache.clear()
+    }
+
+    private fun rememberChild(parentId: String, child: SafDoc) {
+        val cached = childrenCache[parentId] ?: return
+        childrenCache[parentId] = cached + child
+    }
+
     override fun ensureReady() {
+        clearChildrenCache()
         if (documentId.isBlank()) throw IOException("下载目录地址无效")
         val hasPermission = resolver.persistedUriPermissions.any {
             it.uri == treeUri && it.isWritePermission
@@ -263,7 +280,12 @@ class SafDownloadStorage(
         }
     }
 
-    private fun queryChildren(parentId: String): List<SafDoc> {
+    private fun queryChildren(parentId: String): List<SafDoc> =
+        childrenCache[parentId] ?: queryChildrenUncached(parentId).also { children ->
+            childrenCache[parentId] = children
+        }
+
+    private fun queryChildrenUncached(parentId: String): List<SafDoc> {
         val columns = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
@@ -318,7 +340,12 @@ class SafDownloadStorage(
                     DocumentsContract.Document.MIME_TYPE_DIR,
                     segment,
                 ) ?: throw IOException("无法创建目录：$segment")
-                DocumentsContract.getDocumentId(created)
+                val createdId = DocumentsContract.getDocumentId(created)
+                rememberChild(
+                    parentId,
+                    SafDoc(createdId, segment, DocumentsContract.Document.MIME_TYPE_DIR),
+                )
+                createdId
             }
         }
     }
@@ -328,15 +355,19 @@ class SafDownloadStorage(
 
     override fun fileExists(relativePath: String): Boolean {
         val doc = findDocument(relativePath) ?: return false
-        return doc.mime != DocumentsContract.Document.MIME_TYPE_DIR && fileLength(relativePath) > 0L
+        if (doc.mime == DocumentsContract.Document.MIME_TYPE_DIR) return false
+        return documentSize(doc) > 0L
     }
 
-    override fun listDirectoryNames(): List<String> =
-        queryChildren(documentId)
+    override fun listDirectoryNames(): List<String> {
+        clearChildrenCache()
+        return queryChildren(documentId)
             .filter { it.mime == DocumentsContract.Document.MIME_TYPE_DIR }
             .map { it.name }
+    }
 
     override fun listImageUrls(relativeDirectories: List<String>): List<String> {
+        clearChildrenCache()
         for (relative in relativeDirectories) {
             val directory = findDocument(relative) ?: continue
             if (directory.mime != DocumentsContract.Document.MIME_TYPE_DIR) continue
@@ -379,13 +410,16 @@ class SafDownloadStorage(
             it.name == fileName && it.mime != DocumentsContract.Document.MIME_TYPE_DIR
         }
         val docId = existing?.id ?: run {
+            val mime = mimeTypeFor(fileName)
             val created = DocumentsContract.createDocument(
                 resolver,
                 documentUri(parentId),
-                mimeTypeFor(fileName),
+                mime,
                 fileName,
             ) ?: throw IOException("无法创建文件：$fileName")
-            DocumentsContract.getDocumentId(created)
+            val createdId = DocumentsContract.getDocumentId(created)
+            rememberChild(parentId, SafDoc(createdId, fileName, mime))
+            createdId
         }
         val output = resolver.openOutputStream(documentUri(docId), "wt")
             ?: resolver.openOutputStream(documentUri(docId))
@@ -404,19 +438,24 @@ class SafDownloadStorage(
     }
 
     override fun deleteDirectory(relativePath: String) {
+        clearChildrenCache()
         val doc = findDocument(relativePath) ?: return
         if (doc.mime != DocumentsContract.Document.MIME_TYPE_DIR) return
         runCatching { DocumentsContract.deleteDocument(resolver, documentUri(doc.id)) }
             .onFailure { AppLog.w("SAF delete directory failed", it.message ?: "") }
+        clearChildrenCache()
     }
 
     override fun deleteFile(relativePath: String) {
+        clearChildrenCache()
         val doc = findDocument(relativePath) ?: return
         if (doc.mime == DocumentsContract.Document.MIME_TYPE_DIR) return
         runCatching { DocumentsContract.deleteDocument(resolver, documentUri(doc.id)) }
+        clearChildrenCache()
     }
 
     override fun importDirectory(relativeName: String, sourceDir: File) {
+        clearChildrenCache()
         if (findDocument(relativeName) != null) throw IOException("目标漫画目录已存在")
         val created = DocumentsContract.createDocument(
             resolver,
@@ -429,8 +468,10 @@ class SafDownloadStorage(
             copyLocalDirectoryInto(createdId, sourceDir)
         } catch (failure: Exception) {
             runCatching { DocumentsContract.deleteDocument(resolver, created) }
+            clearChildrenCache()
             throw failure
         }
+        clearChildrenCache()
     }
 
     private fun copyLocalDirectoryInto(parentId: String, sourceDir: File) {
@@ -460,6 +501,7 @@ class SafDownloadStorage(
     }
 
     override fun materializeDirectory(relativePath: String, cacheRoot: File): File? {
+        clearChildrenCache()
         val directory = findDocument(relativePath) ?: return null
         if (directory.mime != DocumentsContract.Document.MIME_TYPE_DIR) return null
         if (cacheRoot.exists()) cacheRoot.deleteRecursively()
@@ -502,12 +544,14 @@ class SafDownloadStorage(
     }
 
     override fun listRelativeDirectories(): List<String> {
+        clearChildrenCache()
         val result = mutableListOf<String>()
         collectTree(documentId, "", result, mutableListOf())
         return result
     }
 
     override fun listRelativeFiles(): List<String> {
+        clearChildrenCache()
         val result = mutableListOf<String>()
         collectTree(documentId, "", mutableListOf(), result)
         return result
@@ -522,6 +566,10 @@ class SafDownloadStorage(
     override fun fileLength(relativePath: String): Long {
         val doc = findDocument(relativePath) ?: return -1L
         if (doc.mime == DocumentsContract.Document.MIME_TYPE_DIR) return -1L
+        return documentSize(doc)
+    }
+
+    private fun documentSize(doc: SafDoc): Long {
         try {
             val columns = arrayOf(DocumentsContract.Document.COLUMN_SIZE)
             resolver.query(documentUri(doc.id), columns, null, null, null)?.use { cursor ->
@@ -530,11 +578,12 @@ class SafDownloadStorage(
         } catch (_: Exception) {
             // Fall back to counting the stream below.
         }
-        return openInputStream(relativePath)?.use { stream ->
+        val stream = runCatching { resolver.openInputStream(documentUri(doc.id)) }.getOrNull()
+        return stream?.use { input ->
             var total = 0L
             val buffer = ByteArray(32 * 1024)
             while (true) {
-                val read = stream.read(buffer)
+                val read = input.read(buffer)
                 if (read < 0) break
                 total += read
             }

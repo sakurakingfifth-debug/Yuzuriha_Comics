@@ -288,14 +288,16 @@ fun YuzurihaComposeApp(container: AppContainer) {
             route == ROUTE_SETTINGS -> SettingsScreen(
                 preferences = current,
                 downloadTreeName = current.androidDownloadTreeName,
-                onChangeDownloadStorage = { uri, name ->
+                onChangeDownloadStorage = { uri, name, onProgress ->
                     container.downloads.changeStorage(
                         DownloadManager.storageFromPreferences(context, uri, name),
+                        onProgress,
                     )
                 },
-                onResetDownloadStorage = {
+                onResetDownloadStorage = { onProgress ->
                     container.downloads.changeStorage(
                         LocalDownloadStorage(DownloadManager.resolveRootDir(context)),
+                        onProgress,
                     )
                 },
                 onBack = { route = ROUTE_MAIN },

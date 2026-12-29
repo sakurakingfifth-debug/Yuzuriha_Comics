@@ -1,6 +1,8 @@
 package com.yuzuriha.inori.comics.ui.settings
 
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +42,7 @@ import com.yuzuriha.inori.comics.data.ComicBlockMode
 import com.yuzuriha.inori.comics.data.ImageQuality
 import com.yuzuriha.inori.comics.data.ReadMode
 import com.yuzuriha.inori.comics.data.SafDownloadStorage
+import com.yuzuriha.inori.comics.data.StorageMigrationProgress
 import com.yuzuriha.inori.comics.data.ThemeColorOption
 import com.yuzuriha.inori.comics.data.ThemeModeOption
 import com.yuzuriha.inori.comics.data.normalizeComicBlockScale
@@ -57,6 +60,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarHost
@@ -85,8 +89,8 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 fun SettingsScreen(
     preferences: AppPreferences,
     downloadTreeName: String,
-    onChangeDownloadStorage: suspend (String, String) -> String,
-    onResetDownloadStorage: suspend () -> String,
+    onChangeDownloadStorage: suspend (String, String, (StorageMigrationProgress) -> Unit) -> String,
+    onResetDownloadStorage: suspend ((StorageMigrationProgress) -> Unit) -> String,
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenWebDav: () -> Unit,
@@ -145,13 +149,20 @@ fun SettingsScreen(
     var pendingTree by remember { mutableStateOf<Pair<android.net.Uri, String>?>(null) }
     var pendingReset by remember { mutableStateOf(false) }
     var migratingStorage by remember { mutableStateOf(false) }
+    var storageProgress by remember { mutableStateOf<StorageMigrationProgress?>(null) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
-    fun runStorageChange(block: suspend () -> String) {
+    fun runStorageChange(block: suspend ((StorageMigrationProgress) -> Unit) -> String) {
         if (migratingStorage) return
         migratingStorage = true
+        storageProgress = null
         scope.launch {
             val message = try {
-                withContext(Dispatchers.IO) { block() }
+                withContext(Dispatchers.IO) {
+                    block { progress ->
+                        mainHandler.post { storageProgress = progress }
+                    }
+                }
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (failure: Exception) {
@@ -159,6 +170,7 @@ fun SettingsScreen(
                 "切换失败：${failure.message ?: "未知错误"}"
             }
             migratingStorage = false
+            storageProgress = null
             snackbarHostState.showSnackbar(message)
         }
     }
@@ -705,9 +717,11 @@ fun SettingsScreen(
                     val reset = pendingReset
                     showStorageConfirm = false
                     if (reset) {
-                        runStorageChange { onResetDownloadStorage() }
+                        runStorageChange { onProgress -> onResetDownloadStorage(onProgress) }
                     } else if (tree != null) {
-                        runStorageChange { onChangeDownloadStorage(tree.first.toString(), tree.second) }
+                        runStorageChange { onProgress ->
+                            onChangeDownloadStorage(tree.first.toString(), tree.second, onProgress)
+                        }
                     }
                 },
                 modifier = Modifier.weight(1f),
@@ -726,18 +740,64 @@ fun SettingsScreen(
             summary = "请保持应用运行，不要退出应用。",
             onDismissRequest = { },
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircularProgressIndicator(size = 22.dp, strokeWidth = 2.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = "正在迁移…",
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
+            val progress = storageProgress
+            if (progress == null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(size = 22.dp, strokeWidth = 2.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = "正在准备迁移…",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            } else {
+                val fileFraction = if (progress.totalFiles > 0) {
+                    progress.copiedFiles.toFloat() / progress.totalFiles
+                } else {
+                    1f
+                }
+                val byteFraction = if (progress.totalBytes > 0) {
+                    progress.copiedBytes.toFloat() / progress.totalBytes
+                } else {
+                    null
+                }
+                val fraction = if (progress.verifying) {
+                    1f
+                } else {
+                    (byteFraction ?: fileFraction).coerceIn(0f, 1f)
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 6.dp,
+                    )
+                    Text(
+                        text = if (progress.verifying) {
+                            "正在校验已复制文件…"
+                        } else {
+                            "已迁移 ${progress.copiedFiles} / ${progress.totalFiles} 个文件"
+                        },
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                    if (progress.totalBytes > 0) {
+                        Text(
+                            text = "${CacheUtils.formatSize(progress.copiedBytes)} / " +
+                                CacheUtils.formatSize(progress.totalBytes),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
             }
         }
     }
