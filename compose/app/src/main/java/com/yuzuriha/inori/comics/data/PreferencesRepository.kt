@@ -82,6 +82,7 @@ class PreferencesRepository(context: Context) {
         androidDownloadTreeUri = prefs[Keys.androidDownloadTreeUri] ?: "",
         androidDownloadTreeName = prefs[Keys.androidDownloadTreeName] ?: "",
         pendingStorageMigration = prefs[Keys.pendingStorageMigration] ?: "",
+        nextChapterButtonPosition = FlutterStringListCodec.decode(prefs[Keys.nextChapterButtonPosition]),
     )
 
     suspend fun saveLogin(email: String, password: String, token: String) {
@@ -229,6 +230,14 @@ class PreferencesRepository(context: Context) {
         dataStore.edit { prefs -> prefs.remove(Keys.pendingStorageMigration) }
     }
 
+    suspend fun setNextChapterButtonPosition(position: ReaderFractionalPosition) {
+        dataStore.edit { prefs ->
+            prefs[Keys.nextChapterButtonPosition] = FlutterStringListCodec.encode(
+                ReaderFractionalPosition.toStrings(position),
+            )
+        }
+    }
+
     private fun decodeProgress(raw: String?): Map<String, ReadProgress> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching { json.decodeFromString<Map<String, ReadProgress>>(raw) }
@@ -276,6 +285,7 @@ class PreferencesRepository(context: Context) {
         val androidDownloadTreeUri = stringPreferencesKey("androidDownloadTreeUri")
         val androidDownloadTreeName = stringPreferencesKey("androidDownloadTreeName")
         val pendingStorageMigration = stringPreferencesKey("pendingDownloadStorageMigration")
+        val nextChapterButtonPosition = stringPreferencesKey("nextChapterButtonPosition")
     }
 
     companion object {

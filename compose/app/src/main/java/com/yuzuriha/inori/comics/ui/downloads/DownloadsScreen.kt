@@ -480,6 +480,13 @@ fun DownloadsScreen(
                                 onPause = { downloads.pause(task.comic.id) },
                                 onResume = { downloads.resume(task.comic.id) },
                                 onRead = { onOpenReader(task) },
+                                onCardClick = {
+                                    if (task.status == DownloadStatus.completed.name) {
+                                        onOpenReader(task)
+                                    } else {
+                                        scope.launch { snackbarHostState.showSnackbar("任务未完成") }
+                                    }
+                                },
                                 onDelete = { pendingDelete = task },
                             )
                         }
@@ -720,6 +727,7 @@ private fun DownloadTaskCard(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRead: () -> Unit,
+    onCardClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val status = DownloadStatus.fromName(task.status)
@@ -727,7 +735,7 @@ private fun DownloadTaskCard(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 16.dp,
         insideMargin = PaddingValues(14.dp),
-        onClick = if (selecting) onToggleSelect else null,
+        onClick = if (selecting) onToggleSelect else onCardClick,
     ) {
         Row(verticalAlignment = Alignment.Top) {
             if (selecting) {

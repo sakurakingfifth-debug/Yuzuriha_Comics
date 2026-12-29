@@ -6,8 +6,14 @@ import android.content.ContextWrapper
 import android.net.Uri
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
@@ -22,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,6 +59,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -59,11 +67,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.core.view.WindowCompat
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
@@ -75,6 +85,8 @@ import com.yuzuriha.inori.comics.data.DownloadManager
 import com.yuzuriha.inori.comics.data.PicaApi
 import com.yuzuriha.inori.comics.data.ReadMode
 import com.yuzuriha.inori.comics.data.ReaderPreload
+import com.yuzuriha.inori.comics.data.ReaderFractionalPosition
+import com.yuzuriha.inori.comics.data.ReaderNextChapter
 import com.yuzuriha.inori.comics.data.ReaderSettings
 import com.yuzuriha.inori.comics.data.ReaderVolumeKeys
 import java.io.File
@@ -95,6 +107,7 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Lock
 import top.yukonga.miuix.kmp.icon.extended.Ok
@@ -103,6 +116,7 @@ import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.icon.extended.Unlock
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
+import kotlin.math.roundToInt
 
 @Composable
 fun ReaderScreen(
@@ -114,6 +128,8 @@ fun ReaderScreen(
     readModeName: String,
     readerSettings: ReaderSettings = ReaderSettings(),
     onReaderSettingsChange: (ReaderSettings) -> Unit = {},
+    nextChapterButtonPosition: ReaderFractionalPosition = ReaderFractionalPosition.Default,
+    onNextChapterButtonPositionChange: (ReaderFractionalPosition) -> Unit = {},
     api: PicaApi,
     apiHost: ApiHost,
     downloads: DownloadManager,
@@ -166,7 +182,16 @@ fun ReaderScreen(
     var showBars by remember { mutableStateOf(!readerSettings.menuLocked) }
     var lockMenuExpanded by remember { mutableStateOf(false) }
     var contentHeightPx by remember { mutableFloatStateOf(0f) }
+    var contentAreaWidthPx by remember { mutableFloatStateOf(0f) }
+    var contentAreaHeightPx by remember { mutableFloatStateOf(0f) }
     var verticalScrollDelta by remember { mutableFloatStateOf(0f) }
+    var nextButtonPosition by remember { mutableStateOf(nextChapterButtonPosition) }
+    var nextButtonDragPosition by remember { mutableStateOf<ReaderFractionalPosition?>(null) }
+    var nextButtonDragStart by remember { mutableStateOf(ReaderFractionalPosition.Default) }
+    var nextButtonDragOffset by remember { mutableStateOf(Offset.Zero) }
+    LaunchedEffect(nextChapterButtonPosition) {
+        nextButtonPosition = nextChapterButtonPosition
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val view = LocalView.current
@@ -405,6 +430,10 @@ fun ReaderScreen(
                 .fillMaxSize()
                 .onSizeChanged { contentHeightPx = it.height.toFloat() }
                 .padding(innerPadding)
+                .onSizeChanged {
+                    contentAreaWidthPx = it.width.toFloat()
+                    contentAreaHeightPx = it.height.toFloat()
+                }
                 .pointerInput(readMode, readerSettings, pages.size) {
                     detectTapGestures { offset ->
                         if (readerSettings.menuLocked) {
@@ -536,6 +565,83 @@ fun ReaderScreen(
                     modifier = Modifier
                         .matchParentSize()
                         .background(Color(0x66000000)),
+                )
+            }
+            val density = LocalDensity.current
+            val buttonPx = with(density) { ReaderNextChapter.BUTTON_SIZE_DP.dp.toPx() }
+            val paddingPx = with(density) { 16.dp.toPx() }
+            val snapPx = with(density) { ReaderNextChapter.SNAP_RADIUS_DP.dp.toPx() }
+            val availableWidth = (contentAreaWidthPx - 2f * paddingPx - buttonPx).coerceAtLeast(1f)
+            val availableHeight = (contentAreaHeightPx - 2f * paddingPx - buttonPx).coerceAtLeast(1f)
+            val shownButtonPosition = nextButtonDragPosition ?: nextButtonPosition
+            val buttonOffsetX = paddingPx + shownButtonPosition.x * availableWidth
+            val buttonOffsetY = paddingPx + shownButtonPosition.y * availableHeight
+            val shouldShowNextChapter = ReaderNextChapter.shouldShow(
+                isLastChapter = chapterIndex >= chapters.lastIndex,
+                loading = loading,
+                pageCount = pages.size,
+                currentPage = currentPage,
+            )
+            LaunchedEffect(shouldShowNextChapter, chapterIndex, loading, pages.size, currentPage) {
+                AppLog.d(
+                    "Next chapter button",
+                    "show=$shouldShowNextChapter last=${chapterIndex >= chapters.lastIndex} " +
+                        "loading=$loading pages=${pages.size} current=$currentPage " +
+                        "size=${contentAreaWidthPx}x${contentAreaHeightPx} pos=${shownButtonPosition.x},${shownButtonPosition.y}",
+                )
+            }
+            AnimatedVisibility(
+                visible = shouldShowNextChapter,
+                enter = fadeIn(tween(200)) + scaleIn(tween(200), initialScale = 0f),
+                exit = fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0f),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset {
+                        IntOffset(buttonOffsetX.roundToInt(), buttonOffsetY.roundToInt())
+                    },
+            ) {
+                ReaderNextChapterButton(
+                    dragging = nextButtonDragPosition != null,
+                    onClick = { switchChapter(chapterIndex + 1) },
+                    modifier = Modifier.pointerInput(availableWidth, availableHeight, nextButtonPosition) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                nextButtonDragStart = nextButtonPosition
+                                nextButtonDragOffset = Offset.Zero
+                                nextButtonDragPosition = nextButtonPosition
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                nextButtonDragOffset += amount
+                                nextButtonDragPosition = ReaderNextChapter.movedPosition(
+                                    start = nextButtonDragStart,
+                                    dragXPx = nextButtonDragOffset.x,
+                                    dragYPx = nextButtonDragOffset.y,
+                                    availableWidthPx = availableWidth,
+                                    availableHeightPx = availableHeight,
+                                )
+                            },
+                            onDragEnd = {
+                                val moved = nextButtonDragPosition ?: nextButtonDragStart
+                                val finalPosition = ReaderNextChapter.snapToHome(
+                                    position = moved,
+                                    availableWidthPx = availableWidth,
+                                    availableHeightPx = availableHeight,
+                                    snapRadiusPx = snapPx,
+                                )
+                                nextButtonDragPosition = null
+                                nextButtonDragOffset = Offset.Zero
+                                if (finalPosition != nextButtonDragStart) {
+                                    nextButtonPosition = finalPosition
+                                    onNextChapterButtonPositionChange(finalPosition)
+                                }
+                            },
+                            onDragCancel = {
+                                nextButtonDragPosition = null
+                                nextButtonDragOffset = Offset.Zero
+                            },
+                        )
+                    },
                 )
             }
         }
@@ -690,6 +796,35 @@ private fun ReaderEdgeButton(
             contentDescription = description,
             modifier = Modifier.size(22.dp),
             tint = if (accent) MiuixTheme.colorScheme.onPrimary else Color.White,
+        )
+    }
+}
+
+@Composable
+private fun ReaderNextChapterButton(
+    dragging: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(56.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                if (dragging) {
+                    MiuixTheme.colorScheme.primary.copy(alpha = 0.86f)
+                } else {
+                    MiuixTheme.colorScheme.primary
+                },
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = MiuixIcons.Forward,
+            contentDescription = "下一章",
+            modifier = Modifier.size(26.dp),
+            tint = MiuixTheme.colorScheme.onPrimary,
         )
     }
 }

@@ -116,11 +116,14 @@ data class AppPreferences(
     val androidDownloadTreeUri: String = "",
     val androidDownloadTreeName: String = "",
     val pendingStorageMigration: String = "",
+    val nextChapterButtonPosition: List<String> = emptyList(),
 ) {
     val isLoggedIn: Boolean get() = token.isNotEmpty()
     val apiHost: ApiHost get() = ApiHost.fromName(api)
     val imageQualityOption: ImageQuality get() = ImageQuality.fromName(imageQuality)
     val comicBlockModeOption: ComicBlockMode get() = ComicBlockMode.fromTitle(comicBlockMode)
+    val nextChapterButtonPositionValue: ReaderFractionalPosition
+        get() = ReaderFractionalPosition.fromStrings(nextChapterButtonPosition)
     val readerSettings: ReaderSettings
         get() = ReaderSettings(
             showPageNumbers = showPageNumbers,

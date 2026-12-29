@@ -480,6 +480,10 @@ fun YuzurihaComposeApp(container: AppContainer) {
                   onReaderSettingsChange = { updated ->
                       scope.launch { container.preferences.setReaderSettings(updated) }
                   },
+                  nextChapterButtonPosition = current.nextChapterButtonPositionValue,
+                  onNextChapterButtonPositionChange = { position ->
+                      scope.launch { container.preferences.setNextChapterButtonPosition(position) }
+                  },
                   api = container.picaApi,
                 apiHost = current.apiHost,
                 downloads = container.downloads,
