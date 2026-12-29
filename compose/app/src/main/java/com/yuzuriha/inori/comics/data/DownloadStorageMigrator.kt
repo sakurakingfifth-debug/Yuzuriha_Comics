@@ -67,4 +67,22 @@ object DownloadStorageMigrator {
             runCatching { source.deleteFile(top) }
         }
     }
+
+    fun topLevelNames(source: DownloadStorage): Set<String> =
+        (source.listRelativeDirectories() + source.listRelativeFiles())
+            .map { it.substringBefore('/') }
+            .toSet()
+
+    fun cleanupDestination(
+        destination: DownloadStorage,
+        topNames: Collection<String>,
+    ): Boolean {
+        for (top in topNames) {
+            runCatching { destination.deleteDirectory(top) }
+            runCatching { destination.deleteFile(top) }
+        }
+        return topNames.all { top ->
+            !destination.directoryExists(top) && !destination.fileExists(top)
+        }
+    }
 }

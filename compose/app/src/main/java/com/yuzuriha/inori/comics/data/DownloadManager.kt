@@ -85,6 +85,10 @@ class DownloadManager(
                     prefs.androidDownloadTreeUri,
                     prefs.androidDownloadTreeName,
                 )
+                runCatching { recoverPendingStorageMigration(prefs.pendingStorageMigration) }
+                    .onFailure {
+                        AppLog.w("Recover pending download migration failed", it.message ?: "")
+                    }
             }
             val stored = readStoredTasks()
             val normalized = stored.map { task ->
@@ -256,11 +260,26 @@ class DownloadManager(
             AppLog.w("Current download storage unavailable", failure.message ?: "")
         }
         var result = DownloadStorageMigrator.MigrationResult(0, 0L)
+        var pendingJournalWritten = false
         if (sourceAvailable) {
+            val folderNames = DownloadStorageMigrator.topLevelNames(current)
+            runCatching {
+                preferences.savePendingStorageMigration(
+                    StorageMigrationJournal.encode(newStorage, folderNames),
+                )
+                pendingJournalWritten = true
+            }.onFailure { AppLog.w("Persist download migration journal failed", it.message ?: "") }
             try {
                 result = DownloadStorageMigrator.copyAndVerify(current, newStorage)
             } catch (failure: Exception) {
                 AppLog.e("Download storage migration failed", failure)
+                val cleaned = DownloadStorageMigrator.cleanupDestination(newStorage, folderNames)
+                if (cleaned && pendingJournalWritten) {
+                    runCatching { preferences.clearPendingStorageMigration() }
+                        .onFailure {
+                            AppLog.w("Clear download migration journal failed", it.message ?: "")
+                        }
+                }
                 return@withContext "迁移失败，仍使用原下载位置：${failure.message ?: "未知错误"}"
             }
         }
@@ -269,6 +288,10 @@ class DownloadManager(
             preferences.saveDownloadTree(newStorage.treeUri.toString(), newStorage.description)
         } else {
             preferences.clearDownloadTree()
+        }
+        if (pendingJournalWritten) {
+            runCatching { preferences.clearPendingStorageMigration() }
+                .onFailure { AppLog.w("Clear download migration journal failed", it.message ?: "") }
         }
         if (sourceAvailable) {
             DownloadStorageMigrator.cleanupSource(current)
@@ -283,6 +306,55 @@ class DownloadManager(
             "下载位置已切换，旧文件未迁移"
         }
     }
+
+    private suspend fun recoverPendingStorageMigration(raw: String) {
+        if (raw.isBlank()) return
+        val journal = StorageMigrationJournal.decode(raw)
+        if (journal == null) {
+            AppLog.w("Invalid pending download migration journal", "discarding")
+            preferences.clearPendingStorageMigration()
+            return
+        }
+        if (StorageMigrationJournal.isCommitted(journal, _storage.value)) {
+            preferences.clearPendingStorageMigration()
+            AppLog.i("Pending download migration committed", journal.destinationType)
+            return
+        }
+        val destination = storageFromJournal(journal)
+        if (destination == null) {
+            AppLog.w("Unknown pending download migration destination", journal.destinationType)
+            preferences.clearPendingStorageMigration()
+            return
+        }
+        val cleaned = DownloadStorageMigrator.cleanupDestination(destination, journal.folderNames)
+        if (cleaned) {
+            preferences.clearPendingStorageMigration()
+            AppLog.i(
+                "Recovered pending download migration",
+                "removed ${journal.folderNames.size} destination entries",
+            )
+        } else {
+            AppLog.w("Recover pending download migration failed", "destination cleanup incomplete")
+        }
+    }
+
+    private fun storageFromJournal(journal: PendingStorageMigrationJournal): DownloadStorage? =
+        when (journal.destinationType) {
+            PendingStorageMigrationJournal.TYPE_SAF -> runCatching {
+                Uri.parse(journal.destinationLocation)
+            }.getOrNull()?.let { uri ->
+                SafDownloadStorage(
+                    appContext,
+                    uri,
+                    journal.destinationName.ifBlank { "已选择的文件夹" },
+                )
+            }
+
+            PendingStorageMigrationJournal.TYPE_LOCAL ->
+                LocalDownloadStorage(File(journal.destinationLocation))
+
+            else -> null
+        }
 
     private fun startJob(comicId: String) {
         val generation = (generations[comicId] ?: 0) + 1

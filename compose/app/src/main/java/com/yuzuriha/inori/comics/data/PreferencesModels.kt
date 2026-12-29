@@ -115,6 +115,7 @@ data class AppPreferences(
     val downloadTaskSortOrder: String = "oldestFirst",
     val androidDownloadTreeUri: String = "",
     val androidDownloadTreeName: String = "",
+    val pendingStorageMigration: String = "",
 ) {
     val isLoggedIn: Boolean get() = token.isNotEmpty()
     val apiHost: ApiHost get() = ApiHost.fromName(api)

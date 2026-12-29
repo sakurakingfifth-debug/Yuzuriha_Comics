@@ -184,4 +184,72 @@ class DownloadStorageTest {
         assertEquals(0L, result.byteCount)
         assertTrue(destination.listRelativeFiles().isEmpty())
     }
+
+    @Test
+    fun encodesDecodesAndMatchesLocalMigrationJournal() {
+        val destination = LocalDownloadStorage(tempFolder.newFolder("journal-dest"))
+        val raw = StorageMigrationJournal.encode(
+            destination,
+            listOf("Alpha Comic", "Beta Comic"),
+        )
+        val journal = StorageMigrationJournal.decode(raw)
+        assertTrue(journal != null)
+        journal!!
+        assertEquals(PendingStorageMigrationJournal.TYPE_LOCAL, journal.destinationType)
+        assertEquals("默认位置", journal.destinationName)
+        assertEquals(listOf("Alpha Comic", "Beta Comic"), journal.folderNames)
+        assertEquals(
+            destination.rootDir.canonicalPath,
+            journal.destinationLocation,
+        )
+        assertTrue(StorageMigrationJournal.isCommitted(journal, destination))
+        val other = LocalDownloadStorage(tempFolder.newFolder("journal-other"))
+        assertFalse(StorageMigrationJournal.isCommitted(journal, other))
+        assertNull(StorageMigrationJournal.decode("not-json"))
+        assertNull(StorageMigrationJournal.decode("   "))
+        assertNull(StorageMigrationJournal.decode(""))
+    }
+
+    @Test
+    fun decodesSafJournalAndDoesNotTreatLocalAsCommitted() {
+        val raw = """{"destinationType":"androidSaf","destinationLocation":"content://com.android.externalstorage.documents/tree/primary%3ADownload%2FComposeLibrary","destinationName":"ComposeLibrary","folderNames":["Alpha Comic","Gamma Import"]}"""
+        val journal = StorageMigrationJournal.decode(raw)
+        assertTrue(journal != null)
+        journal!!
+        assertEquals(PendingStorageMigrationJournal.TYPE_SAF, journal.destinationType)
+        assertEquals("ComposeLibrary", journal.destinationName)
+        assertEquals(listOf("Alpha Comic", "Gamma Import"), journal.folderNames)
+        val local = LocalDownloadStorage(tempFolder.newFolder("not-saf"))
+        assertFalse(StorageMigrationJournal.isCommitted(journal, local))
+    }
+
+    @Test
+    fun listsTopLevelNamesAndCleansOnlyRequestedDestinationEntries() {
+        val sourceRoot = tempFolder.newFolder("journal-source")
+        val source = LocalDownloadStorage(sourceRoot)
+        source.ensureReady()
+        source.writeFileFromStream("Alpha Comic/1_Ch/0001.png", bytes(1).inputStream())
+        source.writeFileFromStream("Beta Comic/1_Ch/0001.png", bytes(2).inputStream())
+        File(sourceRoot, "stray.txt").writeText("x")
+        assertEquals(
+            setOf("Alpha Comic", "Beta Comic", "stray.txt"),
+            DownloadStorageMigrator.topLevelNames(source),
+        )
+
+        val destinationRoot = tempFolder.newFolder("journal-cleanup-dest")
+        val destination = LocalDownloadStorage(destinationRoot)
+        destination.ensureReady()
+        destination.writeFileFromStream("Alpha Comic/1_Ch/partial.png", bytes(9).inputStream())
+        destination.writeFileFromStream("Keep/keep.txt", bytes(7).inputStream())
+
+        assertTrue(
+            DownloadStorageMigrator.cleanupDestination(destination, listOf("Alpha Comic")),
+        )
+        assertFalse(destination.directoryExists("Alpha Comic"))
+        assertTrue(destination.directoryExists("Keep"))
+        assertTrue(
+            DownloadStorageMigrator.cleanupDestination(destination, listOf("Missing")),
+        )
+        assertTrue(destination.fileExists("Keep/keep.txt"))
+    }
 }

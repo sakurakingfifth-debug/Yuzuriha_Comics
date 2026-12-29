@@ -81,6 +81,7 @@ class PreferencesRepository(context: Context) {
         ).name,
         androidDownloadTreeUri = prefs[Keys.androidDownloadTreeUri] ?: "",
         androidDownloadTreeName = prefs[Keys.androidDownloadTreeName] ?: "",
+        pendingStorageMigration = prefs[Keys.pendingStorageMigration] ?: "",
     )
 
     suspend fun saveLogin(email: String, password: String, token: String) {
@@ -220,6 +221,14 @@ class PreferencesRepository(context: Context) {
         }
     }
 
+    suspend fun savePendingStorageMigration(raw: String) {
+        dataStore.edit { prefs -> prefs[Keys.pendingStorageMigration] = raw }
+    }
+
+    suspend fun clearPendingStorageMigration() {
+        dataStore.edit { prefs -> prefs.remove(Keys.pendingStorageMigration) }
+    }
+
     private fun decodeProgress(raw: String?): Map<String, ReadProgress> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching { json.decodeFromString<Map<String, ReadProgress>>(raw) }
@@ -266,6 +275,7 @@ class PreferencesRepository(context: Context) {
         val downloadTaskSortOrder = stringPreferencesKey("downloadTaskSortOrder")
         val androidDownloadTreeUri = stringPreferencesKey("androidDownloadTreeUri")
         val androidDownloadTreeName = stringPreferencesKey("androidDownloadTreeName")
+        val pendingStorageMigration = stringPreferencesKey("pendingDownloadStorageMigration")
     }
 
     companion object {
