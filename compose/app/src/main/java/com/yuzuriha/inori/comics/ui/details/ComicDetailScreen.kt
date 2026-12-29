@@ -37,7 +37,9 @@ import com.yuzuriha.inori.comics.data.Comic
 import com.yuzuriha.inori.comics.data.Comment
 import com.yuzuriha.inori.comics.data.LocalFavoritesStore
 import com.yuzuriha.inori.comics.data.PicaApi
-import com.yuzuriha.inori.comics.data.ReadProgress
+import com.yuzuriha.inori.comics.data.ReadRecord
+import com.yuzuriha.inori.comics.data.ReadingHistoryStore
+import com.yuzuriha.inori.comics.data.ReadingHistoryUtils
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
@@ -72,8 +74,8 @@ fun ComicDetailScreen(
     api: PicaApi,
     apiHost: ApiHost,
     localFavorites: LocalFavoritesStore,
+    historyStore: ReadingHistoryStore,
     onBack: () -> Unit,
-    readProgress: ReadProgress? = null,
     onOpenChapter: ((Comic, List<Chapter>, Chapter, Int) -> Unit)? = null,
     onOpenDownload: ((Comic, List<Chapter>) -> Unit)? = null,
 ) {
@@ -94,6 +96,7 @@ fun ComicDetailScreen(
     var isFavorite by remember(comicId) { mutableStateOf(false) }
     var favoriteBusy by remember(comicId) { mutableStateOf(false) }
     var showFolders by remember { mutableStateOf(false) }
+    var readRecord by remember(comicId) { mutableStateOf<ReadRecord?>(null) }
     val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -105,6 +108,7 @@ fun ComicDetailScreen(
             val loaded = api.fetchComicDetails(comicId)
             comic = loaded
             isFavorite = loaded.isFavourite
+            runCatching { historyStore.touchHistory(loaded) }
         } catch (failure: Exception) {
             detailError = failure.message ?: "加载失败"
         } finally {
@@ -161,18 +165,20 @@ fun ComicDetailScreen(
 
     fun startReading() {
         val loaded = comic
-        val sorted = chapters.sortedBy { it.order }
-        val savedOrder = readProgress?.chapterOrder
-        val target = sorted.firstOrNull { it.order == savedOrder } ?: sorted.firstOrNull()
-        if (loaded != null && target != null && onOpenChapter != null) {
-            val initialPage = if (readProgress?.chapterOrder == target.order) {
-                readProgress?.page ?: 0
+        if (loaded != null && onOpenChapter != null) {
+            val resolved = ReadingHistoryUtils.resolveStartChapter(chapters, readRecord)
+            if (resolved != null) {
+                onOpenChapter(
+                    loaded,
+                    chapters.sortedBy { it.order },
+                    resolved.first,
+                    resolved.second,
+                )
             } else {
-                0
+                scope.launch { snackbarHostState.showSnackbar("章节正在加载，请稍候") }
             }
-            onOpenChapter(loaded, sorted, target, initialPage.coerceAtLeast(0))
         } else {
-            scope.launch { snackbarHostState.showSnackbar("阅读器将在下一阶段迁移") }
+            scope.launch { snackbarHostState.showSnackbar("漫画详情尚未加载完成") }
         }
     }
 
@@ -198,11 +204,13 @@ fun ComicDetailScreen(
     fun openChapter(chapter: Chapter) {
         val loaded = comic
         if (loaded != null && onOpenChapter != null) {
-            val initialPage = if (readProgress?.chapterOrder == chapter.order) {
-                readProgress?.page ?: 0
-            } else {
-                0
-            }
+            val record = readRecord
+            val matchesRecord = record != null && (
+                record.chapterId == chapter.uid ||
+                    (chapter.id.isNotBlank() && record.chapterId == chapter.id) ||
+                    record.chapterId == "order:${chapter.order}"
+                )
+            val initialPage = if (matchesRecord) record?.pageNo ?: 0 else 0
             onOpenChapter(
                 loaded,
                 chapters.sortedBy { it.order },
@@ -219,6 +227,7 @@ fun ComicDetailScreen(
             launch { loadDetail() }
             launch { loadChapters() }
             launch { loadCommentsFirst() }
+            launch { readRecord = runCatching { historyStore.getReadRecord(comicId) }.getOrNull() }
         }
     }
 

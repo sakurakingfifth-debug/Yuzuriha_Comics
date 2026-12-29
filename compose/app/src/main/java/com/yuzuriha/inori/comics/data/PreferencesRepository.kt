@@ -101,25 +101,8 @@ class PreferencesRepository(context: Context) {
         dataStore.edit { prefs -> prefs[Keys.readMode] = name }
     }
 
-    suspend fun saveReadProgress(
-        comicId: String,
-        title: String,
-        chapterOrder: Int,
-        page: Int,
-        thumb: ImageDetail? = null,
-    ) {
-        if (comicId.isEmpty()) return
-        dataStore.edit { prefs ->
-            val progress = decodeProgress(prefs[Keys.readProgress]).toMutableMap()
-            progress[comicId] = ReadProgress(
-                title = title,
-                chapterOrder = chapterOrder,
-                page = page,
-                updatedAt = System.currentTimeMillis(),
-                thumb = thumb,
-            )
-            prefs[Keys.readProgress] = json.encodeToString(progress.toMap())
-        }
+    suspend fun clearReadProgress() {
+        dataStore.edit { prefs -> prefs.remove(Keys.readProgress) }
     }
 
     private fun decodeProgress(raw: String?): Map<String, ReadProgress> {

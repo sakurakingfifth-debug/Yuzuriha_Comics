@@ -30,7 +30,6 @@ import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.data.ComicSortType
 import com.yuzuriha.inori.comics.data.Chapter
 import com.yuzuriha.inori.comics.data.DownloadChapter
-import com.yuzuriha.inori.comics.data.ImageDetail
 import com.yuzuriha.inori.comics.data.UpdateCheckResult
 import com.yuzuriha.inori.comics.ui.about.AboutScreen
 import com.yuzuriha.inori.comics.ui.comics.ComicsScreen
@@ -90,7 +89,6 @@ fun YuzurihaComposeApp(container: AppContainer) {
         var readerChapters by remember { mutableStateOf<List<Chapter>>(emptyList()) }
         var readerChapterIndex by rememberSaveable { mutableIntStateOf(0) }
         var readerInitialPage by rememberSaveable { mutableIntStateOf(0) }
-        var readerComicThumb by remember { mutableStateOf<ImageDetail?>(null) }
         var readerReturnRoute by rememberSaveable { mutableStateOf(ROUTE_DETAIL) }
         var downloadComicId by rememberSaveable { mutableStateOf("") }
         var downloadComicTitle by rememberSaveable { mutableStateOf("") }
@@ -125,6 +123,15 @@ fun YuzurihaComposeApp(container: AppContainer) {
         LaunchedEffect(Unit) {
             container.picaApi.unauthorizedEvents.collect {
                 container.auth.logout()
+            }
+        }
+
+        LaunchedEffect(Unit) {
+            if (current.readProgress.isNotEmpty()) {
+                runCatching {
+                    container.readingHistory.migrateLegacy(current.readProgress)
+                    container.preferences.clearReadProgress()
+                }
             }
         }
 
@@ -246,12 +253,11 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 api = container.picaApi,
                 apiHost = current.apiHost,
                 localFavorites = container.localFavorites,
+                historyStore = container.readingHistory,
                 onBack = { route = detailReturnRoute },
-                readProgress = current.readProgress[detailComicId],
                 onOpenChapter = { comic, chapters, chapter, initialPage ->
                     readerComicId = comic.id.ifBlank { detailComicId }
                     readerComicTitle = comic.title
-                    readerComicThumb = comic.thumb
                     readerChapters = chapters
                     readerChapterIndex = chapters
                         .indexOfFirst { it.uid == chapter.uid || it.order == chapter.order }
@@ -285,21 +291,22 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onReadModeChange = { name ->
                     scope.launch { container.preferences.setReadMode(name) }
                 },
-                onSaveProgress = { title, chapterOrder, page ->
+                onSaveProgress = { _, chapterId, chapterTitle, _, page ->
                     scope.launch {
-                        container.preferences.saveReadProgress(
-                            comicId = readerComicId,
-                            title = title,
-                            chapterOrder = chapterOrder,
-                            page = page,
-                            thumb = readerComicThumb,
-                        )
+                        runCatching {
+                            container.readingHistory.saveReadRecord(
+                                cid = readerComicId,
+                                chapterId = chapterId,
+                                chapterTitle = chapterTitle,
+                                pageNo = page,
+                            )
+                        }
                     }
                 },
             )
 
             route == ROUTE_HISTORY -> HistoryScreen(
-                readProgress = current.readProgress,
+                store = container.readingHistory,
                 apiHost = current.apiHost,
                 onBack = { route = ROUTE_MAIN },
                 onOpenDetails = { id ->
@@ -341,7 +348,6 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     }.coerceAtLeast(0)
                     readerComicId = task.comic.id
                     readerComicTitle = task.comic.title
-                    readerComicThumb = null
                     readerChapters = ordered.map {
                         Chapter(uid = it.id, id = it.id, title = it.title, order = it.order)
                     }
@@ -387,7 +393,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     searchSortName = sortName
                     route = ROUTE_SEARCH_RESULTS
                 },
-                readProgress = current.readProgress,
+                historyStore = container.readingHistory,
                 onOpenHistory = { route = ROUTE_HISTORY },
                 onOpenFavorites = { route = ROUTE_FAVORITES },
                 onOpenDownloads = { route = ROUTE_DOWNLOADS },

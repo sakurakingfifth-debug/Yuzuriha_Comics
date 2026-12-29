@@ -40,13 +40,14 @@ import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.R
 import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.Category
+import com.yuzuriha.inori.comics.data.HistoryEntry
 import com.yuzuriha.inori.comics.data.PicaApi
-import com.yuzuriha.inori.comics.data.ReadProgress
+import com.yuzuriha.inori.comics.data.ReadingHistoryStore
 import com.yuzuriha.inori.comics.data.UserProfile
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
 import com.yuzuriha.inori.comics.ui.components.RemoteImage
-import com.yuzuriha.inori.comics.ui.history.ReadProgressCard
+import com.yuzuriha.inori.comics.ui.history.HistoryEntryCard
 import com.yuzuriha.inori.comics.ui.search.SearchLanding
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -93,7 +94,7 @@ fun MainScaffold(
     onAddSearchHistory: (String) -> Unit,
     onClearSearchHistory: () -> Unit,
     onStartSearch: (keyword: String, sortName: String) -> Unit,
-    readProgress: Map<String, ReadProgress>,
+    historyStore: ReadingHistoryStore,
     onOpenHistory: () -> Unit,
     onOpenFavorites: () -> Unit,
     onOpenDownloads: () -> Unit,
@@ -206,7 +207,7 @@ fun MainScaffold(
                     onOpenSettings = onOpenSettings,
                     api = picaApi,
                     apiHost = apiHost,
-                    readProgress = readProgress,
+                    historyStore = historyStore,
                     onOpenHistory = onOpenHistory,
                     onOpenFavorites = onOpenFavorites,
                     onOpenDownloads = onOpenDownloads,
@@ -430,7 +431,7 @@ private fun MineTab(
     onOpenSettings: () -> Unit,
     api: PicaApi,
     apiHost: ApiHost,
-    readProgress: Map<String, ReadProgress>,
+    historyStore: ReadingHistoryStore,
     onOpenHistory: () -> Unit,
     onOpenFavorites: () -> Unit,
     onOpenDownloads: () -> Unit,
@@ -441,7 +442,8 @@ private fun MineTab(
     var profileLoading by remember { mutableStateOf(true) }
     var profileError by remember { mutableStateOf<String?>(null) }
     var profileReload by remember { mutableIntStateOf(0) }
-    val history = readProgress.entries.sortedByDescending { it.value.updatedAt }
+    var historyEntries by remember { mutableStateOf<List<HistoryEntry>>(emptyList()) }
+    var historyTotal by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(apiHost, profileReload) {
         profileLoading = true
@@ -452,6 +454,16 @@ private fun MineTab(
             profileError = failure.message ?: "加载失败"
         } finally {
             profileLoading = false
+        }
+    }
+
+    LaunchedEffect(historyStore) {
+        runCatching {
+            val page = historyStore.queryHistory(1, 2)
+            page.entries to historyStore.countHistory()
+        }.onSuccess { (entries, count) ->
+            historyEntries = entries
+            historyTotal = count
         }
     }
 
@@ -610,33 +622,33 @@ private fun MineTab(
         }
 
         Text(
-            text = "阅读历史",
+            text = "最近浏览",
             style = MiuixTheme.textStyles.subtitle,
             color = MiuixTheme.colorScheme.onBackgroundVariant,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
-        if (history.isEmpty()) {
+        if (historyEntries.isEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 insideMargin = PaddingValues(18.dp),
             ) {
                 Text(
-                    text = "还没有阅读记录，打开漫画开始阅读吧",
+                    text = "还没有浏览记录，打开漫画详情开始阅读吧",
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
         } else {
-            history.take(2).forEach { entry ->
-                ReadProgressCard(
-                    progress = entry.value,
+            historyEntries.take(2).forEach { entry ->
+                HistoryEntryCard(
+                    entry = entry,
                     apiHost = apiHost,
-                    onClick = { onOpenDetails(entry.key) },
+                    onClick = { onOpenDetails(entry.comic.cid) },
                 )
             }
-            if (history.size > 2) {
+            if (historyTotal > 2) {
                 TextButton(
-                    text = "查看全部阅读历史（${history.size}）",
+                    text = "查看全部最近浏览（$historyTotal）",
                     onClick = onOpenHistory,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.textButtonColors(

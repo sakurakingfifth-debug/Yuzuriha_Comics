@@ -89,7 +89,13 @@ fun ReaderScreen(
     downloads: DownloadManager,
     onBack: () -> Unit,
     onReadModeChange: (String) -> Unit,
-    onSaveProgress: (comicTitle: String, chapterOrder: Int, page: Int) -> Unit,
+    onSaveProgress: (
+        comicTitle: String,
+        chapterId: String,
+        chapterTitle: String,
+        chapterOrder: Int,
+        page: Int,
+    ) -> Unit,
 ) {
     if (chapters.isEmpty()) {
         Box(
@@ -125,6 +131,8 @@ fun ReaderScreen(
     val view = LocalView.current
     val context = LocalContext.current
     val latestOrder by rememberUpdatedState(chapter.order)
+    val latestChapterId by rememberUpdatedState(chapter.uid.ifBlank { chapter.id })
+    val latestChapterTitle by rememberUpdatedState(chapter.title)
     val latestPage by rememberUpdatedState(currentPage)
     val hasImages by rememberUpdatedState(pages.isNotEmpty())
 
@@ -137,7 +145,13 @@ fun ReaderScreen(
         controller?.isAppearanceLightNavigationBars = false
         onDispose {
             if (hasImages) {
-                onSaveProgress(comicTitle, latestOrder, latestPage)
+                onSaveProgress(
+                    comicTitle,
+                    latestChapterId,
+                    latestChapterTitle,
+                    latestOrder,
+                    latestPage,
+                )
             }
             oldStatus?.let { controller?.isAppearanceLightStatusBars = it }
             oldNavigation?.let { controller?.isAppearanceLightNavigationBars = it }
@@ -176,7 +190,13 @@ fun ReaderScreen(
     LaunchedEffect(chapterIndex, currentPage, pages.size) {
         if (pages.isNotEmpty()) {
             delay(300)
-            onSaveProgress(comicTitle, chapter.order, currentPage)
+            onSaveProgress(
+                comicTitle,
+                chapter.uid.ifBlank { chapter.id },
+                chapter.title,
+                chapter.order,
+                currentPage,
+            )
         }
     }
 

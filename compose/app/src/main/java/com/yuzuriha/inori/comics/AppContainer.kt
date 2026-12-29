@@ -7,6 +7,7 @@ import com.yuzuriha.inori.comics.data.DownloadManager
 import com.yuzuriha.inori.comics.data.LocalFavoritesStore
 import com.yuzuriha.inori.comics.data.PicaApi
 import com.yuzuriha.inori.comics.data.PreferencesRepository
+import com.yuzuriha.inori.comics.data.ReadingHistoryStore
 import com.yuzuriha.inori.comics.data.UpdateChecker
 
 class YuzurihaApplication : Application() {
@@ -26,4 +27,5 @@ class AppContainer(context: Context) {
     val updateChecker = UpdateChecker()
     val downloads = DownloadManager(context, picaApi, preferences)
     val localFavorites = LocalFavoritesStore(context)
+    val readingHistory = ReadingHistoryStore(context)
 }
