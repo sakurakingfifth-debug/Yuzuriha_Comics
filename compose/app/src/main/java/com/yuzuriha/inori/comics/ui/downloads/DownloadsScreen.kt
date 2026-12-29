@@ -1,5 +1,8 @@
 package com.yuzuriha.inori.comics.ui.downloads
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,30 +22,47 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.AppLog
 import com.yuzuriha.inori.comics.data.DownloadManager
+import com.yuzuriha.inori.comics.data.DownloadSource
 import com.yuzuriha.inori.comics.data.DownloadStatus
 import com.yuzuriha.inori.comics.data.DownloadTask
+import com.yuzuriha.inori.comics.data.LocalComicImportException
+import com.yuzuriha.inori.comics.data.LocalComicImporter
 import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.RemoteImage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Import
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
@@ -56,6 +76,50 @@ fun DownloadsScreen(
     val tasks by downloads.tasks.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<DownloadTask?>(null) }
     val scrollBehavior = MiuixScrollBehavior()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var importing by remember { mutableStateOf(false) }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null && !importing) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            importing = true
+            scope.launch {
+                val message = try {
+                    val task = withContext(Dispatchers.IO) {
+                        LocalComicImporter.importTree(
+                            context = context,
+                            treeUri = uri,
+                            rootDir = downloads.rootDir,
+                            existingTitles = downloads.tasks.value.map { it.comic.title },
+                        )
+                    }
+                    downloads.addImportedTask(task)
+                    "导入成功"
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (failure: LocalComicImportException) {
+                    failure.message ?: "导入失败"
+                } catch (failure: Exception) {
+                    AppLog.e("Import local comic failed", failure)
+                    "导入失败"
+                } finally {
+                    importing = false
+                }
+                snackbarHostState.showSnackbar(message)
+            }
+        }
+    }
+    val startImport: () -> Unit = {
+        if (!importing) importLauncher.launch(null)
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -63,11 +127,30 @@ fun DownloadsScreen(
             TopAppBar(
                 title = "下载管理",
                 largeTitle = "下载管理",
-                subtitle = if (tasks.isEmpty()) "" else "共 ${tasks.size} 个任务",
+                subtitle = when {
+                    importing -> "正在导入本地漫画…"
+                    tasks.isEmpty() -> ""
+                    else -> "共 ${tasks.size} 个任务"
+                },
                 navigationIcon = { BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
+                actions = {
+                    IconButton(onClick = startImport) {
+                        if (importing) {
+                            CircularProgressIndicator(size = 20.dp, strokeWidth = 2.dp)
+                        } else {
+                            Icon(
+                                imageVector = MiuixIcons.Import,
+                                contentDescription = "导入漫画",
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onBackground,
+                            )
+                        }
+                    }
+                },
             )
         },
+        snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -87,10 +170,20 @@ fun DownloadsScreen(
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "在漫画详情点击「下载」选择章节，即可离线阅读",
+                            text = "在漫画详情页下载，或把本地漫画导入这里",
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
+                        Spacer(Modifier.height(16.dp))
+                        Button(
+                            onClick = startImport,
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                        ) {
+                            Text(
+                                text = if (importing) "正在导入…" else "导入本地漫画",
+                                style = MiuixTheme.textStyles.button,
+                            )
+                        }
                     }
                 }
             } else {
@@ -109,6 +202,7 @@ fun DownloadsScreen(
                     items(tasks, key = { it.comic.id }) { task ->
                         DownloadTaskCard(
                             task = task,
+                            coverUrl = downloads.coverUrl(task),
                             apiHost = apiHost,
                             onPause = { downloads.pause(task.comic.id) },
                             onResume = { downloads.resume(task.comic.id) },
@@ -157,6 +251,7 @@ fun DownloadsScreen(
 @Composable
 private fun DownloadTaskCard(
     task: DownloadTask,
+    coverUrl: String,
     apiHost: ApiHost,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -171,7 +266,7 @@ private fun DownloadTaskCard(
     ) {
         Row(verticalAlignment = Alignment.Top) {
             RemoteImage(
-                url = task.comic.cover,
+                url = coverUrl,
                 contentDescription = task.comic.title,
                 modifier = Modifier
                     .width(72.dp)
@@ -268,11 +363,12 @@ private fun ActionTextButton(
 
 private fun statusSummary(task: DownloadTask, status: DownloadStatus): String {
     val chapterCount = task.chapters.size
+    val prefix = if (task.source == DownloadSource.IMPORT) "导入 · " else ""
     return when (status) {
-        DownloadStatus.queued -> "等待中 · 共 $chapterCount 话"
-        DownloadStatus.downloading -> "下载中 ${task.completed}/${task.total} 张 · 共 $chapterCount 话"
-        DownloadStatus.paused -> "已暂停 ${task.completed}/${task.total} 张 · 共 $chapterCount 话"
-        DownloadStatus.completed -> "已完成 · 共 $chapterCount 话"
-        DownloadStatus.error -> "下载出错 ${task.completed}/${task.total} 张"
+        DownloadStatus.queued -> "${prefix}等待中 · 共 $chapterCount 话"
+        DownloadStatus.downloading -> "${prefix}下载中 ${task.completed}/${task.total} 张 · 共 $chapterCount 话"
+        DownloadStatus.paused -> "${prefix}已暂停 ${task.completed}/${task.total} 张 · 共 $chapterCount 话"
+        DownloadStatus.completed -> "${prefix}已完成 · 共 $chapterCount 话"
+        DownloadStatus.error -> "${prefix}下载出错 ${task.completed}/${task.total} 张"
     }
 }

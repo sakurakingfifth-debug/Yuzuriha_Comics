@@ -38,4 +38,10 @@ data class DownloadTask(
     val completed: Int = 0,
     val error: String = "",
     val updatedAt: Long = 0L,
+    val source: String = DownloadSource.DOWNLOAD,
 )
+
+object DownloadSource {
+    const val DOWNLOAD = "download"
+    const val IMPORT = "import"
+}

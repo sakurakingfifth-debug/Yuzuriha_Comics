@@ -1,6 +1,7 @@
 package com.yuzuriha.inori.comics.data
 
 import android.content.Context
+import android.net.Uri
 import android.util.Log
 import java.io.File
 import java.io.IOException
@@ -190,6 +191,34 @@ class DownloadManager(
 
     fun isChapterDownloaded(comicId: String, order: Int): Boolean =
         localChapterImages(comicId, order).isNotEmpty()
+
+    /** Registers a finished local-import task so it appears in the downloads list. */
+    suspend fun addImportedTask(task: DownloadTask) {
+        _tasks.update { list ->
+            (list.filterNot { it.comic.id == task.comic.id } + task)
+                .sortedByDescending { it.updatedAt }
+        }
+        persist()
+    }
+
+    /**
+     * Resolves a task cover for Coil. Imported tasks store a path relative to
+     * the download root (as Flutter does); network covers pass through.
+     */
+    fun coverUrl(task: DownloadTask): String {
+        val cover = task.comic.cover
+        if (cover.isBlank()) return ""
+        if (
+            cover.startsWith("http://", ignoreCase = true) ||
+            cover.startsWith("https://", ignoreCase = true) ||
+            cover.startsWith("content://", ignoreCase = true) ||
+            cover.startsWith("file://", ignoreCase = true)
+        ) {
+            return cover
+        }
+        val file = File(rootDir, cover)
+        return if (file.exists()) Uri.fromFile(file).toString() else ""
+    }
 
     private fun startJob(comicId: String) {
         val generation = (generations[comicId] ?: 0) + 1
