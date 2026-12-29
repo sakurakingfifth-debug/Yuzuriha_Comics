@@ -19,8 +19,10 @@ data class AppLogEntry(
     fun toDisplayString(): String = buildString {
         append("[$time][$level]\n")
         append(message)
-        if (!error.isNullOrBlank()) append("\n").append(error)
-        if (!stackTrace.isNullOrBlank()) append("\n").append(stackTrace)
+        // Mirrors Flutter's HaKaLog.toString(): missing fields are printed as
+        // the literal "null" so copied logs read identically in both clients.
+        append('\n').append(error ?: "null")
+        append('\n').append(stackTrace ?: "null")
     }
 }
 
@@ -34,9 +36,12 @@ data class AppLogEntry(
 object AppLog {
     private const val START = "<<<LOG_START>>>"
     private const val END = "<<<LOG_END>>>"
-    private const val MAX_BYTES = 512L * 1024
+    // Flutter's AdvancedFileOutput defaults to 1 MiB per file with at most
+    // three rotated archives named yyyy-MM-dd-HH-mm-ss-SSS.log.
+    private const val MAX_BYTES = 1024L * 1024L
     private const val MAX_ROTATED = 3
     private val timeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+    private val rotatedFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss-SSS")
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -46,11 +51,14 @@ object AppLog {
 
     @Volatile
     private var logDir: File? = null
+    @Volatile
+    private var debugEnabled: Boolean = true
 
-    fun configure(directory: File) {
+    fun configure(directory: File, debugEnabled: Boolean = true) {
         synchronized(lock) {
             runCatching { directory.mkdirs() }
             logDir = directory
+            this.debugEnabled = debugEnabled
         }
     }
 
@@ -83,6 +91,9 @@ object AppLog {
         error: String?,
         stackTrace: String?,
     ) {
+        // Flutter uses ProductionFilter with Level.info in release builds, so
+        // debug/trace entries are dropped there and kept in debug builds.
+        if (level == "debug" && !debugEnabled) return
         val entry = AppLogEntry(
             time = LocalDateTime.now().format(timeFormatter),
             level = level,
@@ -105,15 +116,30 @@ object AppLog {
 
     private fun rotate(dir: File) {
         runCatching {
-            File(dir, "latest.$MAX_ROTATED.log").delete()
-            for (index in MAX_ROTATED - 1 downTo 1) {
-                val source = File(dir, "latest.$index.log")
-                if (source.exists()) source.renameTo(File(dir, "latest.${index + 1}.log"))
-            }
             val latest = File(dir, "latest.log")
-            if (latest.exists()) latest.renameTo(File(dir, "latest.1.log"))
+            if (!latest.exists()) return
+            val stamp = LocalDateTime.now().format(rotatedFormatter)
+            var target = File(dir, "$stamp.log")
+            var suffix = 1
+            while (target.exists()) {
+                target = File(dir, "$stamp-$suffix.log")
+                suffix++
+            }
+            if (!latest.renameTo(target)) {
+                latest.copyTo(target, overwrite = false)
+                latest.delete()
+            }
+            val rotated = rotatedFiles(dir)
+            if (rotated.size > MAX_ROTATED) {
+                rotated.dropLast(MAX_ROTATED).forEach { it.delete() }
+            }
         }
     }
+
+    private fun rotatedFiles(dir: File): List<File> =
+        dir.listFiles { file ->
+            file.isFile && file.name != "latest.log" && file.name.endsWith(".log")
+        }?.sortedBy { it.lastModified() }.orEmpty()
 
     /** Returns entries oldest-first, matching the order in the log file. */
     fun read(): List<AppLogEntry> {
@@ -142,7 +168,7 @@ object AppLog {
             val dir = logDir ?: return
             runCatching {
                 File(dir, "latest.log").delete()
-                for (index in 1..MAX_ROTATED) File(dir, "latest.$index.log").delete()
+                rotatedFiles(dir).forEach { it.delete() }
             }
         }
     }

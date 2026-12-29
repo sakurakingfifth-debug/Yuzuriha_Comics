@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +60,7 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -154,11 +156,20 @@ fun LogsScreen(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxSize().padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = "暂无日志",
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = MiuixIcons.Info,
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp),
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "暂无日志",
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
                 }
 
                 else -> LazyColumn(
@@ -284,11 +295,13 @@ private fun LogCard(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text = entry.message,
-                    style = MiuixTheme.textStyles.body1,
-                    color = colors.onSurface,
-                )
+                SelectionContainer {
+                    Text(
+                        text = entry.message,
+                        style = MiuixTheme.textStyles.body1,
+                        color = colors.onSurface,
+                    )
+                }
                 if (!entry.error.isNullOrBlank()) {
                     Spacer(Modifier.height(8.dp))
                     LogDetailBlock(
@@ -336,10 +349,12 @@ private fun LogDetailBlock(
             color = titleColor,
             fontWeight = FontWeight.Bold,
         )
-        Text(
-            text = text,
-            style = MiuixTheme.textStyles.footnote2,
-            color = textColor,
-        )
+        SelectionContainer {
+            Text(
+                text = text,
+                style = MiuixTheme.textStyles.footnote2,
+                color = textColor,
+            )
+        }
     }
 }

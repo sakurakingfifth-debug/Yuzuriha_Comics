@@ -28,7 +28,7 @@ class YuzurihaApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        AppLog.configure(File(cacheDir, "logs"))
+        AppLog.configure(File(cacheDir, "logs"), debugEnabled = BuildConfig.DEBUG)
         AppLog.i("App started", "version ${BuildConfig.VERSION_NAME} (compose)")
         container = AppContainer(this)
         // Coil's default image loader builds its own OkHttp client; route it

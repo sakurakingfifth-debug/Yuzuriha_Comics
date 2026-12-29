@@ -13,6 +13,11 @@ import org.junit.Test
 class AppLogTest {
     private lateinit var dir: File
 
+    private fun rotatedFiles(): List<File> =
+        dir.listFiles()
+            ?.filter { it.isFile && it.name != "latest.log" && it.name.endsWith(".log") }
+            .orEmpty()
+
     @Before
     fun setUp() {
         dir = Files.createTempDirectory("applog-test").toFile()
@@ -71,6 +76,35 @@ class AppLogTest {
     }
 
     @Test
+    fun displayStringPrintsNullPlaceholdersForMissingFieldsLikeFlutter() {
+        AppLog.i("App started", "version 1.2.21 (compose)")
+        val entry = AppLog.read().single()
+        assertEquals(
+            "[${entry.time}][info]\nApp started\nversion 1.2.21 (compose)\nnull\nnull",
+            entry.toDisplayString(),
+        )
+        AppLog.e("Request failed", "connection closed")
+        val error = AppLog.read().last()
+        assertEquals(
+            "[${error.time}][error]\nRequest failed\nconnection closed\nnull",
+            error.toDisplayString(),
+        )
+    }
+
+    @Test
+    fun releaseModeDropsDebugEntriesButKeepsInfoAndAbove() {
+        AppLog.configure(dir, debugEnabled = false)
+        AppLog.d("Reader zoom", "debug detail")
+        AppLog.i("App started")
+        AppLog.w("HTTP 429")
+        AppLog.e("Request failed", "connection closed")
+
+        val levels = AppLog.read().map { it.level }
+        assertEquals(listOf("info", "warning", "error"), levels)
+        assertFalse(File(dir, "latest.log").readText(Charsets.UTF_8).contains("Reader zoom"))
+    }
+
+    @Test
     fun parseIgnoresMalformedAndUnknownSegments() {
         val content = """
             <<<LOG_START>>>
@@ -115,15 +149,56 @@ class AppLogTest {
     @Test
     fun rotatesWhenFileExceedsLimit() {
         AppLog.i("first")
-        val big = "B".repeat(600_000)
+        val big = "B".repeat(1_100_000)
         AppLog.i(big)
         AppLog.i("third")
 
         val entries = AppLog.read()
         assertEquals(listOf("third"), entries.map { it.message })
-        val rotated = File(dir, "latest.1.log")
-        assertTrue(rotated.exists())
-        val rotatedEntries = AppLog.parse(rotated.readText(Charsets.UTF_8))
+        val rotated = rotatedFiles()
+        assertEquals(1, rotated.size)
+        assertTrue(
+            Regex("""\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}-\d{3}(-\d+)?\.log""")
+                .matches(rotated.single().name),
+        )
+        assertFalse(File(dir, "latest.1.log").exists())
+        val rotatedEntries = AppLog.parse(rotated.single().readText(Charsets.UTF_8))
         assertEquals(listOf("first", big), rotatedEntries.map { it.message })
+    }
+
+    @Test
+    fun keepsAtMostThreeTimestampedArchivesAndDeletesOldest() {
+        val archiveNamesInOrder = mutableListOf<String>()
+        repeat(4) { round ->
+            val before = rotatedFiles().map { it.name }.toSet()
+            AppLog.i("$round-" + "Z".repeat(1_100_000))
+            AppLog.i("trigger-$round")
+            val after = rotatedFiles().map { it.name }.toSet()
+            val created = after - before
+            assertEquals(1, created.size)
+            archiveNamesInOrder += created.single()
+            assertTrue(rotatedFiles().size <= 3)
+            Thread.sleep(15)
+        }
+        assertEquals(4, archiveNamesInOrder.size)
+        val finalNames = rotatedFiles().map { it.name }.toSet()
+        assertEquals(3, finalNames.size)
+        assertFalse(archiveNamesInOrder.first() in finalNames)
+        assertTrue(archiveNamesInOrder.drop(1).all { it in finalNames })
+    }
+
+    @Test
+    fun clearRemovesRotatedArchivesAsWell() {
+        AppLog.i("first")
+        AppLog.i("B".repeat(1_100_000))
+        AppLog.i("second")
+        assertEquals(1, rotatedFiles().size)
+        assertTrue(rotatedFiles().isNotEmpty())
+
+        AppLog.clear()
+
+        assertTrue(AppLog.read().isEmpty())
+        assertFalse(File(dir, "latest.log").exists())
+        assertTrue(rotatedFiles().isEmpty())
     }
 }
