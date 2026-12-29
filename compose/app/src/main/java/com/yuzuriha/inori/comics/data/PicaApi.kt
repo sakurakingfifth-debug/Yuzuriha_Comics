@@ -212,6 +212,22 @@ class PicaApi(private val preferences: PreferencesRepository) {
         return envelope.data?.user ?: throw ApiException("个人资料响应为空")
     }
 
+    suspend fun favoriteComic(id: String): String {
+        val raw = request("POST", "comics/$id/favourite", body = "{}")
+        val envelope = json.decodeFromString<ApiEnvelope<ActionData>>(raw)
+        return envelope.data?.action.orEmpty()
+    }
+
+    suspend fun fetchFavoriteComics(page: Int, sort: ComicSortType): ComicsData {
+        val raw = request(
+            "GET",
+            "users/favourite",
+            query = mapOf("page" to page.toString(), "s" to sort.value),
+        )
+        val envelope = json.decodeFromString<ApiEnvelope<ComicsEnvelopeData>>(raw)
+        return envelope.data?.comics ?: throw ApiException("收藏列表响应为空")
+    }
+
     private suspend fun request(
         method: String,
         path: String,

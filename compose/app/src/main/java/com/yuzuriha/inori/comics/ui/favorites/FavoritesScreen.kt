@@ -1,0 +1,258 @@
+package com.yuzuriha.inori.comics.ui.favorites
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.dp
+import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.ComicSortType
+import com.yuzuriha.inori.comics.data.Doc
+import com.yuzuriha.inori.comics.data.PicaApi
+import com.yuzuriha.inori.comics.ui.components.BackButton
+import com.yuzuriha.inori.comics.ui.components.ComicRowCard
+import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
+import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.extended.Sort
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
+
+/** Sort options offered by the Flutter favorites page (newest / oldest first). */
+private val favoriteSortOptions = listOf(ComicSortType.dd, ComicSortType.da)
+
+@Composable
+fun FavoritesScreen(
+    api: PicaApi,
+    apiHost: ApiHost,
+    onBack: () -> Unit,
+    onOpenDetails: (String) -> Unit,
+) {
+    var sortName by rememberSaveable { mutableStateOf(ComicSortType.dd.value) }
+    val sortType = favoriteSortOptions.firstOrNull { it.value == sortName } ?: ComicSortType.dd
+    var docs by remember { mutableStateOf<List<Doc>>(emptyList()) }
+    var page by remember { mutableIntStateOf(1) }
+    var pages by remember { mutableIntStateOf(1) }
+    var total by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var hasLoaded by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var showSortDialog by remember { mutableStateOf(false) }
+    val scrollBehavior = MiuixScrollBehavior()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    suspend fun loadFirst() {
+        loading = true
+        error = null
+        docs = emptyList()
+        hasLoaded = false
+        try {
+            val result = api.fetchFavoriteComics(page = 1, sort = sortType)
+            docs = result.docs
+            page = result.page.coerceAtLeast(1)
+            pages = result.pages.coerceAtLeast(1)
+            total = result.total
+            hasLoaded = true
+        } catch (failure: Exception) {
+            error = failure.message ?: "加载失败"
+        } finally {
+            loading = false
+        }
+    }
+
+    fun loadMore() {
+        if (loading || loadingMore || page >= pages) return
+        scope.launch {
+            loadingMore = true
+            try {
+                val nextPage = page + 1
+                val result = api.fetchFavoriteComics(page = nextPage, sort = sortType)
+                docs = docs + result.docs
+                page = result.page.coerceAtLeast(nextPage)
+                pages = result.pages.coerceAtLeast(pages)
+                total = result.total
+            } catch (failure: Exception) {
+                snackbarHostState.showSnackbar("加载更多失败：${failure.message ?: "未知错误"}")
+            } finally {
+                loadingMore = false
+            }
+        }
+    }
+
+    LaunchedEffect(sortName) {
+        loadFirst()
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = "收藏漫画",
+                largeTitle = "收藏漫画",
+                subtitle = if (hasLoaded) "共 $total 部作品" else "",
+                navigationIcon = { BackButton(onClick = onBack) },
+                scrollBehavior = scrollBehavior,
+                actions = {
+                    IconButton(onClick = { showSortDialog = true }) {
+                        Icon(
+                            imageVector = MiuixIcons.Sort,
+                            contentDescription = "排序",
+                            modifier = Modifier.size(24.dp),
+                            tint = MiuixTheme.colorScheme.onBackground,
+                        )
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(state = snackbarHostState) },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            when {
+                loading && !hasLoaded -> Box(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    LoadingStateCard("正在加载收藏漫画")
+                }
+
+                error != null -> Box(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    ErrorStateCard(
+                        title = "收藏加载失败",
+                        message = error,
+                        onRetry = { scope.launch { loadFirst() } },
+                    )
+                }
+
+                hasLoaded && docs.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "还没有收藏漫画",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+
+                else -> LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        top = 8.dp,
+                        end = 16.dp,
+                        bottom = 28.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(docs, key = { it.uid.ifBlank { it.id ?: it.title } }) { doc ->
+                        ComicRowCard(
+                            doc = doc,
+                            apiHost = apiHost,
+                            onClick = {
+                                if (doc.uid.isNotBlank()) {
+                                    onOpenDetails(doc.uid)
+                                } else {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("漫画缺少标识")
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    item(key = "footer") {
+                        if (page < pages) {
+                            Button(
+                                onClick = { loadMore() },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !loadingMore,
+                                colors = ButtonDefaults.buttonColors(),
+                            ) {
+                                Text(
+                                    text = if (loadingMore) "加载中…" else "加载更多（$page / $pages）",
+                                    style = MiuixTheme.textStyles.button,
+                                )
+                            }
+                        } else if (total > 0) {
+                            Text(
+                                text = "共收藏 $total 部作品",
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    WindowDialog(
+        show = showSortDialog,
+        title = "排序方式",
+        onDismissRequest = { showSortDialog = false },
+    ) {
+        Column {
+            favoriteSortOptions.forEach { option ->
+                BasicComponent(
+                    title = option.title,
+                    endActions = {
+                        if (option == sortType) {
+                            Icon(
+                                imageVector = MiuixIcons.Ok,
+                                contentDescription = "已选择",
+                                modifier = Modifier.size(20.dp),
+                                tint = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                    },
+                    onClick = {
+                        sortName = option.value
+                        showSortDialog = false
+                    },
+                )
+            }
+        }
+    }
+}

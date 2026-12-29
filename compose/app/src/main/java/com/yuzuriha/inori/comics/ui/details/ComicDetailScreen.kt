@@ -57,6 +57,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import top.yukonga.miuix.kmp.icon.extended.Favorites
+import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -82,6 +84,8 @@ fun ComicDetailScreen(
     var commentsError by remember { mutableStateOf<String?>(null) }
     var loadingMoreComments by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableIntStateOf(0) }
+    var isFavorite by remember(comicId) { mutableStateOf(false) }
+    var favoriteBusy by remember(comicId) { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -90,7 +94,9 @@ fun ComicDetailScreen(
         detailLoading = true
         detailError = null
         try {
-            comic = api.fetchComicDetails(comicId)
+            val loaded = api.fetchComicDetails(comicId)
+            comic = loaded
+            isFavorite = loaded.isFavourite
         } catch (failure: Exception) {
             detailError = failure.message ?: "加载失败"
         } finally {
@@ -159,6 +165,25 @@ fun ComicDetailScreen(
             onOpenChapter(loaded, sorted, target, initialPage.coerceAtLeast(0))
         } else {
             scope.launch { snackbarHostState.showSnackbar("阅读器将在下一阶段迁移") }
+        }
+    }
+
+    fun toggleFavorite() {
+        if (favoriteBusy) return
+        val next = !isFavorite
+        isFavorite = next
+        scope.launch {
+            favoriteBusy = true
+            val message = try {
+                api.favoriteComic(comicId)
+                if (next) "已加入收藏" else "已取消收藏"
+            } catch (failure: Exception) {
+                isFavorite = !next
+                "收藏失败：${failure.message ?: "未知错误"}"
+            } finally {
+                favoriteBusy = false
+            }
+            snackbarHostState.showSnackbar(message)
         }
     }
 
@@ -245,7 +270,10 @@ fun ComicDetailScreen(
                         DetailHeader(
                             comic = loaded,
                             apiHost = apiHost,
+                            isFavorite = isFavorite,
+                            favoriteBusy = favoriteBusy,
                             onStartReading = { startReading() },
+                            onToggleFavorite = { toggleFavorite() },
                         )
                     }
                     item(key = "description") {
@@ -403,7 +431,10 @@ private fun SectionTitle(text: String) {
 private fun DetailHeader(
     comic: Comic,
     apiHost: ApiHost,
+    isFavorite: Boolean,
+    favoriteBusy: Boolean,
     onStartReading: () -> Unit,
+    onToggleFavorite: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -471,12 +502,37 @@ private fun DetailHeader(
             }
         }
         Spacer(Modifier.height(14.dp))
-        Button(
-            onClick = onStartReading,
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColorsPrimary(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("开始阅读", style = MiuixTheme.textStyles.button)
+            Button(
+                onClick = onStartReading,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text("开始阅读", style = MiuixTheme.textStyles.button)
+            }
+            Button(
+                onClick = onToggleFavorite,
+                enabled = !favoriteBusy,
+                colors = if (isFavorite) {
+                    ButtonDefaults.buttonColorsPrimary()
+                } else {
+                    ButtonDefaults.buttonColors()
+                },
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) MiuixIcons.FavoritesFill else MiuixIcons.Favorites,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = if (isFavorite) "已收藏" else "收藏",
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
         }
     }
 }

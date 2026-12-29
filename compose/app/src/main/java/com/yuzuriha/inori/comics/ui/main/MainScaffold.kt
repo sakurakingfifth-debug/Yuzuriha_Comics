@@ -93,6 +93,7 @@ fun MainScaffold(
     onStartSearch: (keyword: String, sortName: String) -> Unit,
     readProgress: Map<String, ReadProgress>,
     onOpenHistory: () -> Unit,
+    onOpenFavorites: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
     val scrollBehaviors = listOf(
@@ -203,6 +204,7 @@ fun MainScaffold(
                     apiHost = apiHost,
                     readProgress = readProgress,
                     onOpenHistory = onOpenHistory,
+                    onOpenFavorites = onOpenFavorites,
                     onOpenDetails = onOpenDetails,
                 )
             }
@@ -424,6 +426,7 @@ private fun MineTab(
     apiHost: ApiHost,
     readProgress: Map<String, ReadProgress>,
     onOpenHistory: () -> Unit,
+    onOpenFavorites: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
     var profile by remember { mutableStateOf<UserProfile?>(null) }
@@ -517,6 +520,33 @@ private fun MineTab(
             }
         }
 
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            BasicComponent(
+                title = "收藏漫画",
+                summary = "查看在线收藏的漫画",
+                startAction = {
+                    Icon(
+                        imageVector = MiuixIcons.Favorites,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                },
+                endActions = {
+                    Icon(
+                        imageVector = MiuixIcons.ChevronForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                },
+                onClick = onOpenFavorites,
+            )
+        }
+
         Text(
             text = "阅读历史",
             style = MiuixTheme.textStyles.subtitle,
@@ -595,7 +625,7 @@ private fun MineTab(
             insideMargin = PaddingValues(24.dp),
         ) {
             Text(
-                text = "在线收藏、下载与评论将在后续阶段逐步接入。",
+                text = "下载、本地收藏夹与评论将在后续阶段逐步接入。",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )

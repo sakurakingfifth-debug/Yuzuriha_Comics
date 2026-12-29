@@ -251,6 +251,11 @@ data class UserProfileEnvelopeData(
     val user: UserProfile = UserProfile(),
 )
 
+@Serializable
+data class ActionData(
+    val action: String = "",
+)
+
 enum class ComicSortType(val title: String, val value: String) {
     dd("新到旧", "dd"),
     da("旧到新", "da"),

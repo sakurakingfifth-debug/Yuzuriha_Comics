@@ -34,6 +34,7 @@ import com.yuzuriha.inori.comics.data.UpdateCheckResult
 import com.yuzuriha.inori.comics.ui.about.AboutScreen
 import com.yuzuriha.inori.comics.ui.comics.ComicsScreen
 import com.yuzuriha.inori.comics.ui.details.ComicDetailScreen
+import com.yuzuriha.inori.comics.ui.favorites.FavoritesScreen
 import com.yuzuriha.inori.comics.ui.history.HistoryScreen
 import com.yuzuriha.inori.comics.ui.login.LoginScreen
 import com.yuzuriha.inori.comics.ui.main.MainScaffold
@@ -130,6 +131,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 ROUTE_DETAIL -> detailReturnRoute
                 ROUTE_READER -> ROUTE_DETAIL
                 ROUTE_HISTORY -> ROUTE_MAIN
+                ROUTE_FAVORITES -> ROUTE_MAIN
                 else -> ROUTE_MAIN
             }
         }
@@ -283,6 +285,17 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 },
             )
 
+            route == ROUTE_FAVORITES -> FavoritesScreen(
+                api = container.picaApi,
+                apiHost = current.apiHost,
+                onBack = { route = ROUTE_MAIN },
+                onOpenDetails = { id ->
+                    detailComicId = id
+                    detailReturnRoute = ROUTE_FAVORITES
+                    route = ROUTE_DETAIL
+                },
+            )
+
             else -> MainScaffold(
                 selectedTab = selectedTab,
                 onSelectTab = { selectedTab = it },
@@ -309,6 +322,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 },
                 readProgress = current.readProgress,
                 onOpenHistory = { route = ROUTE_HISTORY },
+                onOpenFavorites = { route = ROUTE_FAVORITES },
                 onOpenDetails = { id ->
                     detailComicId = id
                     detailReturnRoute = ROUTE_MAIN
@@ -376,3 +390,4 @@ private const val ROUTE_SEARCH_RESULTS = "search_results"
 private const val ROUTE_DETAIL = "detail"
 private const val ROUTE_READER = "reader"
 private const val ROUTE_HISTORY = "history"
+private const val ROUTE_FAVORITES = "favorites"
