@@ -106,6 +106,7 @@ class PreferencesRepository(context: Context) {
         title: String,
         chapterOrder: Int,
         page: Int,
+        thumb: ImageDetail? = null,
     ) {
         if (comicId.isEmpty()) return
         dataStore.edit { prefs ->
@@ -115,6 +116,7 @@ class PreferencesRepository(context: Context) {
                 chapterOrder = chapterOrder,
                 page = page,
                 updatedAt = System.currentTimeMillis(),
+                thumb = thumb,
             )
             prefs[Keys.readProgress] = json.encodeToString(progress.toMap())
         }

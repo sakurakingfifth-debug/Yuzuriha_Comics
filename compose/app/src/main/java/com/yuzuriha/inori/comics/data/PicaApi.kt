@@ -206,6 +206,12 @@ class PicaApi(private val preferences: PreferencesRepository) {
         return all
     }
 
+    suspend fun fetchProfile(): UserProfile {
+        val raw = request("GET", "users/profile")
+        val envelope = json.decodeFromString<ApiEnvelope<UserProfileEnvelopeData>>(raw)
+        return envelope.data?.user ?: throw ApiException("个人资料响应为空")
+    }
+
     private suspend fun request(
         method: String,
         path: String,

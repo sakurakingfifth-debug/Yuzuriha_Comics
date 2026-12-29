@@ -85,6 +85,7 @@ data class ReadProgress(
     val chapterOrder: Int = 0,
     val page: Int = 0,
     val updatedAt: Long = 0L,
+    val thumb: ImageDetail? = null,
 )
 
 enum class ReadMode(val title: String) {

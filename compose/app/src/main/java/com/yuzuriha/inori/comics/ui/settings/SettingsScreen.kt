@@ -1,6 +1,7 @@
 package com.yuzuriha.inori.comics.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import com.yuzuriha.inori.comics.data.ReadMode
 import com.yuzuriha.inori.comics.data.ThemeColorOption
 import com.yuzuriha.inori.comics.data.ThemeModeOption
 import com.yuzuriha.inori.comics.ui.components.BackButton
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -31,7 +33,8 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -56,6 +59,7 @@ fun SettingsScreen(
     val readModes = ReadMode.entries
     val readModeTitles = readModes.map { it.title }
     val readModeIndex = readModes.indexOf(ReadMode.fromName(preferences.readMode)).coerceAtLeast(0)
+    val backdrop = rememberMiuixBackdrop()
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -68,124 +72,140 @@ fun SettingsScreen(
             )
         },
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(top = 8.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .then(
+                    if (backdrop != null) {
+                        Modifier.layerBackdrop(backdrop)
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
-            Text(
-                text = "账号与外观",
-                style = MiuixTheme.textStyles.subtitle,
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                insideMargin = PaddingValues(0.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                WindowDropdownPreference(
-                    items = themeModes,
-                    selectedIndex = modeIndex,
-                    title = "主题模式",
-                    summary = "跟随系统、浅色或深色",
-                    onSelectedIndexChange = { index ->
-                        onThemeModeChange(themeModes[index])
-                    },
+                Text(
+                    text = "账号与外观",
+                    style = MiuixTheme.textStyles.subtitle,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 )
-                WindowDropdownPreference(
-                    items = themeColors,
-                    selectedIndex = colorIndex,
-                    title = "主题颜色",
-                    summary = "System、Red、Pink、Green、Blue、Yellow、Orange、Purple",
-                    onSelectedIndexChange = { index ->
-                        onPrimaryColorChange(themeColors[index])
-                    },
-                )
-            }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    insideMargin = PaddingValues(0.dp),
+                ) {
+                    GlassDropdownPreference(
+                        items = themeModes,
+                        selectedIndex = modeIndex,
+                        title = "主题模式",
+                        backdrop = backdrop,
+                        summary = "跟随系统、浅色或深色",
+                        onSelectedIndexChange = { index ->
+                            onThemeModeChange(themeModes[index])
+                        },
+                    )
+                    GlassDropdownPreference(
+                        items = themeColors,
+                        selectedIndex = colorIndex,
+                        title = "主题颜色",
+                        backdrop = backdrop,
+                        summary = "System、Red、Pink、Green、Blue、Yellow、Orange、Purple",
+                        onSelectedIndexChange = { index ->
+                            onPrimaryColorChange(themeColors[index])
+                        },
+                    )
+                }
 
-            Text(
-                text = "哔咔",
-                style = MiuixTheme.textStyles.subtitle,
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                insideMargin = PaddingValues(0.dp),
-            ) {
-                WindowDropdownPreference(
-                    items = apiTitles,
-                    selectedIndex = apiIndex,
-                    title = "线路切换",
-                    summary = "选择 API 线路",
-                    onSelectedIndexChange = { index ->
-                        onApiChange(apiHosts[index].name)
-                    },
+                Text(
+                    text = "哔咔",
+                    style = MiuixTheme.textStyles.subtitle,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 )
-            }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    insideMargin = PaddingValues(0.dp),
+                ) {
+                    GlassDropdownPreference(
+                        items = apiTitles,
+                        selectedIndex = apiIndex,
+                        title = "线路切换",
+                        backdrop = backdrop,
+                        summary = "选择 API 线路",
+                        onSelectedIndexChange = { index ->
+                            onApiChange(apiHosts[index].name)
+                        },
+                    )
+                }
 
-            Text(
-                text = "阅读",
-                style = MiuixTheme.textStyles.subtitle,
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                insideMargin = PaddingValues(0.dp),
-            ) {
-                WindowDropdownPreference(
-                    items = readModeTitles,
-                    selectedIndex = readModeIndex,
-                    title = "翻页模式",
-                    summary = "连续滚动或单页/双页翻页",
-                    onSelectedIndexChange = { index ->
-                        onReadModeChange(readModes[index].name)
-                    },
+                Text(
+                    text = "阅读",
+                    style = MiuixTheme.textStyles.subtitle,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 )
-            }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    insideMargin = PaddingValues(0.dp),
+                ) {
+                    GlassDropdownPreference(
+                        items = readModeTitles,
+                        selectedIndex = readModeIndex,
+                        title = "翻页模式",
+                        backdrop = backdrop,
+                        summary = "连续滚动或单页/双页翻页",
+                        onSelectedIndexChange = { index ->
+                            onReadModeChange(readModes[index].name)
+                        },
+                    )
+                }
 
-            Text(
-                text = "其他",
-                style = MiuixTheme.textStyles.subtitle,
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                insideMargin = PaddingValues(0.dp),
-            ) {
-                BasicComponent(
-                    title = "关于",
-                    summary = "${AppInfo.APP_NAME} · 版本 ${BuildConfig.VERSION_NAME}",
-                    startAction = {
-                        Icon(
-                            imageVector = MiuixIcons.Info,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    },
-                    endActions = {
-                        Icon(
-                            imageVector = MiuixIcons.ChevronForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                        )
-                    },
-                    onClick = onOpenAbout,
+                Text(
+                    text = "其他",
+                    style = MiuixTheme.textStyles.subtitle,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 )
-                BasicComponent(
-                    title = "退出登录",
-                    summary = "保留账号与本地设置，仅清除登录令牌",
-                    onClick = onLogout,
-                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    insideMargin = PaddingValues(0.dp),
+                ) {
+                    BasicComponent(
+                        title = "关于",
+                        summary = "${AppInfo.APP_NAME} · 版本 ${BuildConfig.VERSION_NAME}",
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Info,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        },
+                        endActions = {
+                            Icon(
+                                imageVector = MiuixIcons.ChevronForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            )
+                        },
+                        onClick = onOpenAbout,
+                    )
+                    BasicComponent(
+                        title = "退出登录",
+                        summary = "保留账号与本地设置，仅清除登录令牌",
+                        onClick = onLogout,
+                    )
+                }
             }
         }
     }

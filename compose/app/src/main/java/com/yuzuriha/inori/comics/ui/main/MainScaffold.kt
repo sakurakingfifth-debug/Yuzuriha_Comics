@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
@@ -40,12 +41,16 @@ import com.yuzuriha.inori.comics.R
 import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.Category
 import com.yuzuriha.inori.comics.data.PicaApi
+import com.yuzuriha.inori.comics.data.ReadProgress
+import com.yuzuriha.inori.comics.data.UserProfile
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
 import com.yuzuriha.inori.comics.ui.components.RemoteImage
+import com.yuzuriha.inori.comics.ui.history.ReadProgressCard
 import com.yuzuriha.inori.comics.ui.search.SearchLanding
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -57,6 +62,7 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Album
@@ -66,6 +72,7 @@ import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.Messages
 import top.yukonga.miuix.kmp.icon.extended.Promotions
 import top.yukonga.miuix.kmp.icon.extended.Recent
+import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -84,6 +91,9 @@ fun MainScaffold(
     onAddSearchHistory: (String) -> Unit,
     onClearSearchHistory: () -> Unit,
     onStartSearch: (keyword: String, sortName: String) -> Unit,
+    readProgress: Map<String, ReadProgress>,
+    onOpenHistory: () -> Unit,
+    onOpenDetails: (String) -> Unit,
 ) {
     val scrollBehaviors = listOf(
         MiuixScrollBehavior(),
@@ -189,6 +199,11 @@ fun MainScaffold(
                     scrollBehavior = scrollBehaviors[2],
                     email = email,
                     onOpenSettings = onOpenSettings,
+                    api = picaApi,
+                    apiHost = apiHost,
+                    readProgress = readProgress,
+                    onOpenHistory = onOpenHistory,
+                    onOpenDetails = onOpenDetails,
                 )
             }
         }
@@ -405,7 +420,30 @@ private fun MineTab(
     scrollBehavior: ScrollBehavior,
     email: String,
     onOpenSettings: () -> Unit,
+    api: PicaApi,
+    apiHost: ApiHost,
+    readProgress: Map<String, ReadProgress>,
+    onOpenHistory: () -> Unit,
+    onOpenDetails: (String) -> Unit,
 ) {
+    var profile by remember { mutableStateOf<UserProfile?>(null) }
+    var profileLoading by remember { mutableStateOf(true) }
+    var profileError by remember { mutableStateOf<String?>(null) }
+    var profileReload by remember { mutableIntStateOf(0) }
+    val history = readProgress.entries.sortedByDescending { it.value.updatedAt }
+
+    LaunchedEffect(apiHost, profileReload) {
+        profileLoading = true
+        profileError = null
+        try {
+            profile = api.fetchProfile()
+        } catch (failure: Exception) {
+            profileError = failure.message ?: "加载失败"
+        } finally {
+            profileLoading = false
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -417,27 +455,105 @@ private fun MineTab(
     ) {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            insideMargin = PaddingValues(20.dp),
+            insideMargin = PaddingValues(18.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(R.drawable.foreground),
-                    contentDescription = null,
-                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)),
-                )
+                val avatarUrl = profile?.avatar?.url(apiHost).orEmpty()
+                if (avatarUrl.isNotBlank()) {
+                    RemoteImage(
+                        url = avatarUrl,
+                        contentDescription = profile?.name,
+                        modifier = Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)),
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(R.drawable.foreground),
+                        contentDescription = null,
+                        modifier = Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)),
+                    )
+                }
                 Spacer(Modifier.width(14.dp))
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "已登录",
+                        text = profile?.name?.takeIf { it.isNotBlank() }
+                            ?: email.ifBlank { "本地预览会话" },
                         style = MiuixTheme.textStyles.title4,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = email.ifBlank { "本地预览会话" },
+                        text = when {
+                            profile != null -> buildString {
+                                val loaded = profile
+                                if (loaded != null) {
+                                    if (loaded.title.isNotBlank()) append(loaded.title)
+                                    if (loaded.slogan.isNotBlank()) {
+                                        if (isNotEmpty()) append(" · ")
+                                        append(loaded.slogan)
+                                    }
+                                    if (loaded.level > 0) {
+                                        if (isNotEmpty()) append(" · ")
+                                        append("Lv.${loaded.level}")
+                                    }
+                                }
+                            }.ifBlank { email.ifBlank { "已登录" } }
+                            profileLoading -> "正在加载个人资料…"
+                            profileError != null -> "个人资料加载失败，可点击右侧刷新重试"
+                            else -> email.ifBlank { "本地预览会话" }
+                        },
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
+                IconButton(onClick = { profileReload++ }) {
+                    Icon(
+                        imageVector = MiuixIcons.Refresh,
+                        contentDescription = "刷新个人资料",
+                        modifier = Modifier.size(22.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = "阅读历史",
+            style = MiuixTheme.textStyles.subtitle,
+            color = MiuixTheme.colorScheme.onBackgroundVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        if (history.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                insideMargin = PaddingValues(18.dp),
+            ) {
+                Text(
+                    text = "还没有阅读记录，打开漫画开始阅读吧",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        } else {
+            history.take(2).forEach { entry ->
+                ReadProgressCard(
+                    progress = entry.value,
+                    apiHost = apiHost,
+                    onClick = { onOpenDetails(entry.key) },
+                )
+            }
+            if (history.size > 2) {
+                TextButton(
+                    text = "查看全部阅读历史（${history.size}）",
+                    onClick = onOpenHistory,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColors(
+                        color = Color.Transparent,
+                        disabledColor = Color.Transparent,
+                        textColor = MiuixTheme.colorScheme.primary,
+                        disabledTextColor = MiuixTheme.colorScheme.disabledOnSurface,
+                    ),
+                )
             }
         }
 
@@ -479,7 +595,7 @@ private fun MineTab(
             insideMargin = PaddingValues(24.dp),
         ) {
             Text(
-                text = "收藏、历史、下载与评论将在后续阶段逐步接入。",
+                text = "在线收藏、下载与评论将在后续阶段逐步接入。",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )

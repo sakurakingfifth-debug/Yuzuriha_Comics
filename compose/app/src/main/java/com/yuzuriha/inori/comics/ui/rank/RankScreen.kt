@@ -27,6 +27,7 @@ import com.yuzuriha.inori.comics.ui.components.BackButton
 import com.yuzuriha.inori.comics.ui.components.ComicRowCard
 import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
 import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
+import com.yuzuriha.inori.comics.ui.theme.rememberMiuixBackdrop
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -35,7 +36,8 @@ import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -53,6 +55,7 @@ fun RankScreen(
     val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val backdrop = rememberMiuixBackdrop()
 
     suspend fun load() {
         loading = true
@@ -86,7 +89,14 @@ fun RankScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .then(
+                    if (backdrop != null) {
+                        Modifier.layerBackdrop(backdrop)
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             when {
                 loading -> Box(
@@ -123,10 +133,11 @@ fun RankScreen(
                             modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                             insideMargin = PaddingValues(0.dp),
                         ) {
-                            WindowDropdownPreference(
+                            GlassDropdownPreference(
                                 items = ComicRankType.entries.map { it.title },
                                 selectedIndex = ComicRankType.entries.indexOf(rankType),
                                 title = "榜单",
+                                backdrop = backdrop,
                                 summary = "日榜、周榜与月榜",
                                 onSelectedIndexChange = { index ->
                                     rankName = ComicRankType.entries[index].value

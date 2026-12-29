@@ -29,10 +29,12 @@ import com.yuzuriha.inori.comics.AppContainer
 import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.data.ComicSortType
 import com.yuzuriha.inori.comics.data.Chapter
+import com.yuzuriha.inori.comics.data.ImageDetail
 import com.yuzuriha.inori.comics.data.UpdateCheckResult
 import com.yuzuriha.inori.comics.ui.about.AboutScreen
 import com.yuzuriha.inori.comics.ui.comics.ComicsScreen
 import com.yuzuriha.inori.comics.ui.details.ComicDetailScreen
+import com.yuzuriha.inori.comics.ui.history.HistoryScreen
 import com.yuzuriha.inori.comics.ui.login.LoginScreen
 import com.yuzuriha.inori.comics.ui.main.MainScaffold
 import com.yuzuriha.inori.comics.ui.rank.RankScreen
@@ -83,6 +85,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
         var readerChapters by remember { mutableStateOf<List<Chapter>>(emptyList()) }
         var readerChapterIndex by rememberSaveable { mutableIntStateOf(0) }
         var readerInitialPage by rememberSaveable { mutableIntStateOf(0) }
+        var readerComicThumb by remember { mutableStateOf<ImageDetail?>(null) }
         var startupChecked by rememberSaveable { mutableStateOf(false) }
         var updateVersion by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
@@ -126,6 +129,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 ROUTE_ABOUT -> ROUTE_SETTINGS
                 ROUTE_DETAIL -> detailReturnRoute
                 ROUTE_READER -> ROUTE_DETAIL
+                ROUTE_HISTORY -> ROUTE_MAIN
                 else -> ROUTE_MAIN
             }
         }
@@ -232,6 +236,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onOpenChapter = { comic, chapters, chapter, initialPage ->
                     readerComicId = comic.id.ifBlank { detailComicId }
                     readerComicTitle = comic.title
+                    readerComicThumb = comic.thumb
                     readerChapters = chapters
                     readerChapterIndex = chapters
                         .indexOfFirst { it.uid == chapter.uid || it.order == chapter.order }
@@ -261,8 +266,20 @@ fun YuzurihaComposeApp(container: AppContainer) {
                             title = title,
                             chapterOrder = chapterOrder,
                             page = page,
+                            thumb = readerComicThumb,
                         )
                     }
+                },
+            )
+
+            route == ROUTE_HISTORY -> HistoryScreen(
+                readProgress = current.readProgress,
+                apiHost = current.apiHost,
+                onBack = { route = ROUTE_MAIN },
+                onOpenDetails = { id ->
+                    detailComicId = id
+                    detailReturnRoute = ROUTE_HISTORY
+                    route = ROUTE_DETAIL
                 },
             )
 
@@ -289,6 +306,13 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     searchKeyword = keyword
                     searchSortName = sortName
                     route = ROUTE_SEARCH_RESULTS
+                },
+                readProgress = current.readProgress,
+                onOpenHistory = { route = ROUTE_HISTORY },
+                onOpenDetails = { id ->
+                    detailComicId = id
+                    detailReturnRoute = ROUTE_MAIN
+                    route = ROUTE_DETAIL
                 },
             )
         }
@@ -351,3 +375,4 @@ private const val ROUTE_RANK = "rank"
 private const val ROUTE_SEARCH_RESULTS = "search_results"
 private const val ROUTE_DETAIL = "detail"
 private const val ROUTE_READER = "reader"
+private const val ROUTE_HISTORY = "history"

@@ -6,7 +6,7 @@
 
 已实现并实机验证：
 
-- **工程与主题**：AGP 9.3.1 内置 Kotlin + 固定 KGP 2.4.21；`compileSdk 37.2`（Miuix AAR 硬性要求）、`minSdk 28`、`targetSdk 37`；官方 miuix 的 `ui / preference / icons / glass-icons / nav / material` 模块。`miuix-blur` 的 AndroidManifest 要求 minSdk 33，因此暂未引入 `miuix-glass`/`miuix-blur`，保留与 Flutter 版一致的 minSdk 28；后续再评估玻璃模糊方案。
+- **工程与主题**：AGP 9.3.1 内置 Kotlin + 固定 KGP 2.4.21；`compileSdk 37.2`（Miuix AAR 硬性要求）、`minSdk 28`、`targetSdk 37`；官方 miuix 的 `ui / preference / icons / glass-icons / glass / blur / nav / material` 模块。`miuix-blur` AAR 声明 minSdk 33，这里按官方示例的做法在 Manifest 中 `tools:overrideLibrary="top.yukonga.miuix.kmp.blur"`，并在运行时用 `isRuntimeShaderSupported()` 判断；Android 13+ 使用真实模糊背景，低版本自动回退不透明菜单。
 - **主题配色**：使用 Compose 版 `MiuixTheme(colors = ...)` 与 `lightColorScheme()/darkColorScheme()`；System/Light/Dark 与 System/Red/Pink/Green/Blue/Yellow/Orange/Purple 8 套强调色，色板算法与 Flutter 版 `hakaMiuixTheme` 一致；状态栏/导航栏图标深浅随主题更新。
 - **登录/注册页**：miuix 大标题 `TopAppBar`、Logo、账号/密码 `TextField`、主按钮、Snackbar 错误提示；注册页包含昵称、用户名、密码、确认密码、性别（男/女/机器人）与同 Flutter 版一致的校验文案；支持「一键注册」（随机 base36 凭据、失败指数退避重试最多 6 次、成功弹窗展示用户名/密码并支持复制或直接带凭据返回登录页）。
 - **登录协议**：移植 Flutter 版的 HMAC-SHA256 请求签名（14 个头、固定 nonce、Unix 秒时间戳、`go2778` 默认线路），`POST auth/sign-in` 成功后把 `email`、`password`、`token` 写入同名 DataStore 文件 `FlutterSharedPreferences`（键名与 Flutter 版一致，便于将来切换正式包名时承接数据）；`token` 非空即进入主界面。GET 请求按最终编码后的 path+query 签名；需登录接口返回 HTTP 401 时通过 `unauthorizedEvents` 统一清除 token 并回到登录页。
@@ -16,8 +16,9 @@
 - **搜索**：搜索 tab 提供搜索框、排序筛选弹窗（排序按钮在非默认排序时高亮）、`GET keywords` 热门搜索词（加载/失败重试）；搜索历史保存在 DataStore 的 `search_history` 键（与 Flutter 版相同的 `VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIGxpc3Qu!`+JSON 数组编码，最多 20 条、去重置顶、可确认清除）。提交后进入搜索结果页，调用 `POST comics/advanced-search?page=N`，支持排序切换、分页「加载更多」、加载/失败重试/空结果状态。分类筛选暂未接入。
 - **漫画详情（进行中）**：`GET comics/{id}` 获取详情、`GET comics/{id}/eps` 分页拉取全部章节、`GET comics/{id}/comments` 分页获取评论；详情页展示封面、标题、作者/汉化组、状态/话数/页数/浏览量、分类标签、简介、「开始阅读」按钮、章节列表与评论列表（支持加载更多评论、各区域独立加载/失败重试）。漫画列表、排行榜、搜索结果中的卡片均已接入详情跳转并按来源返回；「开始阅读」/章节点击已接入阅读器，并按已保存的章节/页码恢复进度。
 - **阅读器（进行中）**：`GET comics/{id}/order/{order}/pages` 分页拉取章节全部图片，使用 Coil 加载；支持 5 种翻页模式（连续从上到下、单页从左到右/右到左、双页从左到右/右到左），底部栏可切换上一话/下一话并显示页码与模式；右上角可切换翻页模式与打开章节列表；阅读进度写入 DataStore `read_progress`（按漫画 ID 保存标题/章节 order/页码/更新时间），设置页新增「阅读 → 翻页模式」并与 `readMode` 键保持 Flutter 兼容。进入阅读器时临时将系统栏图标设为浅色，退出恢复。
-- **设置与关于**：主题模式/主题颜色使用 miuix `WindowDropdownPreference` 锚定下拉（选择 System/Light/Dark 与主题颜色即时生效并持久化）；关于页显示版本 `1.2.21`、项目简介、自有仓库 GitHub 链接、`SwitchPreference`「启动时检查更新」与手动检查更新（jsDelivr → GitHub raw，版本比较忽略 `+build`；离线/失败提示「获取版本信息失败」，最新提示「当前已是最新版本」）。启动时若开启开关且远端版本更新，会弹出 miuix `WindowDialog` 提供取消/前往 Releases。
-- **单元测试**：`PicaProtocolTest` 校验 POST/GET 签名测试向量及 SemVer 版本比较；`CatalogProtocolTest` 校验分类/漫画/排行 JSON 解析、宽松默认值、查询参数与图片线路重写；`SearchProtocolTest` 校验搜索响应解析（忽略字符串型 likesCount/totalLikes）与 Flutter 字符串列表编码；`DetailProtocolTest` 校验详情/章节/评论 JSON 解析与默认值；`ReaderProtocolTest` 校验章节图片 JSON/URL、ReadMode 名称兼容与阅读进度序列化。
+- **设置与关于**：主题模式/主题颜色/线路/翻页模式使用 miuix `GlassDropdownPreference` + `rememberLayerBackdrop` 玻璃下拉（弹层背景会采样并模糊当前页面内容，与官方示例一致；选择即时生效并持久化）；排行榜筛选也使用玻璃下拉。关于页显示版本 `1.2.21`、项目简介、自有仓库 GitHub 链接、`SwitchPreference`「启动时检查更新」与手动检查更新（jsDelivr → GitHub raw，版本比较忽略 `+build`；离线/失败提示「获取版本信息失败」，最新提示「当前已是最新版本」）。启动时若开启开关且远端版本更新，会弹出 miuix `WindowDialog` 提供取消/前往 Releases。
+- **我的与阅读历史**：`GET users/profile` 展示头像、昵称、头衔/签名/等级（离线或失败时回退显示登录邮箱并可刷新重试）；「我的」页展示最近 2 条阅读历史与「查看全部」，独立阅读历史页按更新时间倒序展示封面、标题、章节/页码与时间，点击回到漫画详情继续阅读。阅读进度新增封面 `thumb`（旧进度兼容）。
+- **单元测试**：`PicaProtocolTest` 校验 POST/GET 签名测试向量及 SemVer 版本比较；`CatalogProtocolTest` 校验分类/漫画/排行 JSON 解析、宽松默认值、查询参数与图片线路重写；`SearchProtocolTest` 校验搜索响应解析（忽略字符串型 likesCount/totalLikes）与 Flutter 字符串列表编码；`DetailProtocolTest` 校验详情/章节/评论 JSON 解析与默认值；`ReaderProtocolTest` 校验章节图片 JSON/URL、ReadMode 名称兼容与阅读进度序列化；`ProfileProtocolTest` 校验个人资料解析与最小字段默认值。
 
 ## 验证记录
 
@@ -30,6 +31,8 @@
 - 搜索离线验证：飞行模式 + 预览 token 进入搜索 tab，搜索框、筛选按钮与热门搜索加载/失败重试卡片显示正常；输入 `test` 并通过搜索图标提交后进入「正在搜索 test」结果页，返回后搜索历史出现 `test` 标签；清除历史确认弹窗可用，确认后历史标签与「搜索历史」分组消失。真实搜索结果/热门词数据渲染与图片加载同样待有效 token 验证。
 - 详情模块验证：`gradlew :app:testDebugUnitTest :app:assembleDebug` 通过（新增详情/章节/评论解析单测）；安装最新 Debug 包后干净启动登录页正常、无崩溃。由于进入详情页需要真实漫画卡片 ID，而当前无有效账号 token，详情页/章节/评论的真实数据渲染尚未实机走查，协议解析由单元测试覆盖。
 - 阅读器相关验证：设置页新增「阅读 → 翻页模式」显示正常，展开下拉可见 5 种模式（连续从上到下、单页从左到右/右到左、双页从左到右/右到左），选择「单页从左到右」后设置行更新（写回 DataStore `readMode`）。阅读器页面需要详情页的真实章节与图片数据，当前无有效 token，阅读器画面/翻页手势/进度恢复尚未实机走查，协议与模式/进度序列化由单测覆盖。
+- 玻璃下拉实机验证（OPPO PLG110，Android 17）：设置页「主题颜色」改为 `GlassDropdownPreference` 后，弹出菜单背景可见被采样的页面内容模糊与半透明玻璃化效果，外观与官方示例的 Color Mode 下拉一致；选择 `Red` 后菜单收起、设置行更新为 Red，无崩溃；其余主题模式/线路/翻页模式与排行榜榜单下拉同样使用该玻璃组件。低版本设备（无 runtime shader 支持）由 `rememberMiuixBackdrop()` 返回 null 回退不透明菜单。
+- 「我的」页离线验证：预览会话进入「我的」tab，资料卡显示本地邮箱与「正在加载个人资料…」并带刷新按钮（离线请求失败后可重试），阅读历史显示空态卡片，设置入口与底部提示正常，无布局溢出。真实个人资料与历史列表渲染（有进度数据时）待有效 token / 实际阅读后验证。
 - 调试阶段截图在 `E:\haka-work\device\final\`（`compose-login.png`、`compose-offline-home.png`、`compose-offline-settings2.png`、`compose-offline-dropdown2.png`、`compose-offline-about.png`、`compose-online-about-check.png` 等）。
 
 ## 构建

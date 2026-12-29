@@ -228,6 +228,29 @@ data class ChapterImagesEnvelopeData(
     val pages: ChapterImagesData = ChapterImagesData(),
 )
 
+@Serializable
+data class UserProfile(
+    @SerialName("_id") val id: String = "",
+    val name: String = "",
+    val email: String = "",
+    val slogan: String = "",
+    val title: String = "",
+    val verified: Boolean = false,
+    val exp: Int = 0,
+    val level: Int = 0,
+    val avatar: ImageDetail? = null,
+    val isPunched: Boolean = false,
+    val character: String = "",
+    val comicsUploaded: Int = 0,
+    val birthday: String = "",
+    val gender: String = "m",
+)
+
+@Serializable
+data class UserProfileEnvelopeData(
+    val user: UserProfile = UserProfile(),
+)
+
 enum class ComicSortType(val title: String, val value: String) {
     dd("新到旧", "dd"),
     da("旧到新", "da"),
