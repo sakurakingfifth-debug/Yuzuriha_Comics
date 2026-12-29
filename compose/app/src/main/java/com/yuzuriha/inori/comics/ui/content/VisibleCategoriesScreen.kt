@@ -1,0 +1,98 @@
+package com.yuzuriha.inori.comics.ui.content
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.yuzuriha.inori.comics.data.ComicCategories
+import com.yuzuriha.inori.comics.ui.components.BackButton
+import com.yuzuriha.inori.comics.ui.components.SelectionPill
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+fun VisibleCategoriesScreen(
+    visibleCategories: List<String>,
+    onChange: (List<String>) -> Unit,
+    onBack: () -> Unit,
+) {
+    val scrollBehavior = MiuixScrollBehavior()
+    var selected by remember {
+        mutableStateOf(
+            if (visibleCategories.isEmpty()) {
+                ComicCategories.VISIBLE_OPTIONS.toSet()
+            } else {
+                visibleCategories.toSet()
+            },
+        )
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = "显示的分类",
+                largeTitle = "显示的分类",
+                subtitle = "已选择 ${selected.size} / ${ComicCategories.VISIBLE_OPTIONS.size}",
+                navigationIcon = { BackButton(onClick = onBack) },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "点击切换首页的分类与快捷入口；全部取消时恢复显示全部。",
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val columns = (maxWidth.value / 180f).toInt().coerceIn(2, 6)
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(ComicCategories.VISIBLE_OPTIONS, key = { it }) { title ->
+                        val checked = title in selected
+                        SelectionPill(
+                            text = title,
+                            selected = checked,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                val updated = if (checked) selected - title else selected + title
+                                selected = updated
+                                onChange(updated.toList())
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

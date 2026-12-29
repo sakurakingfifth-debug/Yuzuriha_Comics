@@ -40,4 +40,25 @@ object ComicCategories {
         "Cosplay",
         "重口地帶",
     )
+
+    /** Extra home shortcuts shown in the Flutter "显示的分类" page. */
+    val SPECIAL_MENUS: List<String> = listOf(
+        "排行榜",
+        "留言板",
+        "最近更新",
+        "随机本子",
+        "大家都在看",
+        "大濕推薦",
+        "那年今天",
+        "官方都在看",
+    )
+
+    /** All 44 titles offered by the "显示的分类" settings page. */
+    val VISIBLE_OPTIONS: List<String> = SPECIAL_MENUS + ALL
+
+    fun isMenuVisible(menuTitle: String, visibleCategories: List<String>): Boolean =
+        visibleCategories.isEmpty() || menuTitle in visibleCategories
+
+    fun visibleComicCategories(visibleCategories: List<String>): List<String> =
+        if (visibleCategories.isEmpty()) ALL else ALL.filter { it in visibleCategories }
 }

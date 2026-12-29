@@ -36,6 +36,8 @@ import com.yuzuriha.inori.comics.ui.about.AboutScreen
 import com.yuzuriha.inori.comics.ui.comics.ComicsScreen
 import com.yuzuriha.inori.comics.ui.comments.ComicCommentsScreen
 import com.yuzuriha.inori.comics.ui.comments.SubCommentsScreen
+import com.yuzuriha.inori.comics.ui.content.BlockSettingsScreen
+import com.yuzuriha.inori.comics.ui.content.VisibleCategoriesScreen
 import com.yuzuriha.inori.comics.ui.details.ComicDetailScreen
 import com.yuzuriha.inori.comics.ui.downloads.DownloadSelectScreen
 import com.yuzuriha.inori.comics.ui.downloads.DownloadsScreen
@@ -64,6 +66,7 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 @Composable
 fun YuzurihaComposeApp(container: AppContainer) {
     val preferences by container.preferences.preferences.collectAsStateWithLifecycle(initialValue = null)
+    val contentBlocks by container.contentBlocks.blocks.collectAsStateWithLifecycle()
     val current = preferences
     if (current == null) {
         MiuixTheme(colors = lightColorScheme()) {
@@ -153,6 +156,8 @@ fun YuzurihaComposeApp(container: AppContainer) {
             route = when (route) {
                 ROUTE_ABOUT -> ROUTE_SETTINGS
                 ROUTE_WEBDAV -> ROUTE_SETTINGS
+                ROUTE_VISIBLE_CATEGORIES -> ROUTE_SETTINGS
+                ROUTE_BLOCK_SETTINGS -> ROUTE_SETTINGS
                 ROUTE_SUB_COMMENTS -> subCommentsReturnRoute
                 ROUTE_RANDOM -> ROUTE_MAIN
                 ROUTE_BOARD_COMMENTS -> ROUTE_MAIN
@@ -219,9 +224,24 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onScaleChange = { value ->
                     scope.launch { container.preferences.setScale(value) }
                 },
+                onOpenVisibleCategories = { route = ROUTE_VISIBLE_CATEGORIES },
+                onOpenBlockSettings = { route = ROUTE_BLOCK_SETTINGS },
                 onLogout = {
                     scope.launch { container.auth.logout() }
                 },
+            )
+
+            route == ROUTE_VISIBLE_CATEGORIES -> VisibleCategoriesScreen(
+                visibleCategories = current.visibleCategories,
+                onChange = { list ->
+                    scope.launch { container.preferences.setVisibleCategories(list) }
+                },
+                onBack = { route = ROUTE_SETTINGS },
+            )
+
+            route == ROUTE_BLOCK_SETTINGS -> BlockSettingsScreen(
+                repository = container.contentBlocks,
+                onBack = { route = ROUTE_SETTINGS },
             )
 
             route == ROUTE_ABOUT -> AboutScreen(
@@ -249,6 +269,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 apiHost = current.apiHost,
                 comicBlockMode = current.comicBlockModeOption,
                 scale = current.scale,
+                contentBlocks = contentBlocks,
                 onBack = { route = ROUTE_MAIN },
                 onOpenDetails = { id ->
                     detailComicId = id
@@ -262,6 +283,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 apiHost = current.apiHost,
                 comicBlockMode = current.comicBlockModeOption,
                 scale = current.scale,
+                contentBlocks = contentBlocks,
                 onBack = { route = ROUTE_MAIN },
                 onOpenDetails = { id ->
                     detailComicId = id
@@ -278,6 +300,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 apiHost = current.apiHost,
                 comicBlockMode = current.comicBlockModeOption,
                 scale = current.scale,
+                contentBlocks = contentBlocks,
                 onBack = { route = ROUTE_MAIN },
                 onOpenDetails = { id ->
                     detailComicId = id
@@ -428,6 +451,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 apiHost = current.apiHost,
                 comicBlockMode = current.comicBlockModeOption,
                 scale = current.scale,
+                contentBlocks = contentBlocks,
                 onBack = { route = ROUTE_MAIN },
                 onOpenDetails = { id ->
                     detailComicId = id
@@ -462,6 +486,8 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onOpenRank = { route = ROUTE_RANK },
                 onOpenRandom = { route = ROUTE_RANDOM },
                 onOpenBoard = { route = ROUTE_BOARD_COMMENTS },
+                visibleCategories = current.visibleCategories,
+                blockedCategories = contentBlocks.blacklist,
                 searchHistory = current.searchHistory,
                 onAddSearchHistory = { keyword ->
                     scope.launch { container.preferences.addSearchHistory(keyword) }
@@ -555,4 +581,6 @@ private const val ROUTE_WEBDAV = "webdav"
 private const val ROUTE_SUB_COMMENTS = "sub_comments"
 private const val ROUTE_RANDOM = "random"
 private const val ROUTE_BOARD_COMMENTS = "board_comments"
+private const val ROUTE_VISIBLE_CATEGORIES = "visible_categories"
+private const val ROUTE_BLOCK_SETTINGS = "block_settings"
 private const val BOARD_COMIC_ID = "5822a6e3ad7ede654696e482"

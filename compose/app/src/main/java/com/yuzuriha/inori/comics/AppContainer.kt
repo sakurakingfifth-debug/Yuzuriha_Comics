@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import com.yuzuriha.inori.comics.data.AuthRepository
 import com.yuzuriha.inori.comics.data.BackupManager
+import com.yuzuriha.inori.comics.data.ContentBlockRepository
+import com.yuzuriha.inori.comics.data.ContentBlockStore
 import com.yuzuriha.inori.comics.data.DownloadManager
 import com.yuzuriha.inori.comics.data.ImagesStore
 import com.yuzuriha.inori.comics.data.LocalFavoritesStore
@@ -32,4 +34,6 @@ class AppContainer(context: Context) {
     val readingHistory = ReadingHistoryStore(context)
     val imagesStore = ImagesStore(context)
     val backupManager = BackupManager(context, localFavorites, readingHistory, imagesStore)
+    val contentBlockStore = ContentBlockStore(context)
+    val contentBlocks = ContentBlockRepository(preferences, contentBlockStore)
 }

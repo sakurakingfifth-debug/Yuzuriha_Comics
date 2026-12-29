@@ -22,6 +22,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.ComicBlockMode
+import com.yuzuriha.inori.comics.data.ContentBlocks
 import com.yuzuriha.inori.comics.data.Doc
 import com.yuzuriha.inori.comics.data.PicaApi
 import com.yuzuriha.inori.comics.ui.components.BackButton
@@ -48,6 +49,7 @@ fun RandomScreen(
     apiHost: ApiHost,
     comicBlockMode: ComicBlockMode = ComicBlockMode.detailed,
     scale: Float = 1.0f,
+    contentBlocks: ContentBlocks = ContentBlocks(),
     onBack: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
@@ -100,6 +102,9 @@ fun RandomScreen(
                 .padding(innerPadding),
         ) {
             val loaded = comics
+            val visibleLoaded = remember(loaded, contentBlocks) {
+                loaded?.let { contentBlocks.filter(it) }
+            }
             when {
                 loaded == null && error != null -> Box(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -130,8 +135,19 @@ fun RandomScreen(
                     )
                 }
 
+                visibleLoaded != null && visibleLoaded.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "随机到的漫画已被屏蔽规则隐藏，点击右上角换一批试试",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+
                 else -> ComicCollection(
-                    docs = loaded,
+                    docs = visibleLoaded.orEmpty(),
                     apiHost = apiHost,
                     simpleMode = comicBlockMode == ComicBlockMode.simple,
                     scale = scale,

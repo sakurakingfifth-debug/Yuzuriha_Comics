@@ -56,6 +56,8 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Backup
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.extended.Filter
+import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
@@ -76,6 +78,8 @@ fun SettingsScreen(
     onImageQualityChange: (String) -> Unit,
     onComicBlockModeChange: (String) -> Unit,
     onScaleChange: (Float) -> Unit,
+    onOpenVisibleCategories: () -> Unit,
+    onOpenBlockSettings: () -> Unit,
     onLogout: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -265,6 +269,60 @@ fun SettingsScreen(
                         valueRange = 5f..20f,
                         steps = 14,
                         onValueChangeFinished = { onScaleChange(scaleDraft) },
+                    )
+                }
+
+                Text(
+                    text = "内容",
+                    style = MiuixTheme.textStyles.subtitle,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    insideMargin = PaddingValues(0.dp),
+                ) {
+                    BasicComponent(
+                        title = "显示的分类",
+                        summary = "选择首页显示的分类与快捷入口",
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Filter,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        },
+                        endActions = {
+                            Icon(
+                                imageVector = MiuixIcons.ChevronForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            )
+                        },
+                        onClick = onOpenVisibleCategories,
+                    )
+                    BasicComponent(
+                        title = "屏蔽",
+                        summary = "分类 / 标签 / 标题关键词",
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Hide,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        },
+                        endActions = {
+                            Icon(
+                                imageVector = MiuixIcons.ChevronForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            )
+                        },
+                        onClick = onOpenBlockSettings,
                     )
                 }
 

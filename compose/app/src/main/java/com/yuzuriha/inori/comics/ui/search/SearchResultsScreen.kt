@@ -25,6 +25,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.ComicBlockMode
+import com.yuzuriha.inori.comics.data.ContentBlocks
 import com.yuzuriha.inori.comics.data.ComicSortType
 import com.yuzuriha.inori.comics.data.Doc
 import com.yuzuriha.inori.comics.data.PicaApi
@@ -60,6 +61,7 @@ fun SearchResultsScreen(
     apiHost: ApiHost,
     comicBlockMode: ComicBlockMode = ComicBlockMode.detailed,
     scale: Float = 1.0f,
+    contentBlocks: ContentBlocks = ContentBlocks(),
     onBack: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
@@ -79,6 +81,7 @@ fun SearchResultsScreen(
     var hasLoaded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var showSortDialog by remember { mutableStateOf(false) }
+    val visibleDocs = remember(docs, contentBlocks) { contentBlocks.filter(docs) }
     val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -182,19 +185,23 @@ fun SearchResultsScreen(
                     )
                 }
 
-                hasLoaded && docs.isEmpty() -> Box(
+                hasLoaded && visibleDocs.isEmpty() && page >= pages -> Box(
                     modifier = Modifier.fillMaxSize().padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "没有找到相关漫画",
+                        text = if (docs.isEmpty()) {
+                            "没有找到相关漫画"
+                        } else {
+                            "搜索结果已被屏蔽规则隐藏，可在 设置 → 内容 → 屏蔽 中调整"
+                        },
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
 
                 else -> ComicCollection(
-                    docs = docs,
+                    docs = visibleDocs,
                     apiHost = apiHost,
                     simpleMode = comicBlockMode == ComicBlockMode.simple,
                     scale = scale,

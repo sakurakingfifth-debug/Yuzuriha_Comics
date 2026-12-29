@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.data.ApiHost
 import com.yuzuriha.inori.comics.data.ComicBlockMode
 import com.yuzuriha.inori.comics.data.ComicRankType
+import com.yuzuriha.inori.comics.data.ContentBlocks
 import com.yuzuriha.inori.comics.data.Doc
 import com.yuzuriha.inori.comics.data.PicaApi
 import com.yuzuriha.inori.comics.ui.components.BackButton
@@ -48,6 +49,7 @@ fun RankScreen(
     apiHost: ApiHost,
     comicBlockMode: ComicBlockMode = ComicBlockMode.detailed,
     scale: Float = 1.0f,
+    contentBlocks: ContentBlocks = ContentBlocks(),
     onBack: () -> Unit,
     onOpenDetails: (String) -> Unit,
 ) {
@@ -56,6 +58,7 @@ fun RankScreen(
     var docs by remember { mutableStateOf<List<Doc>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val visibleDocs = remember(docs, contentBlocks) { contentBlocks.filter(docs) }
     val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -121,8 +124,23 @@ fun RankScreen(
                     )
                 }
 
+                visibleDocs.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (docs.isEmpty()) {
+                            "暂无上榜漫画"
+                        } else {
+                            "漫画已被屏蔽规则隐藏，可在 设置 → 内容 → 屏蔽 中调整"
+                        },
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+
                 else -> ComicCollection(
-                    docs = docs,
+                    docs = visibleDocs,
                     apiHost = apiHost,
                     simpleMode = comicBlockMode == ComicBlockMode.simple,
                     scale = scale,

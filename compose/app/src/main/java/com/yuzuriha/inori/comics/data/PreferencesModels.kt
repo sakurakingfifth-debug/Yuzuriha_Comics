@@ -92,6 +92,8 @@ data class AppPreferences(
     val webdavPassword: String = "",
     val comicBlockMode: String = "详细",
     val scale: Float = 1.0f,
+    val blacklist: List<String> = emptyList(),
+    val visibleCategories: List<String> = emptyList(),
 ) {
     val isLoggedIn: Boolean get() = token.isNotEmpty()
     val apiHost: ApiHost get() = ApiHost.fromName(api)

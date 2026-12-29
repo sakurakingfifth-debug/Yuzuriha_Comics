@@ -52,6 +52,8 @@ class PreferencesRepository(context: Context) {
         webdavPassword = prefs[Keys.webdavPassword] ?: "",
         comicBlockMode = prefs[Keys.comicBlockMode] ?: "详细",
         scale = (prefs[Keys.scale] ?: 1.0).toFloat().let(::normalizeComicBlockScale),
+        blacklist = FlutterStringListCodec.decode(prefs[Keys.blacklist]),
+        visibleCategories = FlutterStringListCodec.decode(prefs[Keys.visibleCategories]),
     )
 
     suspend fun saveLogin(email: String, password: String, token: String) {
@@ -127,6 +129,16 @@ class PreferencesRepository(context: Context) {
         dataStore.edit { prefs -> prefs[Keys.scale] = normalizeComicBlockScale(value).toDouble() }
     }
 
+    suspend fun setBlacklist(values: List<String>) {
+        dataStore.edit { prefs -> prefs[Keys.blacklist] = FlutterStringListCodec.encode(values) }
+    }
+
+    suspend fun setVisibleCategories(values: List<String>) {
+        dataStore.edit { prefs ->
+            prefs[Keys.visibleCategories] = FlutterStringListCodec.encode(values)
+        }
+    }
+
     private fun decodeProgress(raw: String?): Map<String, ReadProgress> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching { json.decodeFromString<Map<String, ReadProgress>>(raw) }
@@ -150,6 +162,8 @@ class PreferencesRepository(context: Context) {
         val webdavPassword = stringPreferencesKey("webdavPassword")
         val comicBlockMode = stringPreferencesKey("comicBlockMode")
         val scale = doublePreferencesKey("scale")
+        val blacklist = stringPreferencesKey("blacklist")
+        val visibleCategories = stringPreferencesKey("visibleCategories")
     }
 
     companion object {

@@ -73,6 +73,7 @@ fun SearchLanding(
     scrollBehavior: ScrollBehavior,
     api: PicaApi,
     apiHost: ApiHost,
+    blockedCategories: Set<String> = emptySet(),
     searchHistory: List<String>,
     onAddHistory: (String) -> Unit,
     onClearHistory: () -> Unit,
@@ -83,6 +84,9 @@ fun SearchLanding(
     val sortType = ComicSortType.entries.firstOrNull { it.value == sortName } ?: ComicSortType.dd
     var selectedCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
     val filtering = sortType != ComicSortType.dd || selectedCategories.isNotEmpty()
+    val availableCategories = remember(blockedCategories) {
+        ComicCategories.ALL.filterNot { it in blockedCategories }
+    }
     var showSortDialog by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var hotWords by remember { mutableStateOf<List<String>?>(null) }
@@ -90,6 +94,12 @@ fun SearchLanding(
     var hotReload by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+
+    LaunchedEffect(blockedCategories) {
+        if (selectedCategories.any { it in blockedCategories }) {
+            selectedCategories = selectedCategories - blockedCategories
+        }
+    }
 
     LaunchedEffect(apiHost, hotReload) {
         hotWords = null
@@ -319,7 +329,7 @@ fun SearchLanding(
                     selected = selectedCategories.isEmpty(),
                     onClick = { selectedCategories = emptySet() },
                 )
-                ComicCategories.ALL.forEach { category ->
+                availableCategories.forEach { category ->
                     FilterPill(
                         text = category,
                         selected = category in selectedCategories,

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.yuzuriha.inori.comics.AppInfo
 import com.yuzuriha.inori.comics.R
 import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.ComicCategories
 import com.yuzuriha.inori.comics.data.Category
 import com.yuzuriha.inori.comics.data.HistoryEntry
 import com.yuzuriha.inori.comics.data.PicaApi
@@ -92,6 +93,8 @@ fun MainScaffold(
     onOpenRank: () -> Unit,
     onOpenRandom: () -> Unit,
     onOpenBoard: () -> Unit,
+    visibleCategories: List<String> = emptyList(),
+    blockedCategories: Set<String> = emptySet(),
     searchHistory: List<String>,
     onAddSearchHistory: (String) -> Unit,
     onClearSearchHistory: () -> Unit,
@@ -190,11 +193,13 @@ fun MainScaffold(
                     onOpenBoard = onOpenBoard,
                     api = picaApi,
                     apiHost = apiHost,
+                    visibleCategories = visibleCategories,
                 )
                 1 -> SearchLanding(
                     scrollBehavior = scrollBehaviors[1],
                     api = picaApi,
                     apiHost = apiHost,
+                    blockedCategories = blockedCategories,
                     searchHistory = searchHistory,
                     onAddHistory = onAddSearchHistory,
                     onClearHistory = onClearSearchHistory,
@@ -228,6 +233,7 @@ private fun HomeTab(
     onOpenBoard: () -> Unit,
     api: PicaApi,
     apiHost: ApiHost,
+    visibleCategories: List<String>,
 ) {
     var categories by remember { mutableStateOf<List<Category>?>(null) }
     var categoryError by remember { mutableStateOf<String?>(null) }
@@ -275,71 +281,98 @@ private fun HomeTab(
             }
         }
 
-        Text(
-            text = "快捷入口",
-            style = MiuixTheme.textStyles.subtitle,
-            color = MiuixTheme.colorScheme.onBackgroundVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            insideMargin = PaddingValues(0.dp),
-        ) {
-            QuickEntry(
-                title = "排行榜",
-                summary = "本周热门作品与阅读排行",
-                icon = MiuixIcons.Favorites,
-                onClick = onOpenRank,
+        val showRank = ComicCategories.isMenuVisible("排行榜", visibleCategories)
+        val showBoard = ComicCategories.isMenuVisible("留言板", visibleCategories)
+        val showRecent = ComicCategories.isMenuVisible("最近更新", visibleCategories)
+        val showRandom = ComicCategories.isMenuVisible("随机本子", visibleCategories)
+        if (showRank || showBoard || showRecent || showRandom) {
+            Text(
+                text = "快捷入口",
+                style = MiuixTheme.textStyles.subtitle,
+                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             )
-            QuickEntry(
-                title = "留言板",
-                summary = "查看站点公告与大家的讨论",
-                icon = MiuixIcons.Messages,
-                onClick = onOpenBoard,
-            )
-            QuickEntry(
-                title = "最近更新",
-                summary = "按最新上架顺序浏览漫画",
-                icon = MiuixIcons.Recent,
-                onClick = { onOpenComics(null) },
-            )
-            QuickEntry(
-                title = "随机本子",
-                summary = "试试手气，发现一部没看过的作品",
-                icon = MiuixIcons.Promotions,
-                onClick = onOpenRandom,
-            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                insideMargin = PaddingValues(0.dp),
+            ) {
+                if (showRank) {
+                    QuickEntry(
+                        title = "排行榜",
+                        summary = "本周热门作品与阅读排行",
+                        icon = MiuixIcons.Favorites,
+                        onClick = onOpenRank,
+                    )
+                }
+                if (showBoard) {
+                    QuickEntry(
+                        title = "留言板",
+                        summary = "查看站点公告与大家的讨论",
+                        icon = MiuixIcons.Messages,
+                        onClick = onOpenBoard,
+                    )
+                }
+                if (showRecent) {
+                    QuickEntry(
+                        title = "最近更新",
+                        summary = "按最新上架顺序浏览漫画",
+                        icon = MiuixIcons.Recent,
+                        onClick = { onOpenComics(null) },
+                    )
+                }
+                if (showRandom) {
+                    QuickEntry(
+                        title = "随机本子",
+                        summary = "试试手气，发现一部没看过的作品",
+                        icon = MiuixIcons.Promotions,
+                        onClick = onOpenRandom,
+                    )
+                }
+            }
         }
 
-        Text(
-            text = "分类",
-            style = MiuixTheme.textStyles.subtitle,
-            color = MiuixTheme.colorScheme.onBackgroundVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
         val data = categories
+        val visibleData = if (data == null) {
+            null
+        } else if (visibleCategories.isEmpty()) {
+            data
+        } else {
+            data.filter { it.title in visibleCategories }
+        }
+        if (visibleData == null || visibleData.isNotEmpty()) {
+            Text(
+                text = "分类",
+                style = MiuixTheme.textStyles.subtitle,
+                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
         when {
-            data == null && categoryError != null -> ErrorStateCard(
+            visibleData == null && categoryError != null -> ErrorStateCard(
                 title = "分类加载失败",
                 message = categoryError,
                 onRetry = { categoryReload++ },
             )
 
-            data == null -> LoadingStateCard("正在加载分类")
+            visibleData == null -> LoadingStateCard("正在加载分类")
 
-            data.isEmpty() -> Card(
+            visibleData.isEmpty() -> Card(
                 modifier = Modifier.fillMaxWidth(),
                 insideMargin = PaddingValues(24.dp),
             ) {
                 Text(
-                    text = "暂无分类",
+                    text = if (data != null && data.isNotEmpty() && visibleCategories.isNotEmpty()) {
+                        "没有可显示的分类，可在 设置 → 内容 → 显示的分类 中调整"
+                    } else {
+                        "暂无分类"
+                    },
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
 
             else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                data.chunked(3).forEach { rowItems ->
+                visibleData.chunked(3).forEach { rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
