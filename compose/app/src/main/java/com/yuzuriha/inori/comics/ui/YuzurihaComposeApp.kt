@@ -54,6 +54,7 @@ import com.yuzuriha.inori.comics.ui.reader.ReaderScreen
 import com.yuzuriha.inori.comics.ui.register.RegisterScreen
 import com.yuzuriha.inori.comics.ui.search.SearchResultsScreen
 import com.yuzuriha.inori.comics.ui.settings.ProxySettingsScreen
+import com.yuzuriha.inori.comics.ui.settings.LogsScreen
 import com.yuzuriha.inori.comics.ui.settings.SettingsScreen
 import com.yuzuriha.inori.comics.ui.theme.YuzurihaTheme
 import com.yuzuriha.inori.comics.ui.webdav.WebDavScreen
@@ -164,6 +165,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 ROUTE_NOTIFICATIONS -> ROUTE_MAIN
                 ROUTE_PERSONAL_COMMENTS -> ROUTE_MAIN
                 ROUTE_PROXY_SETTINGS -> ROUTE_SETTINGS
+                ROUTE_LOGS -> ROUTE_SETTINGS
                 ROUTE_SUB_COMMENTS -> subCommentsReturnRoute
                 ROUTE_RANDOM -> ROUTE_MAIN
                 ROUTE_BOARD_COMMENTS -> ROUTE_MAIN
@@ -239,6 +241,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
                     )
                 },
                 onOpenProxySettings = { route = ROUTE_PROXY_SETTINGS },
+                onOpenLogs = { route = ROUTE_LOGS },
                 onLogout = {
                     scope.launch { container.auth.logout() }
                 },
@@ -262,6 +265,10 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 onSave = { settings ->
                     scope.launch { container.proxy.update(settings) }
                 },
+                onBack = { route = ROUTE_SETTINGS },
+            )
+
+            route == ROUTE_LOGS -> LogsScreen(
                 onBack = { route = ROUTE_SETTINGS },
             )
 
@@ -631,4 +638,5 @@ private const val ROUTE_BLOCK_SETTINGS = "block_settings"
 private const val ROUTE_NOTIFICATIONS = "notifications"
 private const val ROUTE_PERSONAL_COMMENTS = "personal_comments"
 private const val ROUTE_PROXY_SETTINGS = "proxy_settings"
+private const val ROUTE_LOGS = "logs"
 private const val BOARD_COMIC_ID = "5822a6e3ad7ede654696e482"

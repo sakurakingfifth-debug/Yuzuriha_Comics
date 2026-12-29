@@ -61,6 +61,7 @@ import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Lock
 import top.yukonga.miuix.kmp.icon.extended.Link
+import top.yukonga.miuix.kmp.icon.extended.Notes
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
@@ -84,6 +85,7 @@ fun SettingsScreen(
     onOpenBlockSettings: () -> Unit,
     onChangePassword: suspend (String) -> Unit,
     onOpenProxySettings: () -> Unit,
+    onOpenLogs: () -> Unit,
     onLogout: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -413,6 +415,27 @@ fun SettingsScreen(
                             )
                         },
                         onClick = onOpenAbout,
+                    )
+                    BasicComponent(
+                        title = "日志",
+                        summary = "查看运行日志与错误记录",
+                        startAction = {
+                            Icon(
+                                imageVector = MiuixIcons.Notes,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        },
+                        endActions = {
+                            Icon(
+                                imageVector = MiuixIcons.ChevronForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            )
+                        },
+                        onClick = onOpenLogs,
                     )
                     BasicComponent(
                         title = "SOCKS5代理",

@@ -3,6 +3,7 @@ package com.yuzuriha.inori.comics
 import android.app.Application
 import android.content.Context
 import com.yuzuriha.inori.comics.data.AuthRepository
+import com.yuzuriha.inori.comics.data.AppLog
 import com.yuzuriha.inori.comics.data.BackupManager
 import com.yuzuriha.inori.comics.data.ContentBlockRepository
 import com.yuzuriha.inori.comics.data.ContentBlockStore
@@ -19,6 +20,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okhttp3.OkHttpClient
+import java.io.File
 
 class YuzurihaApplication : Application() {
     lateinit var container: AppContainer
@@ -26,6 +28,8 @@ class YuzurihaApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppLog.configure(File(cacheDir, "logs"))
+        AppLog.i("App started", "version ${BuildConfig.VERSION_NAME} (compose)")
         container = AppContainer(this)
         // Coil's default image loader builds its own OkHttp client; route it
         // through the same dynamic proxy selector as the API client so images

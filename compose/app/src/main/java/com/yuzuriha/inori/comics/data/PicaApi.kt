@@ -311,6 +311,14 @@ class PicaApi(
             try {
                 val (code, raw) = executeOnce(method, path, body, query)
                 Log.d(TAG, "HTTP $code ($method $path) attempt=$attempt")
+                if (code == 200) {
+                    AppLog.i("HTTP $code ($method $path)", "attempt=$attempt")
+                } else {
+                    AppLog.w(
+                        "HTTP $code ($method $path)",
+                        parseMessage(raw) ?: "attempt=$attempt",
+                    )
+                }
                 when {
                     code == 200 -> return@withContext raw.ifBlank { throw ApiException("Empty data") }
                     code == 400 -> throw ApiException(parseMessage(raw) ?: "请求失败")
@@ -330,8 +338,10 @@ class PicaApi(
                 lastIoError = error
                 Log.d(TAG, "IO error ($method $path) attempt=$attempt: ${error.message}")
                 if (attempt == 3) {
+                    AppLog.e("Request failed ($method $path)", error.toString())
                     throw ApiException(error.message ?: "未知错误")
                 }
+                AppLog.w("IO error ($method $path) attempt=$attempt", error.toString())
                 delay(1_000)
             }
         }
