@@ -19,6 +19,7 @@ class ReaderSettingsTest {
         assertEquals(0.3f, settings.verticalCenterFraction)
         assertEquals(0.4f, settings.horizontalCenterFraction)
         assertTrue(settings.enablePageAnimation)
+        assertFalse(settings.menuLocked)
     }
 
     @Test

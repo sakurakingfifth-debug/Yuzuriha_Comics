@@ -13,6 +13,7 @@ data class ReaderSettings(
     val verticalCenterFraction: Float = 0.3f,
     val horizontalCenterFraction: Float = 0.4f,
     val enablePageAnimation: Boolean = true,
+    val menuLocked: Boolean = false,
 )
 
 fun normalizeReaderWidth(value: Float): Float =

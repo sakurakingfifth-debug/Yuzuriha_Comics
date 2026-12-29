@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
@@ -32,6 +33,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -52,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -91,10 +94,13 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.ListView
+import top.yukonga.miuix.kmp.icon.extended.Lock
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Tune
+import top.yukonga.miuix.kmp.icon.extended.Unlock
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
@@ -157,7 +163,8 @@ fun ReaderScreen(
     var requestedPage by remember { mutableIntStateOf(-1) }
     var requestNonce by remember { mutableIntStateOf(0) }
     var previousPreloadAnchor by remember { mutableIntStateOf(0) }
-    var showBars by remember { mutableStateOf(true) }
+    var showBars by remember { mutableStateOf(!readerSettings.menuLocked) }
+    var lockMenuExpanded by remember { mutableStateOf(false) }
     var contentHeightPx by remember { mutableFloatStateOf(0f) }
     var verticalScrollDelta by remember { mutableFloatStateOf(0f) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -402,6 +409,20 @@ fun ReaderScreen(
                 .padding(innerPadding)
                 .pointerInput(readMode, readerSettings, pages.size) {
                     detectTapGestures { offset ->
+                        if (readerSettings.menuLocked) {
+                            if (!readerSettings.enableGesture) return@detectTapGestures
+                            if (readMode.isVertical) {
+                                if (offset.y < size.height / 2f) turnPage(-1) else turnPage(1)
+                            } else {
+                                val reverse = readMode.isReverse
+                                if (offset.x < size.width / 2f) {
+                                    turnPage(if (reverse) 1 else -1)
+                                } else {
+                                    turnPage(if (reverse) -1 else 1)
+                                }
+                            }
+                            return@detectTapGestures
+                        }
                         if (!readerSettings.enableGesture) {
                             showBars = !showBars
                             return@detectTapGestures
@@ -521,6 +542,57 @@ fun ReaderScreen(
             }
         }
     }
+        if (readerSettings.menuLocked) {
+            when {
+                lockMenuExpanded -> Column(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    ReaderEdgeButton(
+                        icon = MiuixIcons.Back,
+                        description = "返回",
+                        onClick = onBack,
+                    )
+                    ReaderEdgeButton(
+                        icon = MiuixIcons.Unlock,
+                        description = "解锁菜单",
+                        accent = true,
+                        onClick = {
+                            lockMenuExpanded = false
+                            onReaderSettingsChange(readerSettings.copy(menuLocked = false))
+                            showReaderMessage("菜单已解锁")
+                        },
+                    )
+                }
+
+                else -> ReaderEdgeButton(
+                    icon = MiuixIcons.ChevronForward,
+                    description = "展开菜单锁",
+                    accent = true,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 4.dp),
+                    onClick = { lockMenuExpanded = true },
+                )
+            }
+        } else if (showBars) {
+            ReaderEdgeButton(
+                icon = MiuixIcons.Lock,
+                description = "锁定菜单",
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 8.dp),
+                onClick = {
+                    showBars = false
+                    lockMenuExpanded = false
+                    onReaderSettingsChange(readerSettings.copy(menuLocked = true))
+                    showReaderMessage("菜单已锁定")
+                },
+            )
+        }
         if (showSettings) {
             ReaderSettingsPanel(
                 settings = readerSettings,
@@ -590,6 +662,37 @@ fun ReaderScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ReaderEdgeButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false,
+) {
+    Box(
+        modifier = modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(
+                if (accent) {
+                    MiuixTheme.colorScheme.primary.copy(alpha = 0.88f)
+                } else {
+                    Color(0xCC222222)
+                },
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            modifier = Modifier.size(22.dp),
+            tint = if (accent) MiuixTheme.colorScheme.onPrimary else Color.White,
+        )
     }
 }
 

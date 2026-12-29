@@ -111,6 +111,7 @@ data class AppPreferences(
     val verticalCenterFraction: Float = 0.3f,
     val horizontalCenterFraction: Float = 0.4f,
     val enablePageAnimation: Boolean = true,
+    val menuLocked: Boolean = false,
 ) {
     val isLoggedIn: Boolean get() = token.isNotEmpty()
     val apiHost: ApiHost get() = ApiHost.fromName(api)
@@ -128,6 +129,7 @@ data class AppPreferences(
             verticalCenterFraction = verticalCenterFraction,
             horizontalCenterFraction = horizontalCenterFraction,
             enablePageAnimation = enablePageAnimation,
+            menuLocked = menuLocked,
         )
 }
 

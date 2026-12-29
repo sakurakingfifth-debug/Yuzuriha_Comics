@@ -75,6 +75,7 @@ class PreferencesRepository(context: Context) {
         horizontalCenterFraction = (prefs[Keys.horizontalCenterFraction] ?: 0.4).toFloat()
             .let(::normalizeCenterFraction),
         enablePageAnimation = prefs[Keys.enablePageAnimation] ?: true,
+        menuLocked = prefs[Keys.menuLocked] ?: false,
     )
 
     suspend fun saveLogin(email: String, password: String, token: String) {
@@ -190,6 +191,7 @@ class PreferencesRepository(context: Context) {
             prefs[Keys.verticalCenterFraction] = normalizeCenterFraction(settings.verticalCenterFraction).toDouble()
             prefs[Keys.horizontalCenterFraction] = normalizeCenterFraction(settings.horizontalCenterFraction).toDouble()
             prefs[Keys.enablePageAnimation] = settings.enablePageAnimation
+            prefs[Keys.menuLocked] = settings.menuLocked
         }
     }
 
@@ -235,6 +237,7 @@ class PreferencesRepository(context: Context) {
         val verticalCenterFraction = doublePreferencesKey("verticalCenterFraction")
         val horizontalCenterFraction = doublePreferencesKey("horizontalCenterFraction")
         val enablePageAnimation = booleanPreferencesKey("enablePageAnimation")
+        val menuLocked = booleanPreferencesKey("menuLocked")
     }
 
     companion object {
