@@ -4,7 +4,12 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +38,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +52,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -76,6 +84,8 @@ import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
@@ -147,6 +157,11 @@ fun ReaderScreen(
     var requestedPage by remember { mutableIntStateOf(-1) }
     var requestNonce by remember { mutableIntStateOf(0) }
     var previousPreloadAnchor by remember { mutableIntStateOf(0) }
+    var showBars by remember { mutableStateOf(true) }
+    var contentHeightPx by remember { mutableFloatStateOf(0f) }
+    var verticalScrollDelta by remember { mutableFloatStateOf(0f) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val view = LocalView.current
     val context = LocalContext.current
     val latestOrder by rememberUpdatedState(chapter.order)
@@ -219,28 +234,53 @@ fun ReaderScreen(
         }
     }
 
+    fun resetTurnRequests() {
+        requestedPage = -1
+        verticalScrollDelta = 0f
+        requestNonce = 0
+    }
+
     fun switchChapter(target: Int) {
         if (target !in chapters.indices || target == chapterIndex) return
         pendingInitialPage = 0
         currentPage = 0
         pages = emptyList()
-        requestedPage = -1
-        requestNonce = 0
+        resetTurnRequests()
         chapterIndex = target
+    }
+
+    fun showReaderMessage(message: String) {
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     fun turnPage(direction: Int) {
         if (pages.isEmpty()) return
-        val step = if (!readMode.isVertical && readMode.isDoublePage) 2 else 1
         val current = currentPage.coerceIn(0, pages.lastIndex)
-        val target = if (direction > 0) {
-            (current + step).coerceAtMost(pages.lastIndex)
+        if (readMode.isVertical) {
+            if (direction < 0 && current == 0) {
+                if (chapterIndex > 0) switchChapter(chapterIndex - 1) else showReaderMessage("没有上一章了")
+                return
+            }
+            if (direction > 0 && current >= pages.lastIndex) {
+                if (chapterIndex < chapters.lastIndex) switchChapter(chapterIndex + 1) else showReaderMessage("没有下一章了")
+                return
+            }
+            val height = contentHeightPx.takeIf { it > 0f } ?: return
+            verticalScrollDelta = direction * height * readerSettings.slipFactor
+            requestNonce++
         } else {
-            (current - step).coerceAtLeast(0)
-        }
-        if (target != current) {
-            currentPage = target
-            requestedPage = target
+            val pageCount = if (readMode.isDoublePage) (pages.size + 1) / 2 else pages.size
+            val currentPager = if (readMode.isDoublePage) current / 2 else current
+            val targetPager = currentPager + direction
+            if (targetPager < 0) {
+                if (chapterIndex > 0) switchChapter(chapterIndex - 1) else showReaderMessage("没有上一章了")
+                return
+            }
+            if (targetPager > pageCount - 1) {
+                if (chapterIndex < chapters.lastIndex) switchChapter(chapterIndex + 1) else showReaderMessage("没有下一章了")
+                return
+            }
+            requestedPage = if (readMode.isDoublePage) targetPager * 2 else targetPager
             requestNonce++
         }
     }
@@ -291,6 +331,7 @@ fun ReaderScreen(
         modifier = Modifier.fillMaxSize(),
         containerColor = Color.Black,
         topBar = {
+            if (showBars) {
             TopAppBar(
                 title = chapter.title.ifBlank { "第${chapter.order}话" },
                 largeTitle = chapter.title.ifBlank { "第${chapter.order}话" },
@@ -337,8 +378,11 @@ fun ReaderScreen(
                     }
                 },
             )
+            }
         },
+        snackbarHost = { SnackbarHost(state = snackbarHostState) },
         bottomBar = {
+            if (showBars) {
             ReaderBottomBar(
                 readMode = readMode,
                 currentPage = currentPage,
@@ -348,12 +392,44 @@ fun ReaderScreen(
                 onPreviousChapter = { switchChapter(chapterIndex - 1) },
                 onNextChapter = { switchChapter(chapterIndex + 1) },
             )
+            }
         },
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .onSizeChanged { contentHeightPx = it.height.toFloat() }
                 .padding(innerPadding)
+                .pointerInput(readMode, readerSettings, pages.size) {
+                    detectTapGestures { offset ->
+                        if (!readerSettings.enableGesture) {
+                            showBars = !showBars
+                            return@detectTapGestures
+                        }
+                        if (readMode.isVertical) {
+                            val centerFraction = readerSettings.verticalCenterFraction
+                            val topFraction = (1f - centerFraction) / 2f
+                            val topHeight = size.height * topFraction
+                            val centerHeight = size.height * centerFraction
+                            when {
+                                offset.y < topHeight -> turnPage(-1)
+                                offset.y < topHeight + centerHeight -> showBars = !showBars
+                                else -> turnPage(1)
+                            }
+                        } else {
+                            val centerFraction = readerSettings.horizontalCenterFraction
+                            val leftFraction = (1f - centerFraction) / 2f
+                            val leftWidth = size.width * leftFraction
+                            val centerWidth = size.width * centerFraction
+                            val reverse = readMode.isReverse
+                            when {
+                                offset.x < leftWidth -> turnPage(if (reverse) 1 else -1)
+                                offset.x < leftWidth + centerWidth -> showBars = !showBars
+                                else -> turnPage(if (reverse) -1 else 1)
+                            }
+                        }
+                    }
+                }
                 .background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
@@ -403,6 +479,8 @@ fun ReaderScreen(
                         requestedPage = requestedPage,
                         requestNonce = requestNonce,
                         verticalWidthRatio = readerSettings.verticalListWidthRatio,
+                        verticalScrollDelta = verticalScrollDelta,
+                        animatePageChanges = readerSettings.enablePageAnimation,
                     )
                 }
             }
@@ -473,6 +551,7 @@ fun ReaderScreen(
                     },
                     onClick = {
                         showModeDialog = false
+                        resetTurnRequests()
                         onReadModeChange(option.name)
                     },
                 )
@@ -590,15 +669,24 @@ private fun ReaderContent(
     requestedPage: Int,
     requestNonce: Int,
     verticalWidthRatio: Float,
+    verticalScrollDelta: Float,
+    animatePageChanges: Boolean,
 ) {
     if (readMode.isVertical) {
         val listState = rememberLazyListState(
             initialFirstVisibleItemIndex = initialPage.coerceIn(0, pages.lastIndex),
         )
         LaunchedEffect(requestNonce) {
-            if (requestNonce > 0) {
+            if (requestNonce > 0 && verticalScrollDelta != 0f) {
                 runCatching {
-                    listState.animateScrollToItem(requestedPage.coerceIn(0, pages.lastIndex))
+                    if (animatePageChanges) {
+                        listState.animateScrollBy(
+                            verticalScrollDelta,
+                            animationSpec = tween(durationMillis = 200, easing = LinearEasing),
+                        )
+                    } else {
+                        listState.scrollBy(verticalScrollDelta)
+                    }
                 }
             }
         }
@@ -653,10 +741,16 @@ private fun ReaderContent(
                 } else {
                     requestedPage.coerceIn(0, pages.lastIndex)
                 }
+                val safeTarget = target.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
                 runCatching {
-                    pagerState.animateScrollToPage(
-                        target.coerceIn(0, (pageCount - 1).coerceAtLeast(0)),
-                    )
+                    if (animatePageChanges) {
+                        pagerState.animateScrollToPage(
+                            safeTarget,
+                            animationSpec = tween(durationMillis = 200, easing = LinearEasing),
+                        )
+                    } else {
+                        pagerState.scrollToPage(safeTarget)
+                    }
                 }
             }
         }

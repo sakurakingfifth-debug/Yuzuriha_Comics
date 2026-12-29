@@ -14,6 +14,11 @@ class ReaderSettingsTest {
         assertEquals(1.0f, settings.verticalListWidthRatio)
         assertTrue(settings.enableVolume)
         assertEquals(4, settings.preloadImageCount)
+        assertEquals(0.5f, settings.slipFactor)
+        assertTrue(settings.enableGesture)
+        assertEquals(0.3f, settings.verticalCenterFraction)
+        assertEquals(0.4f, settings.horizontalCenterFraction)
+        assertTrue(settings.enablePageAnimation)
     }
 
     @Test
@@ -33,6 +38,18 @@ class ReaderSettingsTest {
         assertEquals(4, normalizePreloadCount(4))
         assertEquals(8, normalizePreloadCount(8))
         assertEquals(8, normalizePreloadCount(20))
+    }
+
+    @Test
+    fun normalizesSlipFactorAndCenterFractions() {
+        assertEquals(0.3f, normalizeSlipFactor(0.1f))
+        assertEquals(0.5f, normalizeSlipFactor(0.5f))
+        assertEquals(0.8f, normalizeSlipFactor(0.76f))
+        assertEquals(1.0f, normalizeSlipFactor(1.4f))
+        assertEquals(0.1f, normalizeCenterFraction(0.01f))
+        assertEquals(0.3f, normalizeCenterFraction(0.3f))
+        assertEquals(0.5f, normalizeCenterFraction(0.46f))
+        assertEquals(0.8f, normalizeCenterFraction(0.9f))
     }
 
     @Test

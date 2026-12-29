@@ -106,6 +106,11 @@ data class AppPreferences(
     val verticalListWidthRatio: Float = 1.0f,
     val enableVolume: Boolean = true,
     val preloadImageCount: Int = 4,
+    val slipFactor: Float = 0.5f,
+    val enableGesture: Boolean = true,
+    val verticalCenterFraction: Float = 0.3f,
+    val horizontalCenterFraction: Float = 0.4f,
+    val enablePageAnimation: Boolean = true,
 ) {
     val isLoggedIn: Boolean get() = token.isNotEmpty()
     val apiHost: ApiHost get() = ApiHost.fromName(api)
@@ -118,6 +123,11 @@ data class AppPreferences(
             verticalListWidthRatio = verticalListWidthRatio,
             enableVolume = enableVolume,
             preloadImageCount = preloadImageCount,
+            slipFactor = slipFactor,
+            enableGesture = enableGesture,
+            verticalCenterFraction = verticalCenterFraction,
+            horizontalCenterFraction = horizontalCenterFraction,
+            enablePageAnimation = enablePageAnimation,
         )
 }
 

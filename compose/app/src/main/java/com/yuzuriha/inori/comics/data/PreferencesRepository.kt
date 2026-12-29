@@ -68,6 +68,13 @@ class PreferencesRepository(context: Context) {
             .let(::normalizeReaderWidth),
         enableVolume = prefs[Keys.enableVolume] ?: true,
         preloadImageCount = normalizePreloadCount(prefs[Keys.preloadImageCount] ?: 4),
+        slipFactor = (prefs[Keys.slipFactor] ?: 0.5).toFloat().let(::normalizeSlipFactor),
+        enableGesture = prefs[Keys.enableGesture] ?: true,
+        verticalCenterFraction = (prefs[Keys.verticalCenterFraction] ?: 0.3).toFloat()
+            .let(::normalizeCenterFraction),
+        horizontalCenterFraction = (prefs[Keys.horizontalCenterFraction] ?: 0.4).toFloat()
+            .let(::normalizeCenterFraction),
+        enablePageAnimation = prefs[Keys.enablePageAnimation] ?: true,
     )
 
     suspend fun saveLogin(email: String, password: String, token: String) {
@@ -178,6 +185,11 @@ class PreferencesRepository(context: Context) {
             prefs[Keys.verticalListWidthRatio] = normalizeReaderWidth(settings.verticalListWidthRatio).toDouble()
             prefs[Keys.enableVolume] = settings.enableVolume
             prefs[Keys.preloadImageCount] = normalizePreloadCount(settings.preloadImageCount)
+            prefs[Keys.slipFactor] = normalizeSlipFactor(settings.slipFactor).toDouble()
+            prefs[Keys.enableGesture] = settings.enableGesture
+            prefs[Keys.verticalCenterFraction] = normalizeCenterFraction(settings.verticalCenterFraction).toDouble()
+            prefs[Keys.horizontalCenterFraction] = normalizeCenterFraction(settings.horizontalCenterFraction).toDouble()
+            prefs[Keys.enablePageAnimation] = settings.enablePageAnimation
         }
     }
 
@@ -218,6 +230,11 @@ class PreferencesRepository(context: Context) {
         val verticalListWidthRatio = doublePreferencesKey("verticalListWidthRatio")
         val enableVolume = booleanPreferencesKey("enableVolume")
         val preloadImageCount = intPreferencesKey("preloadImageCount")
+        val slipFactor = doublePreferencesKey("slipFactor")
+        val enableGesture = booleanPreferencesKey("enableGesture")
+        val verticalCenterFraction = doublePreferencesKey("verticalCenterFraction")
+        val horizontalCenterFraction = doublePreferencesKey("horizontalCenterFraction")
+        val enablePageAnimation = booleanPreferencesKey("enablePageAnimation")
     }
 
     companion object {

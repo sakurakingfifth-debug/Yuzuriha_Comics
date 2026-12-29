@@ -8,12 +8,23 @@ data class ReaderSettings(
     val verticalListWidthRatio: Float = 1.0f,
     val enableVolume: Boolean = true,
     val preloadImageCount: Int = 4,
+    val slipFactor: Float = 0.5f,
+    val enableGesture: Boolean = true,
+    val verticalCenterFraction: Float = 0.3f,
+    val horizontalCenterFraction: Float = 0.4f,
+    val enablePageAnimation: Boolean = true,
 )
 
 fun normalizeReaderWidth(value: Float): Float =
     (round(value * 10f) / 10f).coerceIn(0.2f, 1.0f)
 
 fun normalizePreloadCount(value: Int): Int = value.coerceIn(2, 8)
+
+fun normalizeSlipFactor(value: Float): Float =
+    (round(value * 10f) / 10f).coerceIn(0.3f, 1.0f)
+
+fun normalizeCenterFraction(value: Float): Float =
+    (round(value * 10f) / 10f).coerceIn(0.1f, 0.8f)
 
 /**
  * Mirrors Flutter's `ImagePreloadController`: preload up to `count` pages
