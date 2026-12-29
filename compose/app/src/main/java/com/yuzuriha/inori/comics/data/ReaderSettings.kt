@@ -57,6 +57,37 @@ object ReaderVolumeKeys {
     fun dispatch(volumeUp: Boolean): Boolean = handler?.invoke(volumeUp) ?: false
 }
 
+/** Bridges hardware keyboard keys from MainActivity to the active reader. */
+object ReaderKeyboardKeys {
+    @Volatile
+    var handler: ((keyCode: Int) -> Boolean)? = null
+
+    fun dispatch(keyCode: Int): Boolean = handler?.invoke(keyCode) ?: false
+}
+
+/**
+ * Hardware keyboard mappings mirrored from Flutter's reader keyboard listener:
+ * arrows / PageUp / PageDown / A / D. Volume keys stay in [ReaderVolumeKeys]
+ * because they honor the `enableVolume` setting.
+ */
+object ReaderKeyBindings {
+    // android.view.KeyEvent codes (numeric so this stays JVM-testable).
+    private const val KEYCODE_DPAD_UP = 19
+    private const val KEYCODE_DPAD_DOWN = 20
+    private const val KEYCODE_DPAD_LEFT = 21
+    private const val KEYCODE_DPAD_RIGHT = 22
+    private const val KEYCODE_A = 29
+    private const val KEYCODE_D = 32
+    private const val KEYCODE_PAGE_UP = 92
+    private const val KEYCODE_PAGE_DOWN = 93
+
+    fun directionFor(keyCode: Int): Int? = when (keyCode) {
+        KEYCODE_DPAD_UP, KEYCODE_DPAD_LEFT, KEYCODE_PAGE_UP, KEYCODE_A -> -1
+        KEYCODE_DPAD_DOWN, KEYCODE_DPAD_RIGHT, KEYCODE_PAGE_DOWN, KEYCODE_D -> 1
+        else -> null
+    }
+}
+
 /**
  * Fractional position of the floating next-chapter button, stored in the
  * Flutter-compatible string-list preference `nextChapterButtonPosition`.

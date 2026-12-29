@@ -97,6 +97,8 @@ import com.yuzuriha.inori.comics.data.ReaderPreload
 import com.yuzuriha.inori.comics.data.ReaderFractionalPosition
 import com.yuzuriha.inori.comics.data.ReaderNextChapter
 import com.yuzuriha.inori.comics.data.ReaderSettings
+import com.yuzuriha.inori.comics.data.ReaderKeyBindings
+import com.yuzuriha.inori.comics.data.ReaderKeyboardKeys
 import com.yuzuriha.inori.comics.data.ReaderVolumeKeys
 import com.yuzuriha.inori.comics.data.ReaderZoomMath
 import com.yuzuriha.inori.comics.data.ReaderZoomValue
@@ -365,6 +367,24 @@ fun ReaderScreen(
         ReaderVolumeKeys.handler = handler
         onDispose {
             if (ReaderVolumeKeys.handler === handler) ReaderVolumeKeys.handler = null
+        }
+    }
+
+    val keyboardTurn by rememberUpdatedState<(Int) -> Unit> { direction -> turnPage(direction) }
+    val keyboardHasPages by rememberUpdatedState(pages.isNotEmpty())
+    DisposableEffect(Unit) {
+        val handler: (Int) -> Boolean = { keyCode ->
+            val direction = ReaderKeyBindings.directionFor(keyCode)
+            if (keyboardHasPages && direction != null) {
+                keyboardTurn(direction)
+                true
+            } else {
+                false
+            }
+        }
+        ReaderKeyboardKeys.handler = handler
+        onDispose {
+            if (ReaderKeyboardKeys.handler === handler) ReaderKeyboardKeys.handler = null
         }
     }
 

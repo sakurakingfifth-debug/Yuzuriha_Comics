@@ -49,6 +49,10 @@ object ReadingHistoryUtils {
         return if (title.isEmpty()) page else "$title · $page"
     }
 
+    /** Mirrors Flutter's detail ReadStatusBar: `上次阅读到{chapterTitle} P{pageNo+1}`. */
+    fun detailReadStatusLabel(record: ReadRecord): String =
+        "上次阅读到${record.chapterTitle} P${record.pageNo.coerceAtLeast(0) + 1}"
+
     /** SQLite CURRENT_TIMESTAMP values are UTC `yyyy-MM-dd HH:mm:ss` strings. */
     fun formatHistoryTimestamp(raw: String): String {
         if (raw.isBlank()) return ""

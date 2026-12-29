@@ -9,6 +9,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.yuzuriha.inori.comics.ui.YuzurihaComposeApp
+import com.yuzuriha.inori.comics.data.ReaderKeyBindings
+import com.yuzuriha.inori.comics.data.ReaderKeyboardKeys
 import com.yuzuriha.inori.comics.data.ReaderVolumeKeys
 
 class MainActivity : ComponentActivity() {
@@ -34,10 +36,21 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+        if (event.action == KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
-                KeyEvent.KEYCODE_VOLUME_UP -> if (ReaderVolumeKeys.dispatch(true)) return true
-                KeyEvent.KEYCODE_VOLUME_DOWN -> if (ReaderVolumeKeys.dispatch(false)) return true
+                KeyEvent.KEYCODE_VOLUME_UP -> {
+                    if (event.repeatCount == 0 && ReaderVolumeKeys.dispatch(true)) return true
+                }
+                KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                    if (event.repeatCount == 0 && ReaderVolumeKeys.dispatch(false)) return true
+                }
+                else -> {
+                    if (ReaderKeyBindings.directionFor(event.keyCode) != null &&
+                        ReaderKeyboardKeys.dispatch(event.keyCode)
+                    ) {
+                        return true
+                    }
+                }
             }
         }
         return super.dispatchKeyEvent(event)

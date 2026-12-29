@@ -74,6 +74,7 @@ import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.icon.extended.Folder
+import top.yukonga.miuix.kmp.icon.extended.Recent
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -202,6 +203,20 @@ fun ComicDetailScreen(
         }
     }
 
+    fun restartReading() {
+        val loaded = comic
+        if (loaded == null || onOpenChapter == null) {
+            scope.launch { snackbarHostState.showSnackbar("漫画详情尚未加载完成") }
+            return
+        }
+        val sorted = chapters.sortedBy { it.order }
+        if (sorted.isEmpty()) {
+            scope.launch { snackbarHostState.showSnackbar("章节正在加载，请稍候") }
+            return
+        }
+        onOpenChapter(loaded, sorted, sorted.first(), 0)
+    }
+
     fun toggleFavorite() {
         if (favoriteBusy) return
         val next = !isFavorite
@@ -291,18 +306,11 @@ fun ComicDetailScreen(
     fun openChapter(chapter: Chapter) {
         val loaded = comic
         if (loaded != null && onOpenChapter != null) {
-            val record = readRecord
-            val matchesRecord = record != null && (
-                record.chapterId == chapter.uid ||
-                    (chapter.id.isNotBlank() && record.chapterId == chapter.id) ||
-                    record.chapterId == "order:${chapter.order}"
-                )
-            val initialPage = if (matchesRecord) record?.pageNo ?: 0 else 0
             onOpenChapter(
                 loaded,
                 chapters.sortedBy { it.order },
                 chapter,
-                initialPage.coerceAtLeast(0),
+                0,
             )
         } else {
             scope.launch { snackbarHostState.showSnackbar("阅读器将在下一阶段迁移") }
@@ -432,11 +440,13 @@ fun ComicDetailScreen(
                         DetailHeader(
                             comic = loaded,
                             apiHost = apiHost,
+                            readRecord = readRecord,
                             isFavorite = isFavorite,
                             favoriteBusy = favoriteBusy,
                             isLiked = isLiked,
                             likeBusy = likeBusy,
                             onStartReading = { startReading() },
+                            onRestartReading = { restartReading() },
                             onToggleFavorite = { toggleFavorite() },
                             onToggleLike = { toggleLike() },
                             onDownload = {
@@ -453,6 +463,36 @@ fun ComicDetailScreen(
                                 }
                             },
                         )
+                    }
+                    if (readRecord != null) {
+                        item(key = "read-status") {
+                            val record = readRecord
+                            if (record != null) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    cornerRadius = 16.dp,
+                                    insideMargin = PaddingValues(16.dp),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = MiuixIcons.Recent,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                            tint = MiuixTheme.colorScheme.primary,
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(
+                                            text = ReadingHistoryUtils.detailReadStatusLabel(record),
+                                            style = MiuixTheme.textStyles.body2,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MiuixTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                     item(key = "description") {
                         Card(
@@ -802,11 +842,13 @@ private fun RelatedComicsSection(
 private fun DetailHeader(
     comic: Comic,
     apiHost: ApiHost,
+    readRecord: ReadRecord?,
     isFavorite: Boolean,
     favoriteBusy: Boolean,
     isLiked: Boolean,
     likeBusy: Boolean,
     onStartReading: () -> Unit,
+    onRestartReading: () -> Unit,
     onToggleFavorite: () -> Unit,
     onToggleLike: () -> Unit,
     onDownload: () -> Unit,
@@ -877,12 +919,34 @@ private fun DetailHeader(
             }
         }
         Spacer(Modifier.height(14.dp))
-        Button(
-            onClick = onStartReading,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColorsPrimary(),
-        ) {
-            Text("开始阅读", style = MiuixTheme.textStyles.button)
+        if (readRecord == null) {
+            Button(
+                onClick = onStartReading,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text("开始阅读", style = MiuixTheme.textStyles.button)
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Button(
+                    onClick = onRestartReading,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(),
+                ) {
+                    Text("从头开始", style = MiuixTheme.textStyles.button)
+                }
+                Button(
+                    onClick = onStartReading,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text("继续阅读", style = MiuixTheme.textStyles.button)
+                }
+            }
         }
         Spacer(Modifier.height(8.dp))
         Row(

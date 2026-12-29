@@ -63,6 +63,18 @@ class ReadingHistoryUtilsTest {
     }
 
     @Test
+    fun formatsDetailReadStatusLabel() {
+        assertEquals(
+            "上次阅读到第2话 P5",
+            ReadingHistoryUtils.detailReadStatusLabel(ReadRecord("c", "ch-2", "第2话", 4)),
+        )
+        assertEquals(
+            "上次阅读到 P1",
+            ReadingHistoryUtils.detailReadStatusLabel(ReadRecord("c", "ch-1", "", 0)),
+        )
+    }
+
+    @Test
     fun formatsTimestampsFromSqliteUtc() {
         assertEquals("", ReadingHistoryUtils.formatHistoryTimestamp(""))
         assertEquals("bad", ReadingHistoryUtils.formatHistoryTimestamp("bad"))
