@@ -137,7 +137,7 @@ private fun comicMeta(doc: Doc): String = buildString {
     if (views > 0) append(" · ").append(formatCount(views)).append("浏览")
 }
 
-private fun formatCount(value: Int): String = if (value >= 10_000) {
+fun formatCount(value: Int): String = if (value >= 10_000) {
     String.format(Locale.US, "%.1f万", value / 10_000.0)
 } else {
     value.toString()

@@ -159,6 +159,37 @@ class PicaApi(private val preferences: PreferencesRepository) {
         return envelope.data?.comics ?: throw ApiException("搜索结果响应为空")
     }
 
+    suspend fun fetchComicDetails(id: String): Comic {
+        val raw = request("GET", "comics/$id")
+        val envelope = json.decodeFromString<ApiEnvelope<ComicDetailEnvelopeData>>(raw)
+        return envelope.data?.comic ?: throw ApiException("漫画详情响应为空")
+    }
+
+    suspend fun fetchChapters(id: String): List<Chapter> {
+        val path = "comics/$id/eps"
+        val firstRaw = request("GET", path, query = mapOf("page" to "1"))
+        val first = json.decodeFromString<ApiEnvelope<ChaptersEnvelopeData>>(firstRaw)
+            .data?.eps ?: throw ApiException("章节响应为空")
+        val all = first.docs.toMutableList()
+        val pages = first.pages.coerceAtLeast(1)
+        for (page in 2..pages) {
+            val raw = request("GET", path, query = mapOf("page" to page.toString()))
+            val data = json.decodeFromString<ApiEnvelope<ChaptersEnvelopeData>>(raw).data?.eps
+            if (data != null) all.addAll(data.docs)
+        }
+        return all
+    }
+
+    suspend fun fetchComments(id: String, page: Int): CommentsData {
+        val raw = request(
+            "GET",
+            "comics/$id/comments",
+            query = mapOf("page" to page.toString()),
+        )
+        val envelope = json.decodeFromString<ApiEnvelope<CommentsEnvelopeData>>(raw)
+        return envelope.data?.comments ?: throw ApiException("评论响应为空")
+    }
+
     private suspend fun request(
         method: String,
         path: String,

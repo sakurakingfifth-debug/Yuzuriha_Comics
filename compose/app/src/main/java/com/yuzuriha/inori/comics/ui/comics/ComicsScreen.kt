@@ -57,6 +57,7 @@ fun ComicsScreen(
     api: PicaApi,
     apiHost: ApiHost,
     onBack: () -> Unit,
+    onOpenDetails: (String) -> Unit,
 ) {
     var sortName by rememberSaveable { mutableStateOf(ComicSortType.dd.value) }
     val sortType = ComicSortType.entries.firstOrNull { it.value == sortName } ?: ComicSortType.dd
@@ -194,8 +195,12 @@ fun ComicsScreen(
                             doc = doc,
                             apiHost = apiHost,
                             onClick = {
-                                scope.launch {
-                                    snackbarHostState.showSnackbar("详情页将在下一阶段迁移")
+                                if (doc.uid.isNotBlank()) {
+                                    onOpenDetails(doc.uid)
+                                } else {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("漫画缺少标识")
+                                    }
                                 }
                             },
                         )

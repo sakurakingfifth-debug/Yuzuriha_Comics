@@ -31,6 +31,7 @@ import com.yuzuriha.inori.comics.data.ComicSortType
 import com.yuzuriha.inori.comics.data.UpdateCheckResult
 import com.yuzuriha.inori.comics.ui.about.AboutScreen
 import com.yuzuriha.inori.comics.ui.comics.ComicsScreen
+import com.yuzuriha.inori.comics.ui.details.ComicDetailScreen
 import com.yuzuriha.inori.comics.ui.login.LoginScreen
 import com.yuzuriha.inori.comics.ui.main.MainScaffold
 import com.yuzuriha.inori.comics.ui.rank.RankScreen
@@ -73,6 +74,8 @@ fun YuzurihaComposeApp(container: AppContainer) {
         var comicsCategory by rememberSaveable { mutableStateOf<String?>(null) }
         var searchKeyword by rememberSaveable { mutableStateOf("") }
         var searchSortName by rememberSaveable { mutableStateOf(ComicSortType.dd.value) }
+        var detailComicId by rememberSaveable { mutableStateOf("") }
+        var detailReturnRoute by rememberSaveable { mutableStateOf(ROUTE_MAIN) }
         var startupChecked by rememberSaveable { mutableStateOf(false) }
         var updateVersion by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
@@ -108,6 +111,7 @@ fun YuzurihaComposeApp(container: AppContainer) {
         BackHandler(enabled = route != ROUTE_MAIN) {
             route = when (route) {
                 ROUTE_ABOUT -> ROUTE_SETTINGS
+                ROUTE_DETAIL -> detailReturnRoute
                 else -> ROUTE_MAIN
             }
         }
@@ -171,12 +175,22 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 api = container.picaApi,
                 apiHost = current.apiHost,
                 onBack = { route = ROUTE_MAIN },
+                onOpenDetails = { id ->
+                    detailComicId = id
+                    detailReturnRoute = ROUTE_COMICS
+                    route = ROUTE_DETAIL
+                },
             )
 
             route == ROUTE_RANK -> RankScreen(
                 api = container.picaApi,
                 apiHost = current.apiHost,
                 onBack = { route = ROUTE_MAIN },
+                onOpenDetails = { id ->
+                    detailComicId = id
+                    detailReturnRoute = ROUTE_RANK
+                    route = ROUTE_DETAIL
+                },
             )
 
             route == ROUTE_SEARCH_RESULTS -> SearchResultsScreen(
@@ -185,6 +199,18 @@ fun YuzurihaComposeApp(container: AppContainer) {
                 api = container.picaApi,
                 apiHost = current.apiHost,
                 onBack = { route = ROUTE_MAIN },
+                onOpenDetails = { id ->
+                    detailComicId = id
+                    detailReturnRoute = ROUTE_SEARCH_RESULTS
+                    route = ROUTE_DETAIL
+                },
+            )
+
+            route == ROUTE_DETAIL -> ComicDetailScreen(
+                comicId = detailComicId,
+                api = container.picaApi,
+                apiHost = current.apiHost,
+                onBack = { route = detailReturnRoute },
             )
 
             else -> MainScaffold(
@@ -270,3 +296,4 @@ private const val ROUTE_REGISTER = "register"
 private const val ROUTE_COMICS = "comics"
 private const val ROUTE_RANK = "rank"
 private const val ROUTE_SEARCH_RESULTS = "search_results"
+private const val ROUTE_DETAIL = "detail"

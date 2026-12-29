@@ -43,6 +43,7 @@ fun RankScreen(
     api: PicaApi,
     apiHost: ApiHost,
     onBack: () -> Unit,
+    onOpenDetails: (String) -> Unit,
 ) {
     var rankName by rememberSaveable { mutableStateOf(ComicRankType.H24.value) }
     val rankType = ComicRankType.entries.firstOrNull { it.value == rankName } ?: ComicRankType.H24
@@ -153,8 +154,12 @@ fun RankScreen(
                                 rank = index + 1,
                                 modifier = Modifier.padding(bottom = 10.dp),
                                 onClick = {
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar("详情页将在下一阶段迁移")
+                                    if (doc.uid.isNotBlank()) {
+                                        onOpenDetails(doc.uid)
+                                    } else {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("漫画缺少标识")
+                                        }
                                     }
                                 },
                             )

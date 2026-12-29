@@ -56,6 +56,7 @@ fun SearchResultsScreen(
     api: PicaApi,
     apiHost: ApiHost,
     onBack: () -> Unit,
+    onOpenDetails: (String) -> Unit,
 ) {
     var sortName by rememberSaveable {
         mutableStateOf(
@@ -194,8 +195,12 @@ fun SearchResultsScreen(
                             doc = doc,
                             apiHost = apiHost,
                             onClick = {
-                                scope.launch {
-                                    snackbarHostState.showSnackbar("详情页将在下一阶段迁移")
+                                if (doc.uid.isNotBlank()) {
+                                    onOpenDetails(doc.uid)
+                                } else {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("漫画缺少标识")
+                                    }
                                 }
                             },
                         )

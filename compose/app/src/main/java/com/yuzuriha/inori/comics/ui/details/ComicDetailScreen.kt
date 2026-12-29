@@ -1,0 +1,512 @@
+package com.yuzuriha.inori.comics.ui.details
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.yuzuriha.inori.comics.data.ApiHost
+import com.yuzuriha.inori.comics.data.Chapter
+import com.yuzuriha.inori.comics.data.Comic
+import com.yuzuriha.inori.comics.data.Comment
+import com.yuzuriha.inori.comics.data.PicaApi
+import com.yuzuriha.inori.comics.ui.components.BackButton
+import com.yuzuriha.inori.comics.ui.components.ErrorStateCard
+import com.yuzuriha.inori.comics.ui.components.LoadingStateCard
+import com.yuzuriha.inori.comics.ui.components.RemoteImage
+import com.yuzuriha.inori.comics.ui.components.formatCount
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+fun ComicDetailScreen(
+    comicId: String,
+    api: PicaApi,
+    apiHost: ApiHost,
+    onBack: () -> Unit,
+    onOpenChapter: ((Chapter) -> Unit)? = null,
+) {
+    var comic by remember { mutableStateOf<Comic?>(null) }
+    var detailLoading by remember { mutableStateOf(true) }
+    var detailError by remember { mutableStateOf<String?>(null) }
+    var chapters by remember { mutableStateOf<List<Chapter>>(emptyList()) }
+    var chaptersLoading by remember { mutableStateOf(true) }
+    var chaptersError by remember { mutableStateOf<String?>(null) }
+    var comments by remember { mutableStateOf<List<Comment>>(emptyList()) }
+    var commentsPage by remember { mutableIntStateOf(1) }
+    var commentsPages by remember { mutableIntStateOf(1) }
+    var commentsTotal by remember { mutableIntStateOf(0) }
+    var commentsLoading by remember { mutableStateOf(true) }
+    var commentsError by remember { mutableStateOf<String?>(null) }
+    var loadingMoreComments by remember { mutableStateOf(false) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+    val scrollBehavior = MiuixScrollBehavior()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    suspend fun loadDetail() {
+        detailLoading = true
+        detailError = null
+        try {
+            comic = api.fetchComicDetails(comicId)
+        } catch (failure: Exception) {
+            detailError = failure.message ?: "加载失败"
+        } finally {
+            detailLoading = false
+        }
+    }
+
+    suspend fun loadChapters() {
+        chaptersLoading = true
+        chaptersError = null
+        try {
+            chapters = api.fetchChapters(comicId).sortedBy { it.order }
+        } catch (failure: Exception) {
+            chaptersError = failure.message ?: "加载失败"
+        } finally {
+            chaptersLoading = false
+        }
+    }
+
+    suspend fun loadCommentsFirst() {
+        commentsLoading = true
+        commentsError = null
+        try {
+            val result = api.fetchComments(comicId, 1)
+            comments = result.docs
+            commentsPage = 1
+            commentsPages = result.pages.coerceAtLeast(1)
+            commentsTotal = result.total
+        } catch (failure: Exception) {
+            commentsError = failure.message ?: "加载失败"
+        } finally {
+            commentsLoading = false
+        }
+    }
+
+    fun loadMoreComments() {
+        if (loadingMoreComments || commentsPage >= commentsPages) return
+        scope.launch {
+            loadingMoreComments = true
+            try {
+                val nextPage = commentsPage + 1
+                val result = api.fetchComments(comicId, nextPage)
+                comments = comments + result.docs
+                commentsPage = nextPage
+                commentsPages = result.pages.coerceAtLeast(commentsPages)
+                commentsTotal = maxOf(commentsTotal, result.total)
+            } catch (failure: Exception) {
+                snackbarHostState.showSnackbar("加载更多评论失败：${failure.message ?: "未知错误"}")
+            } finally {
+                loadingMoreComments = false
+            }
+        }
+    }
+
+    fun startReading() {
+        val first = chapters.minByOrNull { it.order } ?: chapters.firstOrNull()
+        if (first != null && onOpenChapter != null) {
+            onOpenChapter(first)
+        } else {
+            scope.launch { snackbarHostState.showSnackbar("阅读器将在下一阶段迁移") }
+        }
+    }
+
+    fun openChapter(chapter: Chapter) {
+        if (onOpenChapter != null) {
+            onOpenChapter(chapter)
+        } else {
+            scope.launch { snackbarHostState.showSnackbar("阅读器将在下一阶段迁移") }
+        }
+    }
+
+    LaunchedEffect(comicId, reloadKey) {
+        coroutineScope {
+            launch { loadDetail() }
+            launch { loadChapters() }
+            launch { loadCommentsFirst() }
+        }
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = comic?.title?.ifBlank { "漫画详情" } ?: "漫画详情",
+                largeTitle = comic?.title?.ifBlank { "漫画详情" } ?: "漫画详情",
+                subtitle = comic?.author?.takeIf { it.isNotBlank() } ?: "",
+                navigationIcon = { BackButton(onClick = onBack) },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+        snackbarHost = { SnackbarHost(state = snackbarHostState) },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            val loaded = comic
+            when {
+                loaded == null && detailError != null -> Box(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    ErrorStateCard(
+                        title = "漫画详情加载失败",
+                        message = detailError,
+                        onRetry = {
+                            reloadKey++
+                        },
+                    )
+                }
+
+                loaded == null -> Box(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    LoadingStateCard("正在加载漫画详情")
+                }
+
+                else -> LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        top = 8.dp,
+                        end = 16.dp,
+                        bottom = 28.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    item(key = "header") {
+                        DetailHeader(
+                            comic = loaded,
+                            apiHost = apiHost,
+                            onStartReading = { startReading() },
+                        )
+                    }
+                    item(key = "description") {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = 16.dp,
+                            insideMargin = PaddingValues(16.dp),
+                        ) {
+                            Text(
+                                text = "简介",
+                                style = MiuixTheme.textStyles.title4,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = loaded.description.ifBlank { "暂无简介" },
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                            )
+                        }
+                    }
+                    item(key = "chapters-title") {
+                        SectionTitle(
+                            text = if (chapters.isEmpty()) "章节" else "章节（${chapters.size}）",
+                        )
+                    }
+                    when {
+                        chaptersLoading && chapters.isEmpty() -> item(key = "chapters-loading") {
+                            LoadingStateCard("正在加载章节")
+                        }
+
+                        chaptersError != null -> item(key = "chapters-error") {
+                            ErrorStateCard(
+                                title = "章节加载失败",
+                                message = chaptersError,
+                                onRetry = { scope.launch { loadChapters() } },
+                            )
+                        }
+
+                        chapters.isEmpty() -> item(key = "chapters-empty") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = 16.dp,
+                                insideMargin = PaddingValues(16.dp),
+                            ) {
+                                Text(
+                                    text = "暂无章节",
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
+
+                        else -> itemsIndexed(
+                            chapters,
+                            key = { index, chapter -> "chapter-${chapter.uid}-$index" },
+                        ) { _, chapter ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                insideMargin = PaddingValues(0.dp),
+                            ) {
+                                BasicComponent(
+                                    title = chapter.title.ifBlank { "第${chapter.order}话" },
+                                    summary = chapter.updatedAt.take(10),
+                                    endActions = {
+                                        Icon(
+                                            imageVector = MiuixIcons.ChevronForward,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                        )
+                                    },
+                                    onClick = { openChapter(chapter) },
+                                )
+                            }
+                        }
+                    }
+                    item(key = "comments-title") {
+                        SectionTitle(
+                            text = if (commentsTotal > 0) "评论（$commentsTotal）" else "评论",
+                        )
+                    }
+                    when {
+                        commentsLoading && comments.isEmpty() -> item(key = "comments-loading") {
+                            LoadingStateCard("正在加载评论")
+                        }
+
+                        commentsError != null -> item(key = "comments-error") {
+                            ErrorStateCard(
+                                title = "评论加载失败",
+                                message = commentsError,
+                                onRetry = { scope.launch { loadCommentsFirst() } },
+                            )
+                        }
+
+                        comments.isEmpty() -> item(key = "comments-empty") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = 16.dp,
+                                insideMargin = PaddingValues(16.dp),
+                            ) {
+                                Text(
+                                    text = "暂无评论",
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
+
+                        else -> {
+                            itemsIndexed(
+                                comments,
+                                key = { index, comment -> "comment-${comment.uid}-$index" },
+                            ) { _, comment ->
+                                CommentCard(comment = comment, apiHost = apiHost)
+                            }
+                            if (commentsPage < commentsPages) {
+                                item(key = "comments-more") {
+                                    Button(
+                                        onClick = { loadMoreComments() },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        enabled = !loadingMoreComments,
+                                        colors = ButtonDefaults.buttonColors(),
+                                    ) {
+                                        Text(
+                                            text = if (loadingMoreComments) {
+                                                "加载中…"
+                                            } else {
+                                                "加载更多评论（$commentsPage / $commentsPages）"
+                                            },
+                                            style = MiuixTheme.textStyles.button,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MiuixTheme.textStyles.subtitle,
+        color = MiuixTheme.colorScheme.onBackgroundVariant,
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun DetailHeader(
+    comic: Comic,
+    apiHost: ApiHost,
+    onStartReading: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        insideMargin = PaddingValues(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            RemoteImage(
+                url = comic.thumb?.url(apiHost).orEmpty(),
+                contentDescription = comic.title,
+                modifier = Modifier
+                    .width(108.dp)
+                    .height(150.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = comic.title,
+                    style = MiuixTheme.textStyles.title4,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val author = comic.author
+                if (!author.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = author,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                if (comic.chineseTeam.isNotBlank()) {
+                    Text(
+                        text = "汉化：${comic.chineseTeam}",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = buildString {
+                        append(if (comic.finished) "已完结" else "连载中")
+                        if (comic.epsCount > 0) append(" · ${comic.epsCount}话")
+                        if (comic.pagesCount > 0) append(" · ${comic.pagesCount}页")
+                        if (comic.totalViews > 0) {
+                            append(" · ${formatCount(comic.totalViews)}浏览")
+                        }
+                    },
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                val taxonomy = (comic.categories + comic.tags).take(5).joinToString(" · ")
+                if (taxonomy.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = taxonomy,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Button(
+            onClick = onStartReading,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColorsPrimary(),
+        ) {
+            Text("开始阅读", style = MiuixTheme.textStyles.button)
+        }
+    }
+}
+
+@Composable
+private fun CommentCard(
+    comment: Comment,
+    apiHost: ApiHost,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        insideMargin = PaddingValues(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            RemoteImage(
+                url = comment.user.avatar?.url(apiHost).orEmpty(),
+                contentDescription = comment.user.name,
+                modifier = Modifier.size(36.dp).clip(CircleShape),
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = comment.user.name.ifBlank { "匿名用户" },
+                        style = MiuixTheme.textStyles.body2,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (comment.isTop) {
+                        Text(
+                            text = "置顶",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                if (comment.createdAt.isNotBlank()) {
+                    Text(
+                        text = comment.createdAt.take(10),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = comment.content,
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                )
+            }
+        }
+    }
+}

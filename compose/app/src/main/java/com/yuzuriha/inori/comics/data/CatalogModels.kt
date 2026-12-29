@@ -126,6 +126,88 @@ data class HotSearchWordsData(
     val keywords: List<String> = emptyList(),
 )
 
+@Serializable
+data class Comic(
+    @SerialName("_id") val id: String = "",
+    val title: String = "",
+    val author: String? = null,
+    val description: String = "",
+    val thumb: ImageDetail? = null,
+    val categories: List<String> = emptyList(),
+    val tags: List<String> = emptyList(),
+    val chineseTeam: String = "",
+    val pagesCount: Int = 0,
+    val epsCount: Int = 0,
+    val finished: Boolean = false,
+    val totalLikes: Int = 0,
+    val totalViews: Int = 0,
+    val likesCount: Int = 0,
+    val commentsCount: Int = 0,
+    val allowDownload: Boolean = true,
+    val allowComment: Boolean = true,
+    val isFavourite: Boolean = false,
+    val isLiked: Boolean = false,
+    @SerialName("updated_at") val updatedAt: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+)
+
+@Serializable
+data class ComicDetailEnvelopeData(
+    val comic: Comic = Comic(),
+)
+
+@Serializable
+data class Chapter(
+    @SerialName("_id") val uid: String = "",
+    val title: String = "",
+    val order: Int = 0,
+    @SerialName("updated_at") val updatedAt: String = "",
+    val id: String = "",
+)
+
+@Serializable
+data class ChaptersData(
+    val docs: List<Chapter> = emptyList(),
+    val total: Int = 0,
+    val limit: Int = 0,
+    val pages: Int = 1,
+)
+
+@Serializable
+data class ChaptersEnvelopeData(
+    val eps: ChaptersData = ChaptersData(),
+)
+
+@Serializable
+data class CommentUser(
+    @SerialName("_id") val id: String = "",
+    val name: String = "",
+    val avatar: ImageDetail? = null,
+    val level: Int = 0,
+)
+
+@Serializable
+data class Comment(
+    @SerialName("_id") val uid: String = "",
+    val content: String = "",
+    @SerialName("_user") val user: CommentUser = CommentUser(),
+    val isTop: Boolean = false,
+    @SerialName("created_at") val createdAt: String = "",
+)
+
+@Serializable
+data class CommentsData(
+    val docs: List<Comment> = emptyList(),
+    val total: Int = 0,
+    val limit: Int = 0,
+    val pages: Int = 1,
+)
+
+@Serializable
+data class CommentsEnvelopeData(
+    val comments: CommentsData = CommentsData(),
+)
+
 enum class ComicSortType(val title: String, val value: String) {
     dd("新到旧", "dd"),
     da("旧到新", "da"),
